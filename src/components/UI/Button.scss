@@ -1,0 +1,97 @@
+// src/components/UI/Button.scss
+@import '../../assets/styles/variables';
+
+@import '../../assets/styles/variables';
+
+.btn {
+  // ... (keep all existing styles)
+  font-family: $font-family-base;
+  display: inline-flex; // For aligning icons and text
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem; // Space between icon and text
+
+  // New size classes
+  &.btn-normal {
+    padding: 0.75rem 1.5rem;
+    font-size: 1rem;
+  }
+
+  &.btn-large {
+    padding: 1rem 2.5rem;
+    font-size: 1.1rem;
+    font-weight: 600;
+  }
+
+  &:hover {
+    transform: translateY(-2px); // Lifts the button
+    box-shadow: 0 6px 12px rgba(0,0,0,0.1); // Increases the shadow
+  }
+  
+  &.btn-small {
+    padding: 0.5rem 1rem;
+    font-size: 0.9rem;
+    font-weight: 500;
+  }
+  
+  &:disabled {
+    opacity: 0.65;
+    cursor: not-allowed;
+    transform: translateY(0);
+    box-shadow: 0 2px 4px rgba(0,0,0,0.07);
+  }
+
+  &-primary {
+    color: $white-color;
+    background-color: $primary-color;
+    border-color: $primary-color;
+    &:hover {
+      background-color: $primary-hover-color;
+      border-color: $primary-hover-color;
+    }
+  }
+
+  &-secondary {
+    color: $white-color;
+    background-color: $secondary-color;
+    border-color: $secondary-color;
+     &:hover {
+      background-color: $secondary-hover-color;
+      border-color: $secondary-hover-color;
+    }
+  }
+
+  &-danger {
+      color: $white-color;
+      background-color: $danger-color;
+      border-color: $danger-color;
+  }
+
+  &-fullwidth {
+    width: 100%;
+  }
+
+  &-outline {
+    color: $primary-color;
+    background-color: transparent;
+    border-color: $primary-color;
+    box-shadow: none;
+
+    &:hover {
+      color: $white-color;
+      background-color: $primary-color;
+      border-color: $primary-color;
+    }
+  }
+
+   &-success {
+    background-color: $success-color;
+    color: $white-color;
+    border-color: $success-color;
+
+    &:hover {
+      background-color: darken($success-color, 8%);
+      border-color: darken($success-color, 8%);
+    }
+  }
+}

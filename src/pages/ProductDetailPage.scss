@@ -1,0 +1,127 @@
+// src/pages/ProductDetailPage.scss
+
+@import '../assets/styles/variables';
+
+// This is the root container for the page content.
+// We REMOVE the top-level margin and max-width, as the global .main-content class handles that.
+// The page content starts here, below the header.
+
+// The main 2-column layout for the gallery and info.
+.product-layout {
+  display: grid;
+  grid-template-columns: 1fr 1.2fr;
+  gap: 3rem;
+  margin-top: 80px;
+
+  @media (max-width: 900px) {
+    grid-template-columns: 1fr;
+  }
+}
+
+// --- Image Gallery Styles ---
+.product-gallery {
+  .main-image-wrapper {
+    background: $light-color;
+    border: 1px solid $border-color;
+    border-radius: $border-radius;
+    padding: 2rem;
+    margin-bottom: 1rem;
+    img {
+      width: 100%;
+      height: auto;
+      object-fit: contain;
+    }
+  }
+  .thumbnail-wrapper {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 1rem;
+  }
+  .thumbnail {
+    border: 2px solid $border-color;
+    border-radius: $border-radius;
+    cursor: pointer;
+    overflow: hidden;
+    transition: all $transition-speed;
+    &:hover, &.active {
+      border-color: $primary-color;
+      box-shadow: 0 0 0 3px rgba($primary-color, 0.2);
+    }
+    img {
+      width: 100%;
+      display: block;
+    }
+  }
+}
+
+// --- Product Information Column Styles ---
+.product-info {
+  .product-title {
+    font-size: 2.5rem;
+    font-weight: 700;
+    margin-bottom: 0.5rem;
+  }
+  .product-meta {
+    font-size: 0.9rem;
+    color: $secondary-color;
+    margin-bottom: 1rem;
+    span + span {
+      margin-left: 1rem;
+    }
+  }
+  .product-rating {
+    display: flex;
+    align-items: center;
+    gap: 0.3rem;
+    margin-bottom: 1.5rem;
+    svg { color: $warning-color; fill: $warning-color; }
+  }
+  .product-price {
+    margin-bottom: 1.5rem;
+    .current-price { font-size: 2.5rem; font-weight: 700; color: $primary-color; }
+    .old-price { font-size: 1.5rem; text-decoration: line-through; color: $secondary-color; margin-left: 1rem; }
+  }
+  .product-description {
+    line-height: 1.7;
+    margin-bottom: 2rem;
+  }
+  .action-buttons {
+    display: flex;
+    gap: 1rem;
+    margin-bottom: 2rem;
+  }
+  .info-box {
+    border: 1px solid $border-color;
+    border-radius: $border-radius;
+    padding: 1.5rem;
+    .info-item {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      font-weight: 500;
+      svg { color: $success-color; }
+      &:not(:last-child) { margin-bottom: 1rem; }
+    }
+  }
+  .btn svg.wishlisted {
+    fill: $danger-color;
+    color: $danger-color;
+  }
+}
+
+// --- Lower Section for Specs and Compatibility ---
+.product-additional-details {
+  margin-top: 4rem;
+  padding-top: 3rem;
+  border-top: 1px solid $border-color;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 3rem;
+
+  h3 { margin-bottom: 1.5rem; }
+  ul { list-style: none; padding: 0; }
+  li {
+    padding: 0.5rem 0;
+    border-bottom: 1px solid $light-color;
+  }
+}

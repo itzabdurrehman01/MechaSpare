@@ -1,0 +1,324 @@
+@import '../assets/styles/variables';
+
+.home-page {
+  font-family: 'Poppins', sans-serif;
+  color: #111;
+
+  // --- MODIFIED NAVBAR STYLES ---
+  .navbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 1rem 3rem;
+    position: fixed;
+    top: 0;
+    width: 100%;
+    z-index: 1000;
+    // Add a smooth transition for the background color and shadow
+    transition: background-color 0.3s ease-in-out, box-shadow 0.3s ease-in-out;
+    
+    // Default (transparent) state
+    background: transparent;
+
+    // Scrolled state
+    &.scrolled {
+      background: rgba(255, 255, 255, 0.85);
+      backdrop-filter: blur(10px);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
+    }
+
+    .app-logo {
+      height: 40px;
+      margin-right: 0.5rem;
+    }
+    .brand-name {
+      font-size: 1.4rem;
+      font-weight: 700;
+      color: $primary-color;
+    }
+    .nav-right button {
+      margin-left: 1rem;
+    }
+  }
+  // Hero
+    .hero-section {
+    height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    position: relative;
+    padding: 0 1rem;
+    overflow: hidden; // Important to contain the backgrounds
+
+    .hero-backgrounds {
+      position: absolute;
+      inset: 0;
+      z-index: 1;
+
+      .hero-bg {
+        position: absolute;
+        inset: 0;
+        background-size: cover;
+        background-position: center;
+        opacity: 0;
+        // The transition creates the smooth cross-fade effect
+        transition: opacity 1.5s ease-in-out; 
+
+        &.active {
+          opacity: 1;
+        }
+      }
+    }
+
+    .hero-overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.5);
+      z-index: 2; // Overlay is above backgrounds
+       backdrop-filter: blur(5px);
+    }
+
+    .hero-content {
+      position: relative;
+      z-index: 3; // Content is above everything
+      color: #fff;
+      max-width: 800px;
+      // ... (rest of hero-content styles remain the same)
+      h1 {
+        font-size: 3.5rem;
+        font-weight: 800;
+        line-height: 1.2;
+        span {
+          background: linear-gradient(90deg, #facc15, #f97316);
+          -webkit-background-clip: text;
+          background-clip: text;
+          -webkit-text-fill-color: transparent;
+        }
+      }
+      p {
+        font-size: 1.2rem;
+        margin: 1rem 0 2rem;
+      }
+      .search-bar {
+        display: flex;
+        background: rgba(255, 255, 255, 0.1);
+        backdrop-filter: blur(5px);
+        border-radius: 50px;
+        border: 1px solid rgba(255, 255, 255, 0.2);
+        overflow: hidden;
+        max-width: 500px;
+        margin: 0 auto;
+
+        input {
+          flex: 1;
+          padding: 1rem;
+          border: none;
+          outline: none;
+          background: transparent;
+          color: #fff;
+          font-size: 1rem;
+          &::placeholder {
+            color: rgba(255, 255, 255, 0.7);
+          }
+        }
+        button {
+          border-radius: 0;
+        }
+      }
+    }
+  }
+
+  // Gradient animation
+  @keyframes gradientBG {
+    0% { background-position: 0% 50%; }
+    50% { background-position: 100% 50%; }
+    100% { background-position: 0% 50%; }
+  }
+
+  // Features
+  .features-section {
+    padding: 5rem 1rem;
+    background: #f9fafb;
+    text-align: center;
+
+    h2 {
+      font-size: 2.5rem;
+      margin-bottom: 3rem;
+      font-weight: 700;
+    }
+
+    .features-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+      gap: 2rem;
+      max-width: 1200px;
+      margin: 0 auto;
+
+      .feature-item {
+        background: #fff;
+        border-radius: 1rem;
+        padding: 2rem;
+        box-shadow: 0 6px 16px rgba(0,0,0,0.08);
+        transition: all 0.3s ease;
+
+        &:hover {
+          transform: translateY(-10px);
+          box-shadow: 0 12px 24px rgba(0,0,0,0.15);
+        }
+
+        .feature-icon {
+          font-size: 2rem;
+          margin-bottom: 1rem;
+        }
+        h3 {
+          font-size: 1.25rem;
+          margin-bottom: 0.5rem;
+        }
+        p {
+          color: #555;
+        }
+
+        &.icon-blue { color: #2563eb; }
+        &.icon-orange { color: #f97316; }
+        &.icon-green { color: #16a34a; }
+        &.icon-purple { color: #9333ea; }
+      }
+    }
+  }
+
+  // How It Works
+  .how-it-works {
+    padding: 5rem 1rem;
+    background: #fff;
+    text-align: center;
+
+    h2 {
+      font-size: 2.5rem;
+      margin-bottom: 3rem;
+      font-weight: 700;
+    }
+    .steps {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 2rem;
+      justify-content: center;
+
+      .step {
+        flex: 1;
+        min-width: 250px;
+        max-width: 300px;
+        padding: 2rem;
+        border-radius: 1rem;
+        background: #f9fafb;
+        box-shadow: 0 4px 12px rgba(0,0,0,0.05);
+
+        .step-icon {
+          font-size: 2rem;
+          color: #2563eb;
+          margin-bottom: 1rem;
+        }
+      }
+    }
+  }
+
+  // Testimonials
+  .testimonials {
+    padding: 5rem 1rem;
+    background: #f9fafb;
+    text-align: center;
+
+    h2 {
+      font-size: 2.5rem;
+      margin-bottom: 3rem;
+      font-weight: 700;
+    }
+    .testimonial-cards {
+      display: flex;
+      gap: 2rem;
+      flex-wrap: wrap;
+      justify-content: center;
+
+      .testimonial {
+        flex: 1;
+        min-width: 280px;
+        max-width: 350px;
+        background: #fff;
+        padding: 2rem;
+        border-radius: 1rem;
+        box-shadow: 0 6px 16px rgba(0,0,0,0.08);
+        font-style: italic;
+        position: relative;
+
+        span {
+          display: block;
+          margin-top: 1rem;
+          font-weight: 600;
+          color: #2563eb;
+        }
+      }
+    }
+  }
+
+  // CTA
+  .cta {
+    padding: 5rem 1rem;
+    background: linear-gradient(135deg, #2563eb, #f97316);
+    text-align: center;
+    color: #fff;
+
+    h2 {
+      font-size: 2.5rem;
+      margin-bottom: 1rem;
+      font-weight: 700;
+    }
+    p {
+      margin-bottom: 2rem;
+    }
+  }
+
+  // Footer
+  .footer {
+    background: #111827;
+    color: #fff;
+    padding: 2rem 3rem;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+
+    .footer-logo {
+      height: 40px;
+      margin-bottom: 0.5rem;
+    }
+    p {
+      margin: 0;
+    }
+  }
+  .hero-app-download {
+        margin-top: 2.5rem;
+        p {
+          font-size: 1rem;
+          font-weight: 500;
+          color: rgba(255, 255, 255, 0.8);
+          margin-bottom: 1rem;
+        }
+        .app-buttons {
+          display: flex;
+          justify-content: center;
+          gap: 1rem;
+
+          .btn-special {
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(5px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            color: $white-color;
+
+            &:hover {
+              background: rgba(255, 255, 255, 0.2);
+            }
+          }
+        }
+      }
+    
+}

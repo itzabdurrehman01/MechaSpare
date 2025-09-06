@@ -1,0 +1,89 @@
+// src/pages/AuthPage.scss
+
+@import '../assets/styles/variables';
+
+.auth-page-container {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 4rem 2rem;
+  background-color: $light-color;
+}
+
+.auth-panel {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  width: 100%;
+  max-width: 1100px;
+  min-height: 650px;
+  background-color: $white-color;
+  border-radius: $border-radius;
+  box-shadow: 0 10px 30px rgba(0,0,0,0.07);
+  overflow: hidden;
+
+  @media (max-width: 900px) {
+    grid-template-columns: 1fr;
+  }
+}
+
+.auth-form-container {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 3rem;
+}
+
+.auth-illustration-panel {
+  position: relative;
+  background: url('https://images.unsplash.com/photo-1623943360830-1b28e658737b?q=80&w=1974&auto=format&fit=crop') no-repeat center center/cover;
+
+  @media (max-width: 900px) {
+    display: none; // Hide illustration on smaller screens
+  }
+}
+
+.illustration-overlay {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to top, rgba($primary-color, 0.8), rgba($dark-color, 0.7));
+}
+
+.illustration-content {
+  position: relative;
+  z-index: 2;
+  color: $white-color;
+  padding: 3rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  height: 100%;
+
+  h2 {
+    font-size: 2rem;
+    font-weight: 600;
+    color: $white-color;
+  }
+  p {
+    font-size: 1.1rem;
+    opacity: 0.9;
+  }
+}
+
+.auth-toggle {
+    text-align: center;
+    margin-top: 1.5rem;
+    font-size: 0.9rem;
+    
+    p {
+        margin-bottom: 0.5rem;
+    }
+
+    span {
+      color: $primary-color;
+      cursor: pointer;
+      font-weight: 600;
+      &:hover {
+        text-decoration: underline;
+      }
+    }
+}

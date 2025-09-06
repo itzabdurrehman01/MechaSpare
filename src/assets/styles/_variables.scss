@@ -1,0 +1,28 @@
+// src/assets/styles/_variables.scss
+
+// Colors
+$primary-color: #2563eb;       // The new primary blue from the homepage
+$primary-hover-color: #1d4ed8; // A darker shade for hover
+$accent-color: #f97316;        // The new accent orange
+$secondary-color: #475569;     // A softer grey for text
+$secondary-hover-color: #1e293b;
+$success-color: #16a34a;
+$danger-color: #dc2626;
+$warning-color: #f59e0b;
+$light-color: #f8fafc;         // A very light grey for backgrounds (almost white)
+$white-color: #ffffff;
+$dark-color: #0f172a;          // A deep slate for headings
+$text-color: #334155;
+$border-color: #e2e8f0;         // A subtle border color
+
+// Fonts
+$font-family-base: 'Poppins', sans-serif; // Ensure Poppins is used everywhere
+$font-size-base: 1rem;
+$font-weight-base: 400;
+
+// Layout
+$border-radius: 0.75rem; // A more modern, slightly larger radius
+$box-shadow: 0 4px 12px rgba(0, 0, 0, 0.06);
+$transition-speed: 0.2s ease-in-out;
+$text-muted: #6c757d;
+$light-gray-color: #f1f5f9; // A light gray for backgrounds and sections

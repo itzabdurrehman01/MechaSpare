@@ -1,0 +1,41 @@
+@import '../../assets/styles/variables';
+
+.form-group {
+  margin-bottom: 1.5rem;
+
+  label {
+    display: block;
+    margin-bottom: 0.5rem;
+    font-weight: 500;
+  }
+
+  input {
+    display: block;
+    width: 100%;
+    padding: 0.75rem 1rem;
+    font-size: 1rem;
+    line-height: 1.5;
+    color: $text-color;
+    background-color: $white-color;
+    background-clip: padding-box;
+    border: 1px solid #ced4da;
+    border-radius: $border-radius;
+    transition: border-color 0.15s ease-in-out, box-shadow 0.15s ease-in-out;
+
+    &:focus {
+      border-color: $primary-color;
+      outline: 0;
+      box-shadow: 0 0 0 0.2rem rgba($primary-color, 0.25);
+    }
+
+    &.input-error {
+        border-color: $danger-color;
+    }
+  }
+
+  .error-text {
+      color: $danger-color;
+      font-size: 0.875em;
+      margin-top: 0.25rem;
+  }
+}

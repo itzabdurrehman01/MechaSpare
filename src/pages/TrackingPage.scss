@@ -1,0 +1,57 @@
+@import '../assets/styles/variables';
+
+.tracking-page {
+  max-width: 1200px;
+  margin: 2rem auto;
+  padding: 0 1rem;
+}
+
+.page-header {
+  text-align: center;
+  margin-bottom: 2rem;
+  h2 {
+    font-size: 2.5rem;
+    font-weight: 600;
+  }
+}
+
+.status-banner {
+  background-color: $primary-color;
+  color: $white-color;
+  padding: 2rem;
+  border-radius: $border-radius;
+  text-align: center;
+  box-shadow: $box-shadow;
+
+  h3 {
+    font-size: 1.5rem;
+    margin: 0 0 0.5rem;
+    color: $white-color;
+    strong {
+      font-weight: 700;
+    }
+  }
+  p {
+    margin: 0;
+    font-size: 1.1rem;
+    opacity: 0.9;
+  }
+}
+
+.tracking-layout {
+  display: grid;
+  grid-template-columns: 2fr 1fr;
+  gap: 2rem;
+  margin-top: 2rem;
+
+  @media (max-width: 900px) {
+    grid-template-columns: 1fr;
+  }
+}
+
+.map-area {
+  border-radius: $border-radius;
+  overflow: hidden;
+  box-shadow: $box-shadow;
+  min-height: 500px; // Ensure map has height
+}

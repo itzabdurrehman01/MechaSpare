@@ -1,0 +1,223 @@
+// src/components/UI/Header.scss
+
+@import '../../assets/styles/variables';
+
+.site-header {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  z-index: 1020;
+  padding: 1rem 3rem;
+  // This transition is key for the smooth effect
+  transition: background-color 0.3s ease-in-out, box-shadow 0.3s ease-in-out, border-bottom-color 0.3s ease-in-out;
+  
+  // The default state for ALL pages is now solid white.
+  // The .homepage-variant will override this.
+  background: rgba(255, 255, 255, 0.9);
+  backdrop-filter: blur(10px);
+  border-bottom: 1px solid $border-color;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.05);
+
+  .header-container {
+    max-width: 1400px;
+    margin: 0 auto;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .header-brand, .nav-link, .nav-link-button, .brand-name {
+    transition: color 0.3s ease-in-out;
+  }
+
+  // ... (keep .header-brand, .app-logo, .brand-name, .header-nav, .nav-link, .nav-link-button styles as they were)
+  .header-brand {
+    display: flex;
+    align-items: center;
+    text-decoration: none;
+  }
+  .app-logo {
+    height: 40px;
+    margin-right: 0.75rem;
+  }
+  .brand-name {
+    font-size: 1.5rem;
+    font-weight: 700;
+    color: $primary-color;
+  }
+  .header-nav {
+    display: flex;
+    align-items: center;
+    gap: 2rem;
+  }
+  .nav-link {
+    color: $secondary-color;
+    text-decoration: none;
+    font-weight: 500;
+    position: relative;
+    padding-bottom: 5px;
+
+    &::after {
+      content: '';
+      position: absolute;
+      width: 0;
+      height: 2px;
+      bottom: 0;
+      left: 50%;
+      transform: translateX(-50%);
+      background-color: $primary-color;
+      transition: width $transition-speed;
+    }
+
+    &:hover, &.active {
+      color: $primary-color;
+      &::after {
+        width: 100%;
+      }
+    }
+  }
+  .nav-link-button {
+    background: none;
+    border: none;
+    cursor: pointer;
+    color: $text-color;
+    font-weight: 500;
+    font-family: inherit;
+    font-size: 1rem;
+    padding: 0;
+  }
+
+  // --- Homepage Variant ---
+  // On the homepage, we override the default styles
+  &.homepage-variant {
+    // When NOT scrolled, make everything transparent and white
+    &:not(.scrolled) {
+      background: transparent;
+      backdrop-filter: none;
+      border-bottom-color: transparent;
+      box-shadow: none;
+
+      .brand-name, .nav-link, .nav-link-button {
+        color: $white-color;
+        text-shadow: 0 1px 3px rgba(0,0,0,0.3);
+      }
+
+      .hamburger-menu .bar {
+        background-color: $white-color;
+      }
+    }
+    
+    // When it IS scrolled, the default solid white styles will apply automatically.
+  }
+
+  // --- Hamburger Menu and Mobile Styles ---
+  // ... (All the hamburger and mobile styles remain exactly the same)
+  .desktop-nav {
+    display: flex;
+    align-items: center;
+    gap: 2rem;
+  }
+  .hamburger-menu {
+    display: none; // ... and so on
+    flex-direction: column;
+    justify-content: space-around;
+    width: 2rem;
+    height: 2rem;
+    background: transparent;
+    border: none;
+    cursor: pointer;
+    padding: 0;
+    z-index: 10;
+    .bar {
+      width: 2rem;
+      height: 3px;
+      background-color: $dark-color;
+      border-radius: 10px;
+      transition: all 0.3s linear;
+      position: relative;
+      transform-origin: 1px;
+    }
+  }
+  &.mobile-menu-active .hamburger-menu {
+    .bar:nth-child(1) { transform: rotate(45deg); }
+    .bar:nth-child(2) { opacity: 0; transform: translateX(20px); }
+    .bar:nth-child(3) { transform: rotate(-45deg); }
+  }
+  .mobile-nav-overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background-color: rgba(0,0,0,0.4);
+    z-index: -1;
+    opacity: 0;
+    transition: opacity 0.3s ease-in-out;
+    pointer-events: none;
+  }
+  .mobile-nav {
+    position: fixed;
+    top: 73px;
+    left: 0;
+    right: 0;
+    background: $white-color;
+    padding: 2rem;
+    display: flex;
+    flex-direction: column;
+    gap: 1.5rem;
+    transform: translateY(-120%);
+    transition: transform 0.3s ease-in-out;
+    border-bottom: 1px solid $border-color;
+    box-shadow: 0 10px 20px rgba(0,0,0,0.05);
+    .nav-link { font-size: 1.25rem; }
+    .nav-link-button { font-size: 1.25rem; text-align: left; }
+  }
+  &.mobile-menu-active .mobile-nav-overlay {
+    opacity: 1;
+    pointer-events: all;
+  }
+  &.mobile-menu-active .mobile-nav {
+    transform: translateY(0);
+  }
+  .mobile-download-btn-container {
+    margin-top: 1rem;
+    padding-top: 1.5rem;
+    border-top: 1px solid $border-color;
+  }
+  @media (max-width: 900px) {
+    .desktop-nav { display: none; }
+    .hamburger-menu { display: flex; }
+  }
+
+  .mobile-auth-links {
+  margin-top: 1rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid $border-color;
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+
+  a, button {
+    font-size: 1.25rem;
+    font-weight: 500;
+    color: $text-color;
+    text-decoration: none;
+    background: none;
+    border: none;
+    padding: 0;
+    text-align: left;
+    cursor: pointer;
+    
+    &:hover {
+      color: $primary-color;
+    }
+  }
+}
+
+.mobile-auth-btn-container {
+  margin-top: 1rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid $border-color;
+}
+}

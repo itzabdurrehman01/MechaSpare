@@ -1,0 +1,45 @@
+@import 'variables';
+@import 'base';
+@import 'typography';
+@import 'animations';
+
+.app-container {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh; // Allow natural growth with content
+  overflow-x: hidden; // Only prevent horizontal scroll
+}
+
+// The <main> tag is flexible, pushes footer down
+main {
+  flex-grow: 1;
+  position: relative;
+  padding-top: 73px; // clear space for header
+}
+
+// Default style for simple pages like About, Profile, Cart.
+.main-content {
+  padding: 2rem;
+  max-width: 1200px;
+  width: 100%;
+  margin: 0 auto;
+}
+
+// Homepage
+.main-content-homepage {
+  padding-top: 0;
+}
+
+// Fullscreen-style pages (map, spare parts)
+.main-content-full {
+  padding-top: 65px;
+  flex-grow: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.main-content-portal {
+  padding-top: 0; // Overrides the default 73px padding-top from the main <main> tag
+  height: 100vh; // Ensures the portal can fill the screen vertically
+  overflow: hidden; // The portal itself handles internal scrolling
+}

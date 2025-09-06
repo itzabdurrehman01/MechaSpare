@@ -1,0 +1,68 @@
+// src/components/Chat/ChatWindow.scss
+@import '../../assets/styles/variables';
+
+.chat-window {
+    background: $white-color;
+    border: 1px solid $border-color;
+    border-radius: $border-radius;
+    box-shadow: $box-shadow;
+    display: flex;
+    flex-direction: column;
+    height: 500px;
+    margin-top: 2rem;
+}
+
+.chat-header {
+    padding: 1rem;
+    border-bottom: 1px solid $border-color;
+    background-color: $light-color;
+    h4 {
+        margin: 0;
+        font-size: 1.1rem;
+    }
+}
+
+.chat-messages {
+    flex-grow: 1;
+    padding: 1rem;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+}
+
+.message {
+    padding: 0.5rem 1rem;
+    border-radius: 1.25rem;
+    max-width: 75%;
+    p {
+        margin: 0;
+        font-size: 0.95rem;
+    }
+
+    &.received {
+        background-color: #e9ecef;
+        color: $dark-color;
+        align-self: flex-start;
+        border-bottom-left-radius: 0.25rem;
+    }
+
+    &.sent {
+        background-color: $primary-color;
+        color: $white-color;
+        align-self: flex-end;
+        border-bottom-right-radius: 0.25rem;
+    }
+}
+
+.chat-input-form {
+    display: flex;
+    padding: 1rem;
+    border-top: 1px solid $border-color;
+    gap: 0.5rem;
+    
+    .form-group {
+        flex-grow: 1;
+        margin-bottom: 0;
+    }
+}

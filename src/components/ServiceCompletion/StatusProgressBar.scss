@@ -1,0 +1,61 @@
+// src/components/ServiceCompletion/StatusProgressBar.scss
+@import '../../assets/styles/variables';
+
+.status-progress-bar {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  width: 100%;
+  margin: 2rem 0;
+}
+
+.status-node-wrapper {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+
+.status-node {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background-color: $border-color;
+  border: 3px solid $border-color;
+  color: $white-color;
+  font-weight: bold;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.4s ease;
+
+  &.completed {
+    background-color: $primary-color;
+    border-color: $primary-color;
+  }
+}
+
+.status-label {
+  margin-top: 0.75rem;
+  font-size: 0.9rem;
+  font-weight: 500;
+  color: $secondary-color;
+  transition: color 0.4s ease;
+
+  &.completed {
+    color: $dark-color;
+  }
+}
+
+.connector {
+  flex-grow: 1;
+  height: 4px;
+  background-color: $border-color;
+  margin: 16px -10px 0; // Negative margin to connect nodes
+  position: relative;
+  transition: background-color 0.4s ease;
+
+  &.completed {
+    background-color: $primary-color;
+  }
+}
