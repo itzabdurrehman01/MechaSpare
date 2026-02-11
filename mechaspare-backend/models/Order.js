@@ -1,0 +1,42 @@
+const mongoose = require('mongoose');
+
+const orderItemSchema = new mongoose.Schema({
+  part: { type: mongoose.Schema.Types.ObjectId, ref: 'SparePart', required: true },
+  name: { type: String, required: true },
+  price: { type: Number, required: true },
+  quantity: { type: Number, required: true, min: 1 },
+  image: { type: String }
+}, { _id: false });
+
+const addressSchema = new mongoose.Schema({
+  fullName: { type: String, required: true },
+  phone: { type: String, required: true },
+  addressLine1: { type: String, required: true },
+  addressLine2: { type: String },
+  city: { type: String, required: true },
+  province: { type: String, required: true },
+  postalCode: { type: String }
+}, { _id: false });
+
+const orderSchema = new mongoose.Schema({
+  user: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+  items: { type: [orderItemSchema], required: true },
+  subtotal: { type: Number, required: true, min: 0 },
+  shippingFee: { type: Number, required: true, min: 0, default: 0 },
+  discount: { type: Number, required: true, min: 0, default: 0 },
+  total: { type: Number, required: true, min: 0 },
+  currency: { type: String, default: 'PKR' },
+  shippingAddress: { type: addressSchema, required: true },
+  paymentStatus: { type: String, enum: ['pending', 'paid', 'failed', 'refunded'], default: 'pending' },
+  orderStatus: { type: String, enum: ['pending', 'processing', 'shipped', 'delivered', 'cancelled'], default: 'pending' },
+  notes: { type: String }
+}, { timestamps: true });
+
+module.exports = mongoose.model('Order', orderSchema);
+
+
+
+
+
+
+

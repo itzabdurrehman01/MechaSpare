@@ -1,0 +1,260 @@
+const express = require('express');
+const { body } = require('express-validator');
+const { verifyToken, optionalAuth } = require('../middleware/auth');
+const { validate, asyncHandler } = require('../middleware/errorHandler');
+
+const router = express.Router();
+
+// Location validation
+const locationValidation = [
+  body('coordinates')
+    .isArray({ min: 2, max: 2 })
+    .withMessage('Coordinates must be an array of 2 numbers [lat, lng]'),
+  body('coordinates.*')
+    .isNumeric()
+    .withMessage('Coordinates must be numbers'),
+  body('address')
+    .optional()
+    .trim()
+    .isLength({ max: 200 })
+    .withMessage('Address cannot exceed 200 characters')
+];
+
+// @route   POST /api/locations/geocode
+// @desc    Convert coordinates to address
+// @access  Public
+router.post('/geocode', [
+  body('coordinates')
+    .isArray({ min: 2, max: 2 })
+    .withMessage('Coordinates must be an array of 2 numbers [lat, lng]'),
+  body('coordinates.*')
+    .isNumeric()
+    .withMessage('Coordinates must be numbers')
+], validate, optionalAuth, asyncHandler(async (req, res) => {
+  const { coordinates } = req.body;
+  const [lat, lng] = coordinates;
+
+  // For now, we'll use a simple reverse geocoding simulation
+  // In production, you would integrate with Google Maps API or similar service
+  const address = await reverseGeocode(lat, lng);
+
+  res.json({
+    coordinates: { lat, lng },
+    address,
+    formatted_address: `${address.street}, ${address.city}, ${address.province}, Pakistan`
+  });
+}));
+
+// @route   POST /api/locations/geocode-address
+// @desc    Convert address to coordinates
+// @access  Public
+router.post('/geocode-address', [
+  body('address')
+    .trim()
+    .isLength({ min: 5, max: 200 })
+    .withMessage('Address must be between 5 and 200 characters')
+], validate, optionalAuth, asyncHandler(async (req, res) => {
+  const { address } = req.body;
+
+  // For now, we'll use a simple geocoding simulation
+  // In production, you would integrate with Google Maps API or similar service
+  const coordinates = await geocodeAddress(address);
+
+  res.json({
+    address,
+    coordinates,
+    formatted_address: address
+  });
+}));
+
+// @route   GET /api/locations/nearby-mechanics
+// @desc    Find nearby mechanics
+// @access  Public
+router.get('/nearby-mechanics', [
+  body('coordinates')
+    .isArray({ min: 2, max: 2 })
+    .withMessage('Coordinates must be an array of 2 numbers [lat, lng]'),
+  body('maxDistance')
+    .optional()
+    .isInt({ min: 1, max: 100 })
+    .withMessage('Max distance must be between 1 and 100 km')
+], validate, optionalAuth, asyncHandler(async (req, res) => {
+  const { coordinates, maxDistance = 50 } = req.body;
+
+  const Mechanic = require('../models/Mechanic');
+  const User = require('../models/User');
+
+  // Find available mechanics within the specified distance
+  const mechanics = await Mechanic.find({
+    'availability.isAvailable': true,
+    'verificationStatus': 'approved',
+    'isActive': true,
+    location: {
+      $near: {
+        $geometry: {
+          type: 'Point',
+          coordinates: coordinates
+        },
+        $maxDistance: maxDistance * 1000 // Convert km to meters
+      }
+    }
+  }).populate('user', 'name phone avatar location');
+
+  const nearbyMechanics = mechanics.map(mechanic => {
+    const distance = mechanic.user.location ? 
+      calculateDistance(coordinates, mechanic.user.location.coordinates) : 
+      Infinity;
+
+    return {
+      id: mechanic._id,
+      name: mechanic.user.name,
+      phone: mechanic.user.phone,
+      avatar: mechanic.user.avatar,
+      rating: mechanic.rating,
+      specialties: mechanic.specialties,
+      experience: mechanic.experience,
+      location: mechanic.user.location,
+      distance: Math.round(distance * 100) / 100,
+      eta: Math.round(distance * 2), // Rough estimate: 2 minutes per km
+      minPrice: mechanic.minPrice,
+      hourlyRate: mechanic.hourlyRate
+    };
+  });
+
+  // Sort by distance
+  nearbyMechanics.sort((a, b) => a.distance - b.distance);
+
+  res.json({
+    mechanics: nearbyMechanics,
+    totalFound: nearbyMechanics.length,
+    searchRadius: maxDistance
+  });
+}));
+
+// @route   GET /api/locations/cities
+// @desc    Get list of Pakistani cities
+// @access  Public
+router.get('/cities', asyncHandler(async (req, res) => {
+  const cities = [
+    { name: 'Karachi', province: 'Sindh', coordinates: [24.8607, 67.0011] },
+    { name: 'Lahore', province: 'Punjab', coordinates: [31.5204, 74.3587] },
+    { name: 'Islamabad', province: 'Federal', coordinates: [33.6844, 73.0479] },
+    { name: 'Rawalpindi', province: 'Punjab', coordinates: [33.5651, 73.0169] },
+    { name: 'Faisalabad', province: 'Punjab', coordinates: [31.4504, 73.1350] },
+    { name: 'Multan', province: 'Punjab', coordinates: [30.1575, 71.5249] },
+    { name: 'Peshawar', province: 'KPK', coordinates: [34.0151, 71.5249] },
+    { name: 'Quetta', province: 'Balochistan', coordinates: [30.1798, 66.9750] },
+    { name: 'Sialkot', province: 'Punjab', coordinates: [32.4945, 74.5229] },
+    { name: 'Gujranwala', province: 'Punjab', coordinates: [32.1877, 74.1945] },
+    { name: 'Hyderabad', province: 'Sindh', coordinates: [25.3960, 68.3578] },
+    { name: 'Sukkur', province: 'Sindh', coordinates: [27.7052, 68.8574] },
+    { name: 'Larkana', province: 'Sindh', coordinates: [27.5590, 68.2120] },
+    { name: 'Nawabshah', province: 'Sindh', coordinates: [26.2442, 68.4100] },
+    { name: 'Mirpur Khas', province: 'Sindh', coordinates: [25.5260, 69.0119] },
+    { name: 'Jacobabad', province: 'Sindh', coordinates: [28.2810, 68.4378] },
+    { name: 'Shikarpur', province: 'Sindh', coordinates: [27.9556, 68.6383] },
+    { name: 'Kandhkot', province: 'Sindh', coordinates: [28.2439, 69.1823] },
+    { name: 'Kashmore', province: 'Sindh', coordinates: [28.4326, 69.5847] },
+    { name: 'Ghotki', province: 'Sindh', coordinates: [28.0060, 69.3160] }
+  ];
+
+  res.json({ cities });
+}));
+
+// @route   GET /api/locations/provinces
+// @desc    Get list of Pakistani provinces
+// @access  Public
+router.get('/provinces', asyncHandler(async (req, res) => {
+  const provinces = [
+    { name: 'Punjab', code: 'PB' },
+    { name: 'Sindh', code: 'SD' },
+    { name: 'Khyber Pakhtunkhwa', code: 'KP' },
+    { name: 'Balochistan', code: 'BA' },
+    { name: 'Federal', code: 'FD' },
+    { name: 'Azad Kashmir', code: 'AJ' },
+    { name: 'Gilgit-Baltistan', code: 'GB' }
+  ];
+
+  res.json({ provinces });
+}));
+
+// Helper function to calculate distance between two coordinates
+function calculateDistance(coord1, coord2) {
+  const R = 6371; // Earth's radius in kilometers
+  const dLat = (coord2[0] - coord1[0]) * Math.PI / 180;
+  const dLon = (coord2[1] - coord1[1]) * Math.PI / 180;
+  const a = Math.sin(dLat/2) * Math.sin(dLat/2) +
+    Math.cos(coord1[0] * Math.PI / 180) * Math.cos(coord2[0] * Math.PI / 180) *
+    Math.sin(dLon/2) * Math.sin(dLon/2);
+  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+  return R * c;
+}
+
+// Mock reverse geocoding function
+async function reverseGeocode(lat, lng) {
+  // This is a mock implementation
+  // In production, use Google Maps Geocoding API or similar
+  await new Promise(resolve => setTimeout(resolve, 100)); // Simulate API call
+  
+  // Simple mock based on coordinates
+  if (lat >= 24.5 && lat <= 25.5 && lng >= 66.5 && lng <= 68.5) {
+    return {
+      street: 'Main Street',
+      city: 'Karachi',
+      province: 'Sindh',
+      country: 'Pakistan'
+    };
+  } else if (lat >= 31.0 && lat <= 32.0 && lng >= 73.5 && lng <= 75.0) {
+    return {
+      street: 'The Mall',
+      city: 'Lahore',
+      province: 'Punjab',
+      country: 'Pakistan'
+    };
+  } else if (lat >= 33.0 && lat <= 34.0 && lng >= 72.5 && lng <= 74.0) {
+    return {
+      street: 'Blue Area',
+      city: 'Islamabad',
+      province: 'Federal',
+      country: 'Pakistan'
+    };
+  } else {
+    return {
+      street: 'Unknown Street',
+      city: 'Unknown City',
+      province: 'Unknown Province',
+      country: 'Pakistan'
+    };
+  }
+}
+
+// Mock geocoding function
+async function geocodeAddress(address) {
+  // This is a mock implementation
+  // In production, use Google Maps Geocoding API or similar
+  await new Promise(resolve => setTimeout(resolve, 100)); // Simulate API call
+  
+  // Simple mock based on city names
+  const cityCoordinates = {
+    'karachi': [24.8607, 67.0011],
+    'lahore': [31.5204, 74.3587],
+    'islamabad': [33.6844, 73.0479],
+    'rawalpindi': [33.5651, 73.0169],
+    'faisalabad': [31.4504, 73.1350],
+    'multan': [30.1575, 71.5249],
+    'peshawar': [34.0151, 71.5249],
+    'quetta': [30.1798, 66.9750]
+  };
+
+  const lowerAddress = address.toLowerCase();
+  for (const [city, coords] of Object.entries(cityCoordinates)) {
+    if (lowerAddress.includes(city)) {
+      return coords;
+    }
+  }
+
+  // Default to Islamabad if no match
+  return [33.6844, 73.0479];
+}
+
+module.exports = router;

@@ -1,0 +1,78 @@
+const express = require('express');
+const { body, param } = require('express-validator');
+const { verifyToken } = require('../middleware/auth');
+const { validate, asyncHandler } = require('../middleware/errorHandler');
+const Cart = require('../models/Cart');
+const SparePart = require('../models/SparePart');
+
+const router = express.Router();
+
+async function getOrCreateCart(userId) {
+  let cart = await Cart.findOne({ user: userId });
+  if (!cart) {
+    cart = await Cart.create({ user: userId, items: [] });
+  }
+  return cart;
+}
+
+router.get('/', verifyToken, asyncHandler(async (req, res) => {
+  const cart = await getOrCreateCart(req.user._id);
+  res.json({ cart });
+}));
+
+router.post('/items', verifyToken, [
+  body('partId').isMongoId().withMessage('Invalid part id'),
+  body('quantity').optional().isInt({ min: 1 }).withMessage('Quantity must be >= 1')
+], validate, asyncHandler(async (req, res) => {
+  const { partId, quantity = 1 } = req.body;
+  const part = await SparePart.findOne({ _id: partId, isActive: true });
+  if (!part) return res.status(404).json({ message: 'Part not found' });
+
+  const cart = await getOrCreateCart(req.user._id);
+  const idx = cart.items.findIndex(i => String(i.part) === String(part._id));
+  if (idx >= 0) {
+    cart.items[idx].quantity += quantity;
+  } else {
+    cart.items.push({ part: part._id, name: part.name, price: part.price, quantity, image: part.images?.[0] });
+  }
+  await cart.save();
+  res.status(201).json({ message: 'Item added', cart });
+}));
+
+router.put('/items/:partId', verifyToken, [
+  param('partId').isMongoId(),
+  body('quantity').isInt({ min: 1 }).withMessage('Quantity must be >= 1')
+], validate, asyncHandler(async (req, res) => {
+  const { partId } = req.params;
+  const { quantity } = req.body;
+  const cart = await getOrCreateCart(req.user._id);
+  const idx = cart.items.findIndex(i => String(i.part) === String(partId));
+  if (idx < 0) return res.status(404).json({ message: 'Item not in cart' });
+  cart.items[idx].quantity = quantity;
+  await cart.save();
+  res.json({ message: 'Quantity updated', cart });
+}));
+
+router.delete('/items/:partId', verifyToken, [param('partId').isMongoId()], validate, asyncHandler(async (req, res) => {
+  const { partId } = req.params;
+  const cart = await getOrCreateCart(req.user._id);
+  cart.items = cart.items.filter(i => String(i.part) !== String(partId));
+  await cart.save();
+  res.json({ message: 'Item removed', cart });
+}));
+
+router.delete('/', verifyToken, asyncHandler(async (req, res) => {
+  const cart = await getOrCreateCart(req.user._id);
+  cart.items = [];
+  await cart.save();
+  res.json({ message: 'Cart cleared', cart });
+}));
+
+module.exports = router;
+
+
+
+
+
+
+

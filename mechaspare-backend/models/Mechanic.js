@@ -1,0 +1,126 @@
+const mongoose = require('mongoose');
+
+const mechanicSchema = new mongoose.Schema({
+  user: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'User',
+    required: true,
+    unique: true
+  },
+  licenseNumber: {
+    type: String,
+    required: [true, 'License number is required'],
+    unique: true
+  },
+  specialties: [{
+    type: String,
+    enum: ['Engine', 'Brakes', 'Electrical', 'Transmission', 'Suspension', 'AC', 'General']
+  }],
+  experience: {
+    type: Number,
+    required: [true, 'Years of experience is required'],
+    min: [0, 'Experience cannot be negative']
+  },
+  hourlyRate: {
+    type: Number,
+    required: [true, 'Hourly rate is required'],
+    min: [0, 'Hourly rate cannot be negative']
+  },
+  minPrice: {
+    type: Number,
+    required: [true, 'Minimum service price is required'],
+    min: [0, 'Minimum price cannot be negative']
+  },
+  maxDistance: {
+    type: Number,
+    default: 50, // km
+    min: [1, 'Maximum distance must be at least 1 km']
+  },
+  availability: {
+    isAvailable: {
+      type: Boolean,
+      default: true
+    },
+    workingHours: {
+      start: { type: String, default: '08:00' },
+      end: { type: String, default: '20:00' }
+    },
+    workingDays: [{
+      type: String,
+      enum: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'],
+      default: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
+    }]
+  },
+  rating: {
+    average: { type: Number, default: 0, min: 0, max: 5 },
+    count: { type: Number, default: 0 }
+  },
+  reviews: [{
+    user: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+    rating: { type: Number, required: true, min: 1, max: 5 },
+    comment: String,
+    createdAt: { type: Date, default: Date.now }
+  }],
+  documents: {
+    cnic: String,
+    license: String,
+    vehicleRegistration: String,
+    insurance: String
+  },
+  vehicle: {
+    make: String,
+    model: String,
+    year: Number,
+    color: String,
+    plateNumber: String
+  },
+  bankDetails: {
+    accountNumber: String,
+    bankName: String,
+    branchCode: String,
+    accountTitle: String
+  },
+  isVerified: {
+    type: Boolean,
+    default: false
+  },
+  verificationStatus: {
+    type: String,
+    enum: ['pending', 'approved', 'rejected'],
+    default: 'pending'
+  },
+  rejectionReason: String,
+  isActive: {
+    type: Boolean,
+    default: true
+  },
+  totalJobs: {
+    type: Number,
+    default: 0
+  },
+  completedJobs: {
+    type: Number,
+    default: 0
+  },
+  earnings: {
+    total: { type: Number, default: 0 },
+    pending: { type: Number, default: 0 },
+    paid: { type: Number, default: 0 }
+  }
+}, {
+  timestamps: true
+});
+
+// Index for location-based queries
+mechanicSchema.index({ 'availability.isAvailable': 1 });
+
+// Method to update rating
+mechanicSchema.methods.updateRating = function() {
+  if (this.reviews.length > 0) {
+    const totalRating = this.reviews.reduce((sum, review) => sum + review.rating, 0);
+    this.rating.average = totalRating / this.reviews.length;
+    this.rating.count = this.reviews.length;
+  }
+};
+
+module.exports = mongoose.model('Mechanic', mechanicSchema);

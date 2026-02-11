@@ -1,0 +1,121 @@
+const mongoose = require('mongoose');
+
+const serviceRequestSchema = new mongoose.Schema({
+  customer: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'User',
+    required: true
+  },
+  mechanic: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'Mechanic',
+    default: null
+  },
+  status: {
+    type: String,
+    enum: ['pending', 'searching', 'assigned', 'accepted', 'on_the_way', 'arrived', 'in_progress', 'completed', 'cancelled'],
+    default: 'pending'
+  },
+  serviceType: {
+    type: String,
+    enum: ['emergency', 'maintenance', 'repair', 'diagnostic'],
+    required: true
+  },
+  vehicle: {
+    make: { type: String, required: true },
+    model: { type: String, required: true },
+    year: { type: Number, required: true },
+    color: String,
+    plateNumber: String
+  },
+  issue: {
+    type: String,
+    required: [true, 'Issue description is required'],
+    maxlength: [500, 'Issue description cannot exceed 500 characters']
+  },
+  details: {
+    type: String,
+    maxlength: [1000, 'Details cannot exceed 1000 characters']
+  },
+  location: {
+    type: {
+      type: String,
+      enum: ['Point'],
+      default: 'Point'
+    },
+    coordinates: {
+      type: [Number],
+      required: true
+    },
+    address: String,
+    city: String,
+    province: String
+  },
+  pricing: {
+    customerOffer: { type: Number, required: true },
+    mechanicPrice: Number,
+    finalPrice: Number,
+    currency: { type: String, default: 'PKR' }
+  },
+  bids: [{
+    mechanic: { type: mongoose.Schema.Types.ObjectId, ref: 'Mechanic' },
+    price: Number,
+    status: { type: String, enum: ['pending', 'accepted', 'rejected'], default: 'pending' },
+    createdAt: { type: Date, default: Date.now }
+  }],
+  scheduleDate: {
+    type: Date,
+    default: Date.now
+  },
+  estimatedArrival: Date,
+  actualArrival: Date,
+  completionTime: Date,
+  duration: Number, // in minutes
+  payment: {
+    method: { type: String, enum: ['cash', 'card', 'online'], default: 'cash' },
+    status: { type: String, enum: ['pending', 'paid', 'refunded'], default: 'pending' },
+    transactionId: String,
+    amount: Number
+  },
+  rating: {
+    customerRating: { type: Number, min: 1, max: 5 },
+    customerComment: String,
+    mechanicRating: { type: Number, min: 1, max: 5 },
+    mechanicComment: String
+  },
+  images: [String], // URLs of uploaded images
+  notes: String,
+  cancellationReason: String,
+  isEmergency: {
+    type: Boolean,
+    default: false
+  },
+  priority: {
+    type: String,
+    enum: ['low', 'medium', 'high', 'urgent'],
+    default: 'medium'
+  }
+}, {
+  timestamps: true
+});
+
+// Index for location-based queries
+serviceRequestSchema.index({ location: '2dsphere' });
+serviceRequestSchema.index({ status: 1 });
+serviceRequestSchema.index({ customer: 1 });
+serviceRequestSchema.index({ mechanic: 1 });
+serviceRequestSchema.index({ createdAt: -1 });
+
+// Method to calculate distance between two points
+serviceRequestSchema.methods.calculateDistance = function(mechanicLocation) {
+  const R = 6371; // Earth's radius in kilometers
+  const dLat = (mechanicLocation.coordinates[0] - this.location.coordinates[0]) * Math.PI / 180;
+  const dLon = (mechanicLocation.coordinates[1] - this.location.coordinates[1]) * Math.PI / 180;
+  const a = Math.sin(dLat/2) * Math.sin(dLat/2) +
+    Math.cos(this.location.coordinates[0] * Math.PI / 180) * Math.cos(mechanicLocation.coordinates[0] * Math.PI / 180) *
+    Math.sin(dLon/2) * Math.sin(dLon/2);
+  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+  return R * c;
+};
+
+module.exports = mongoose.model('ServiceRequest', serviceRequestSchema);
