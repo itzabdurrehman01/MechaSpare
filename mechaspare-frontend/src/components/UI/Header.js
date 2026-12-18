@@ -2,139 +2,144 @@
 
 import React, { useState, useEffect } from "react";
 import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
-import { motion } from "framer-motion";
-import { Sun, Moon } from "lucide-react";
+import { AnimatePresence, motion } from "framer-motion";
+import { Sun, Moon, ShoppingCart, Menu, X } from "lucide-react";
 import useAuth from "../../hooks/useAuth";
 import { useThemeStore } from "../../stores/themeStore";
-import Button from "./Button";
+import { useCartStore } from "../../stores/cartStore";
 import ProfileDropdown from "./ProfileDropdown";
 import logo from "../../assets/images/logo.PNG";
 import MiniCart from '../Cart/MiniCart';
 import "./Header.scss";
 
+// The two things people come for are always visible, signed in or not.
+const NAV = [
+  { to: "/request-service", label: "Mechanics" },
+  { to: "/spare-parts", label: "Spare parts" },
+  { to: "/smart-diagnostics", label: "Diagnostics" },
+  { to: "/support", label: "Help" },
+];
+
 const Header = () => {
-  const { isAuthenticated, logout } = useAuth();
+  const { isAuthenticated, user, logout } = useAuth();
   const { theme, toggleTheme } = useThemeStore();
+  const cartCount = useCartStore((s) => s.items.reduce((n, i) => n + (i.quantity || 1), 0));
+  const toggleCart = useCartStore((s) => s.toggleCart);
   const [isScrolled, setIsScrolled] = useState(false);
-  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
-  
+  const [menuOpen, setMenuOpen] = useState(false);
   const location = useLocation();
-  const isHomePage = location.pathname === '/';
-  
   const navigate = useNavigate();
+  const isHomePage = location.pathname === '/';
 
   useEffect(() => {
-    if (!isHomePage) {
-      setIsScrolled(true);
-      return;
-    }
-    const handleScroll = () => { setIsScrolled(window.scrollY > 50) };
-    handleScroll();
-    window.addEventListener("scroll", handleScroll);
-    return () => window.removeEventListener("scroll", handleScroll);
-  }, [isHomePage, location.pathname]);
+    const onScroll = () => setIsScrolled(window.scrollY > 24);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
 
-  const headerClasses = `site-header ${isHomePage ? 'homepage-variant' : ''} ${isScrolled ? 'scrolled' : ''} ${isMobileMenuOpen ? 'mobile-menu-active' : ''}`;
+  // Close the mobile menu whenever the route changes.
+  useEffect(() => { setMenuOpen(false); }, [location.pathname]);
 
-  const closeMobileMenu = () => setIsMobileMenuOpen(false);
+  // Lock page scroll behind the open mobile menu.
+  useEffect(() => {
+    document.body.style.overflow = menuOpen ? 'hidden' : '';
+    return () => { document.body.style.overflow = ''; };
+  }, [menuOpen]);
 
-  const navLinks = (
-    <>
-      <NavLink to="/" className="nav-link">Home</NavLink>
-      {isAuthenticated ? (
-        <>
-          <NavLink to="/request-service" className="nav-link">Mechanic</NavLink>
-          <NavLink to="/spare-parts" className="nav-link">Spare Parts</NavLink>
-        </>
-      ) : (
-        <>
-          <NavLink to="/about" className="nav-link">About Us</NavLink>
-          <NavLink to="/contact" className="nav-link">Contact Us</NavLink>
-        </>
-      )}
-    </>
-  );
+  const isAdmin = user?.role === 'admin';
 
   return (
-    <motion.header 
-      className={headerClasses}
-      initial={{ y: -100 }}
-      animate={{ y: 0 }}
-      transition={{ duration: 0.5, ease: "easeOut" }}
-    >
-      <div className="header-container">
-        <Link to="/" className="header-brand" onClick={closeMobileMenu}>
-          <img src={logo} alt="MechaSpare Logo" className="app-logo" loading="lazy" decoding="async" />
-          <span className="brand-name">MechaSpare</span>
+    <header className={`site-header ${isHomePage && !isScrolled ? 'is-over-hero' : ''} ${isScrolled ? 'is-scrolled' : ''}`}>
+      <div className="site-header__bar">
+        <Link to="/" className="site-header__brand" aria-label="MechaSpare home">
+          <img src={logo} alt="" width="36" height="36" decoding="async" />
+          <span>MechaSpare</span>
         </Link>
-        <nav className="header-nav">
-          <div className="desktop-nav">
-            {navLinks}
-            <button 
-              onClick={toggleTheme} 
-              className="theme-toggle-btn" 
-              aria-label="Toggle theme"
-            >
-              {theme === 'light' ? <Moon size={20} /> : <Sun size={20} />}
-            </button>
-            {isAuthenticated ? (
-              <ProfileDropdown />
-            ) : (
-              <>
-                <NavLink to="/auth" className="nav-link">Login / Sign Up</NavLink>
-                <Link to="/download-app">
-                  <Button variant="special">Download App</Button>
-                </Link>
-              </>
-            )}
-          </div>
+
+        <nav className="site-header__nav" aria-label="Main">
+          {NAV.map((item) => (
+            <NavLink key={item.to} to={item.to} className="site-header__link">
+              {item.label}
+            </NavLink>
+          ))}
+          {isAdmin && <NavLink to="/admin" className="site-header__link">Admin</NavLink>}
         </nav>
-        <button className="hamburger-menu" onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}>
-          <div className="bar"></div>
-          <div className="bar"></div>
-          <div className="bar"></div>
-        </button>
-      </div>
-      
-      <div className="mobile-nav-overlay" onClick={closeMobileMenu}>
-        <nav className="mobile-nav" onClick={(e) => e.stopPropagation()}>
-          {React.Children.map(navLinks.props.children, child => {
-            if (React.isValidElement(child)) {
-              return React.cloneElement(child, { onClick: closeMobileMenu });
-            }
-            return child;
-          })}
-          <div className="mobile-nav-actions">
-             <button 
-              onClick={toggleTheme} 
-              className="theme-toggle-btn-mobile" 
-              aria-label="Toggle theme"
-              style={{ background: 'transparent', border: '1px solid currentColor', borderRadius: '4px', cursor: 'pointer', color: 'inherit', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '0.5rem', margin: '1rem 0', width: '100%' }}
-            >
-              <span style={{ marginRight: '8px' }}>Switch Theme</span>
-              {theme === 'light' ? <Moon size={20} /> : <Sun size={20} />}
-            </button>
-          </div>
-          
+
+        <div className="site-header__actions">
+          <button
+            type="button"
+            onClick={toggleTheme}
+            className="icon-btn"
+            aria-label={theme === 'light' ? 'Switch to dark theme' : 'Switch to light theme'}
+          >
+            {theme === 'light' ? <Moon size={19} /> : <Sun size={19} />}
+          </button>
+
+          <button type="button" className="icon-btn icon-btn--cart" onClick={toggleCart} aria-label="Open cart">
+            <ShoppingCart size={19} />
+            {cartCount > 0 && <span className="icon-btn__badge" aria-label={`${cartCount} items in cart`}>{cartCount}</span>}
+          </button>
+
           {isAuthenticated ? (
-             <div className="mobile-auth-links">
-                <Link to="/profile" onClick={closeMobileMenu}>My Profile</Link>
-                <Link to="/history" onClick={closeMobileMenu}>My Services</Link>
-                <button onClick={() => { closeMobileMenu(); logout(); navigate('/'); }}>Logout</button>
-             </div>
+            <ProfileDropdown />
           ) : (
-             <Link to="/auth" className="mobile-auth-btn-container" onClick={closeMobileMenu}>
-              <Button variant="primary" fullWidth>Login / Sign Up</Button>
-            </Link>
+            <NavLink to="/auth" className="site-header__login">Log in</NavLink>
           )}
 
-            <MiniCart />
-          <Link to="/download-app" className="mobile-download-btn-container" onClick={closeMobileMenu}>
-            <Button variant="special" fullWidth>Download App</Button>
-          </Link>
-        </nav>
+          <Link to="/request-service" className="site-header__cta">Request a mechanic</Link>
+
+          <button
+            type="button"
+            className="icon-btn site-header__menu-btn"
+            aria-expanded={menuOpen}
+            aria-controls="mobile-menu"
+            aria-label={menuOpen ? 'Close menu' : 'Open menu'}
+            onClick={() => setMenuOpen((o) => !o)}
+          >
+            {menuOpen ? <X size={22} /> : <Menu size={22} />}
+          </button>
+        </div>
       </div>
-    </motion.header>
+
+      <AnimatePresence>
+        {menuOpen && (
+          <motion.div
+            id="mobile-menu"
+            className="mobile-menu"
+            initial={{ opacity: 0, y: -8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -8 }}
+            transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+          >
+            <nav aria-label="Mobile">
+              {NAV.map((item) => (
+                <NavLink key={item.to} to={item.to} className="mobile-menu__link">{item.label}</NavLink>
+              ))}
+              {isAdmin && <NavLink to="/admin" className="mobile-menu__link">Admin</NavLink>}
+              {isAuthenticated ? (
+                <>
+                  <NavLink to="/history" className="mobile-menu__link">My services & orders</NavLink>
+                  <NavLink to="/settings" className="mobile-menu__link">Account settings</NavLink>
+                  <button
+                    type="button"
+                    className="mobile-menu__link mobile-menu__logout"
+                    onClick={() => { logout(); navigate('/'); }}
+                  >
+                    Log out
+                  </button>
+                </>
+              ) : (
+                <NavLink to="/auth" className="mobile-menu__link">Log in or sign up</NavLink>
+              )}
+            </nav>
+            <Link to="/request-service" className="site-header__cta site-header__cta--block">Request a mechanic</Link>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      <MiniCart />
+    </header>
   );
 };
 

@@ -84,6 +84,8 @@ export const AuthProvider = ({ children }) => {
     setUser(null);
     localStorage.removeItem('token');
     localStorage.removeItem('user');
+    // Don't leave the previous user's cart on screen.
+    import('../stores/cartStore').then(({ useCartStore }) => useCartStore.getState().resetCart());
   };
 
   const value = {

@@ -16,7 +16,7 @@ const MechanicOnboardingPage = ({ status = 'review' }) => {
                 ) : (
                     <>
                         <CheckCircle size={60} className="icon-approved" />
-                        <h2>Welcome to MechaLink!</h2>
+                        <h2>Welcome to MechaSpare!</h2>
                         <p>Your profile has been approved. You are now ready to start accepting jobs. Head to your dashboard to see available requests in your area.</p>
                     </>
                 )}

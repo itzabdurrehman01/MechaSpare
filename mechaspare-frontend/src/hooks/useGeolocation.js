@@ -1,5 +1,8 @@
-import { useState, useEffect } from 'react';
+import { useState, useCallback } from 'react';
 
+// getCurrentLocation is stable (useCallback) so effects that depend on it run
+// once. Before, it was recreated on every render, which made the request page
+// ask for the position in an endless loop.
 const useGeolocation = () => {
   const [location, setLocation] = useState({
     loaded: false,
@@ -7,39 +10,25 @@ const useGeolocation = () => {
     error: null,
   });
 
-  const onSuccess = (position) => {
-    setLocation({
-      loaded: true,
-      coordinates: {
-        lat: position.coords.latitude,
-        lng: position.coords.longitude,
-      },
-      error: null,
-    });
-  };
-
-  const onError = (error) => {
-    setLocation({
-      loaded: true,
-      coordinates: { lat: "", lng: "" },
-      error: {
-        code: error.code,
-        message: error.message,
-      },
-    });
-  };
-
-  const getCurrentLocation = () => {
+  const getCurrentLocation = useCallback(() => {
     if (!("geolocation" in navigator)) {
-      onError({
-        code: 0,
-        message: "Geolocation not supported",
-      });
+      setLocation({ loaded: true, coordinates: { lat: "", lng: "" }, error: { code: 0, message: "Geolocation not supported" } });
       return;
     }
-
-    navigator.geolocation.getCurrentPosition(onSuccess, onError);
-  };
+    navigator.geolocation.getCurrentPosition(
+      (position) => setLocation({
+        loaded: true,
+        coordinates: { lat: position.coords.latitude, lng: position.coords.longitude },
+        error: null,
+      }),
+      (error) => setLocation({
+        loaded: true,
+        coordinates: { lat: "", lng: "" },
+        error: { code: error.code, message: error.message },
+      }),
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 }
+    );
+  }, []);
 
   return { location, getCurrentLocation };
 };

@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { useLocation } from 'react-router-dom';
-import { AnimatePresence, motion } from 'framer-motion';
+import { MotionConfig } from 'framer-motion';
 import AppRoutes from './routes/AppRoutes';
 import Header from './components/UI/Header';
 import Footer from './components/UI/Footer';
@@ -13,17 +13,6 @@ import ScrollToTop from './components/UI/ScrollToTop';
 
 import { useThemeStore } from './stores/themeStore';
 
-const pageVariants = {
-    initial: { opacity: 0, x: -50 },
-    in: { opacity: 1, x: 0 },
-    out: { opacity: 0, x: 50 },
-};
-
-const pageTransition = {
-    type: "tween",
-    ease: "anticipate",
-    duration: 0.4
-};
 
 function App() {
   const location = useLocation();
@@ -95,25 +84,22 @@ function App() {
   }
 
   return (
+    <MotionConfig reducedMotion="user">
     <div className="app-container">
       <ScrollToTop />
       {!isMechanicPortal && <Header />}
-      <AnimatePresence mode="wait">
-        <motion.main
-          key={location.pathname}
-          id="main-content"
-          className={mainClass}
-          variants={pageVariants}
-          initial="initial"
-          animate="in"
-          exit="out"
-          transition={pageTransition}
-        >
-          <ErrorBoundary>
-            <AppRoutes />
-          </ErrorBoundary>
-        </motion.main>
-      </AnimatePresence>
+      {/* Route changes used to wait for a 0.4s exit animation before the next
+          page could even start rendering. Now the new page renders at once
+          with a cheap opacity fade. */}
+      <main
+        key={isMechanicPortal ? 'mechanic-portal' : location.pathname}
+        id="main-content"
+        className={`${mainClass} route-enter`}
+      >
+        <ErrorBoundary>
+          <AppRoutes />
+        </ErrorBoundary>
+      </main>
       
       {!isMapPage && !isMechanicPortal && <Footer />}
       
@@ -121,6 +107,7 @@ function App() {
       
       <PrivacyBanner />
     </div>
+    </MotionConfig>
   );
 }
 

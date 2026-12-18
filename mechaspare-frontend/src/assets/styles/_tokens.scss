@@ -1,0 +1,283 @@
+// src/assets/styles/_tokens.scss
+//
+// MechaSpare design tokens — the single source of truth for colour, type and
+// spacing. Imported last from index.scss so it wins over the legacy
+// variable files. Every variable name used anywhere in the app is defined
+// here, so pages that load on demand never meet an undefined variable.
+//
+// Palette, from the roadside:
+//   asphalt       #1C2127   dark surfaces, text on yellow
+//   concrete      #E9E6DF   light base
+//   safety yellow #F2B705   the one loud colour: hazard tape, signs, primary action
+//   signal blue   #1F5EFF   links, focus, interactive states
+//   clear coat    #FBFAF7   light surfaces
+
+:root {
+  // ---- Brand ----
+  --asphalt: #1c2127;
+  --asphalt-2: #262c34;
+  --concrete: #e9e6df;
+  --safety: #f2b705;
+  --safety-hover: #dca600;
+  --safety-ink: #1c2127;           // text that sits on yellow
+  --signal: #1f5eff;
+  --signal-hover: #1749d1;
+  --clearcoat: #fbfaf7;
+
+  // ---- Type ----
+  --font-display: 'Archivo', 'Inter', system-ui, sans-serif;
+  --font-body: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+
+  // ---- Surfaces & text (light) ----
+  --bg-main: #efede8;
+  --bg-surface: var(--clearcoat);
+  --bg-surface-secondary: #f4f2ee;
+  --bg-tertiary: var(--concrete);
+  --bg-glass: rgba(251, 250, 247, 0.92);
+  --bg-card: var(--clearcoat);
+  --bg-primary: var(--clearcoat);
+  --bg-secondary: #f4f2ee;
+  --bg-inverse: var(--asphalt);
+  --background-primary: var(--clearcoat);
+  --background-secondary: #f4f2ee;
+  --background-tertiary: var(--concrete);
+  --background-inverse: var(--asphalt);
+  --input-bg: #ffffff;
+
+  --text-primary: #15191e;
+  --text-secondary: #4a525c;
+  --text-tertiary: #737b85;
+  --text-inverse: #ffffff;
+
+  --border-light: #dedad2;
+  --border-medium: #cbc6bc;
+  --border-color: #dedad2;
+  --border-dark: #cbc6bc;
+
+  // ---- Interactive ----
+  --primary: var(--signal);
+  --primary-hover: var(--signal-hover);
+  --primary-color: var(--signal);
+  --primary-dark: var(--signal-hover);
+  --primary-darker: #1239a8;
+  --primary-light: rgba(31, 94, 255, 0.1);
+  --primary-lighter: #6f95ff;
+  --primary-lightest: #e3ebff;
+  --primary-rgb: 31, 94, 255;
+
+  --accent: var(--safety);
+  --accent-hover: var(--safety-hover);
+  --accent-color: var(--safety);
+  --accent-dark: var(--safety-hover);
+  --accent-light: #f7cf4d;
+  --accent-lighter: #fbe9a8;
+
+  --secondary-color: #f4f2ee;
+  --secondary-hover: var(--concrete);
+  --secondary-dark: #dedad2;
+
+  // Flat by design: no decorative gradient washes.
+  --gradient-primary: linear-gradient(var(--signal), var(--signal));
+  --gradient-secondary: linear-gradient(var(--asphalt), var(--asphalt));
+  --gradient-accent: linear-gradient(var(--safety), var(--safety));
+
+  // ---- Status ----
+  --status-success: #1f9d55;
+  --status-danger: #d6342c;
+  --status-error: #d6342c;
+  --status-warning: #c98a00;
+  --status-success-bg: #dff3e6;
+  --status-danger-bg: #fbe3e1;
+  --status-error-bg: #fbe3e1;
+  --status-warning-bg: #fdf1cc;
+  --success-color: #1f9d55;
+  --success-dark: #177a42;
+  --success-darker: #115c32;
+  --success-light: #4cc27e;
+  --success-rgb: 31, 157, 85;
+  --warning-color: #c98a00;
+  --warning-dark: #a87300;
+  --warning-light: #f2b705;
+  --warning-rgb: 201, 138, 0;
+  --danger-color: #d6342c;
+  --danger-dark: #b32a23;
+  --danger-darker: #8f211c;
+  --danger-light: #ef6a62;
+  --danger-rgb: 214, 52, 44;
+  --info-color: var(--signal);
+  --info-dark: var(--signal-hover);
+  --info-light: #6f95ff;
+
+  // ---- Greys (warm steel) ----
+  --white: #ffffff;
+  --black: #000000;
+  --gray-50: #f7f6f3;
+  --gray-100: #efede8;
+  --gray-200: #dedad2;
+  --gray-300: #cbc6bc;
+  --gray-400: #9aa1aa;
+  --gray-500: #737b85;
+  --gray-600: #4a525c;
+  --gray-700: #343b44;
+  --gray-800: #262c34;
+  --gray-900: #1c2127;
+  --gray-950: #12161a;
+  --slate-800: #262c34;
+
+  // ---- Chrome ----
+  --header-bg: rgba(251, 250, 247, 0.94);
+  --header-text: #15191e;
+  --footer-bg: var(--asphalt);
+  --footer-text: #d9d5cc;
+  --cta-bg: var(--concrete);
+
+  // ---- Spacing ----
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.25rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+  --space-10: 2.5rem;
+  --space-12: 3rem;
+  --space-16: 4rem;
+  --space-20: 5rem;
+  --space-24: 6rem;
+  --space-32: 8rem;
+
+  // ---- Type scale (1.25 ratio) ----
+  --font-size-xs: 0.75rem;
+  --font-size-sm: 0.875rem;
+  --font-size-base: 1rem;
+  --font-size-lg: 1.125rem;
+  --font-size-xl: 1.25rem;
+  --font-size-2xl: 1.563rem;
+  --font-size-3xl: 1.953rem;
+  --font-size-4xl: 2.441rem;
+  --font-size-5xl: 3.052rem;
+  --font-size-6xl: 3.815rem;
+  --font-weight-thin: 100;
+  --font-weight-light: 300;
+  --font-weight-normal: 400;
+  --font-weight-medium: 500;
+  --font-weight-semibold: 600;
+  --font-weight-bold: 700;
+  --font-weight-extrabold: 800;
+  --font-weight-black: 900;
+  --line-height-none: 1;
+  --line-height-tight: 1.15;
+  --line-height-snug: 1.3;
+  --line-height-normal: 1.5;
+  --line-height-relaxed: 1.65;
+  --line-height-loose: 2;
+
+  // ---- Shape: small radii for controls, larger only for big panels ----
+  --radius-none: 0;
+  --radius-sm: 4px;
+  --radius-base: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+  --radius-2xl: 20px;
+  --radius-3xl: 28px;
+  --radius-full: 9999px;
+
+  // ---- Depth: crisp, low shadows ----
+  --shadow-sm: 0 1px 2px rgba(28, 33, 39, 0.08);
+  --shadow-base: 0 1px 3px rgba(28, 33, 39, 0.1);
+  --shadow-md: 0 2px 4px rgba(28, 33, 39, 0.06), 0 6px 16px -6px rgba(28, 33, 39, 0.16);
+  --shadow-lg: 0 4px 8px rgba(28, 33, 39, 0.06), 0 16px 32px -12px rgba(28, 33, 39, 0.22);
+  --shadow-xl: 0 24px 48px -16px rgba(28, 33, 39, 0.3);
+  --shadow-2xl: 0 32px 64px -20px rgba(28, 33, 39, 0.38);
+  --shadow-inner: inset 0 1px 2px rgba(28, 33, 39, 0.08);
+  --shadow-glow: 0 0 0 4px rgba(31, 94, 255, 0.18);
+
+  // ---- Layers ----
+  --z-dropdown: 1000;
+  --z-sticky: 1020;
+  --z-fixed: 1030;
+  --z-modal-backdrop: 1040;
+  --z-modal: 1050;
+  --z-popover: 1060;
+  --z-tooltip: 1070;
+  --z-toast: 1080;
+
+  // ---- Motion ----
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --transition-fast: 120ms var(--ease-out);
+  --transition-base: 180ms var(--ease-out);
+  --transition-slow: 280ms var(--ease-out);
+  --transition-slower: 450ms var(--ease-out);
+
+  // ---- Layout ----
+  --container-sm: 640px;
+  --container-md: 768px;
+  --container-lg: 1024px;
+  --container-xl: 1200px;
+  --container-2xl: 1440px;
+  --breakpoint-sm: 640px;
+  --breakpoint-md: 768px;
+  --breakpoint-lg: 1024px;
+  --breakpoint-xl: 1280px;
+  --breakpoint-2xl: 1536px;
+}
+
+[data-theme='dark'] {
+  --bg-main: #14181d;
+  --bg-surface: var(--asphalt);
+  --bg-surface-secondary: #232930;
+  --bg-tertiary: #2b323a;
+  --bg-glass: rgba(28, 33, 39, 0.94);
+  --bg-card: var(--asphalt);
+  --bg-primary: var(--asphalt);
+  --bg-secondary: #232930;
+  --bg-inverse: var(--clearcoat);
+  --background-primary: var(--asphalt);
+  --background-secondary: #232930;
+  --background-tertiary: #2b323a;
+  --background-inverse: var(--clearcoat);
+  --input-bg: #161a1f;
+
+  --text-primary: #f3f1ec;
+  --text-secondary: #b5bcc5;
+  --text-tertiary: #858e99;
+  --text-inverse: #ffffff;
+
+  --border-light: #2e353d;
+  --border-medium: #3a424b;
+  --border-color: #2e353d;
+  --border-dark: #3a424b;
+
+  --primary: #5b8cff;
+  --primary-hover: #7aa2ff;
+  --primary-color: #5b8cff;
+  --primary-dark: #4a7bf0;
+  --primary-light: rgba(91, 140, 255, 0.14);
+  --primary-lightest: rgba(91, 140, 255, 0.2);
+  --primary-rgb: 91, 140, 255;
+
+  --accent: #f7c631;
+  --accent-hover: #ffd451;
+  --accent-color: #f7c631;
+
+  --secondary-color: #232930;
+  --secondary-hover: #2b323a;
+  --secondary-dark: #3a424b;
+
+  --status-success-bg: rgba(31, 157, 85, 0.18);
+  --status-danger-bg: rgba(214, 52, 44, 0.2);
+  --status-error-bg: rgba(214, 52, 44, 0.2);
+  --status-warning-bg: rgba(242, 183, 5, 0.16);
+
+  --header-bg: rgba(20, 24, 29, 0.94);
+  --header-text: #f3f1ec;
+  --footer-bg: #0f1215;
+  --cta-bg: #232930;
+
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --shadow-base: 0 1px 3px rgba(0, 0, 0, 0.45);
+  --shadow-md: 0 2px 4px rgba(0, 0, 0, 0.3), 0 8px 18px -6px rgba(0, 0, 0, 0.5);
+  --shadow-lg: 0 4px 8px rgba(0, 0, 0, 0.3), 0 18px 36px -12px rgba(0, 0, 0, 0.6);
+  --shadow-glow: 0 0 0 4px rgba(91, 140, 255, 0.28);
+}

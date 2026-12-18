@@ -6,6 +6,7 @@ import L from 'leaflet';
 import { LocateFixed } from 'lucide-react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { Car, MapPin, User } from 'lucide-react';
+import 'leaflet/dist/leaflet.css';
 import './InteractiveMap.scss';
 
 // ✅ Fix Leaflet marker icon paths for Webpack

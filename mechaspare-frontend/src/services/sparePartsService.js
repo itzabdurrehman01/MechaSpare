@@ -1,10 +1,65 @@
 // src/services/sparePartsService.js
 import api from './apiService';
 
+// Simple inline placeholder so parts without a working image still look tidy.
+export const placeholderImage = (label = 'Spare Part') => {
+  const text = String(label).replace(/[<>&"']/g, '').slice(0, 28);
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400" viewBox="0 0 400 400">`
+    + `<rect width="400" height="400" fill="#eef2f7"/>`
+    + `<circle cx="200" cy="170" r="56" fill="none" stroke="#94a3b8" stroke-width="10"/>`
+    + `<circle cx="200" cy="170" r="18" fill="#94a3b8"/>`
+    + `<text x="200" y="285" font-family="Arial, sans-serif" font-size="22" fill="#475569" text-anchor="middle">${text}</text>`
+    + `</svg>`;
+  return `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(svg)}`;
+};
+
+const usableUrl = (url) => typeof url === 'string' && url.trim() && !url.includes('via.placeholder.com');
+
+// The API returns images as [{url, alt}] and rating as {average, count};
+// pages expect plain image URLs, a numeric rating and an `id`.
+export const normalizePart = (part) => {
+  if (!part) return part;
+  const images = (part.images || [])
+    .map((img) => (typeof img === 'string' ? img : img?.url))
+    .filter(usableUrl);
+  if (images.length === 0) images.push(placeholderImage(part.name));
+  const rating = typeof part.rating === 'object' && part.rating !== null ? part.rating.average : part.rating;
+  const reviewList = Array.isArray(part.reviews) ? part.reviews : [];
+  const reviewCount = typeof part.rating === 'object' && part.rating !== null
+    ? part.rating.count
+    : (Array.isArray(part.reviews) ? part.reviews.length : part.reviews);
+  return {
+    ...part,
+    id: part._id || part.id,
+    images,
+    image: images[0],
+    rating: Number(rating) || 0,
+    reviews: Number(reviewCount) || 0,
+    reviewList
+  };
+};
+
+// Map the shop's filter/sort state onto the API's query parameters.
+const toQueryParams = (filters = {}) => {
+  const params = {};
+  Object.entries(filters).forEach(([key, value]) => {
+    if (value === '' || value === null || value === undefined) return;
+    if (key === 'searchQuery') params.search = value;
+    else params[key] = value;
+  });
+  if (params.sortBy === 'price-asc' || params.sortBy === 'price-desc') {
+    params.sortOrder = params.sortBy === 'price-asc' ? 'asc' : 'desc';
+    params.sortBy = 'price';
+  } else if (params.sortBy === 'popularity') {
+    params.sortBy = 'rating';
+  }
+  return params;
+};
+
 const getSpareParts = async (filters = {}) => {
   try {
-    const response = await api.get('/spare-parts', { params: filters });
-    return response.data;
+    const response = await api.get('/spare-parts', { params: toQueryParams(filters) });
+    return { ...response.data, spareParts: (response.data.spareParts || []).map(normalizePart) };
   } catch (error) {
     console.error('Get spare parts error:', error.response?.data?.message || error.message);
     throw new Error(error.response?.data?.message || "Failed to fetch spare parts");
@@ -14,7 +69,7 @@ const getSpareParts = async (filters = {}) => {
 const getSparePartById = async (partId) => {
   try {
     const response = await api.get(`/spare-parts/${partId}`);
-    return response.data.sparePart;
+    return normalizePart(response.data.sparePart);
   } catch (error) {
     console.error('Get spare part error:', error.response?.data?.message || error.message);
     throw new Error(error.response?.data?.message || "Failed to fetch spare part");
@@ -44,7 +99,7 @@ const getBrands = async () => {
 const getFeaturedParts = async () => {
   try {
     const response = await api.get('/spare-parts/featured');
-    return response.data.spareParts;
+    return (response.data.spareParts || []).map(normalizePart);
   } catch (error) {
     console.error('Get featured parts error:', error.response?.data?.message || error.message);
     throw new Error(error.response?.data?.message || "Failed to fetch featured parts");

@@ -11,7 +11,7 @@ const Navbar = () => {
         <header className="main-navbar">
             <div className="navbar-container">
                 <Link to="/" className="navbar-brand">
-                    MechaLink
+                    MechaSpare
                 </Link>
                 <nav className="navbar-nav">
                     {isAuthenticated ? (

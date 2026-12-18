@@ -15,8 +15,8 @@ const MechanicReviewsPage = () => {
         const fetchReviews = async () => {
             try {
                 const data = await mechanicService.getReviews();
-                setReviews(data.reviews);
-                setStats(data.stats);
+                setReviews(data.reviews || []);
+                setStats(data.stats || { totalReviews: 0, averageRating: 0 });
             } catch (error) {
                 console.error("Error fetching reviews:", error);
                 showToast("Failed to load reviews", "error");
