@@ -483,3 +483,5 @@
   &.is-on { background: var(--asphalt); border-color: var(--asphalt); color: #fbfaf7; }
 }
 [data-theme='dark'] .book .chip.is-on { background: var(--safety); border-color: var(--safety); color: var(--safety-ink); }
+
+.book__saved-cars { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-bottom: 0.25rem; }

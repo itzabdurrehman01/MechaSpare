@@ -6,7 +6,7 @@
 //   3. Accept the offer you like (or raise your price) and track the mechanic.
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   BatteryWarning, CircleDot, KeyRound, Thermometer, Cog, Disc3, Zap, Fuel, Truck, Wrench,
@@ -17,6 +17,7 @@ import { bookingService, pkr } from '../services/bookingService';
 import { useRealtime, joinServiceRoom } from '../services/realtime';
 import { useToast } from '../contexts/ToastContext';
 import useAuth from '../hooks/useAuth';
+import { useGarageStore } from '../stores/garageStore';
 import './RequestServicePage.scss';
 
 // Starting prices are suggestions only; the customer sets the final offer.
@@ -65,10 +66,13 @@ const RequestServicePage = () => {
   const lastVehicle = useMemo(() => {
     try { return JSON.parse(localStorage.getItem(VEHICLE_KEY)) || {}; } catch { return {}; }
   }, []);
-  const [problem, setProblem] = useState(null);
+  const routerLocation = useLocation();
+  const presetProblem = PROBLEMS.find((p) => p.id === routerLocation.state?.problem) || null;
+  const [problem, setProblem] = useState(presetProblem);
   const [vehicle, setVehicle] = useState({ make: lastVehicle.make || 'Suzuki', model: lastVehicle.model || '', year: lastVehicle.year || '' });
   const [notes, setNotes] = useState('');
-  const [offer, setOffer] = useState(1500);
+  const savedCars = useGarageStore((st) => st.vehicles);
+  const [offer, setOffer] = useState(presetProblem ? presetProblem.price : 1500);
   const [offerTouched, setOfferTouched] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
@@ -388,6 +392,20 @@ const RequestServicePage = () => {
 
               <section className="book__block">
                 <h2 className="book__h">Your car</h2>
+                {savedCars.length > 0 && (
+                  <div className="book__saved-cars">
+                    {savedCars.map((v) => (
+                      <button
+                        type="button"
+                        key={v.id}
+                        className={`chip ${vehicle.model === v.model && vehicle.make === v.make && String(vehicle.year) === String(v.year) ? 'is-on' : ''}`}
+                        onClick={() => setVehicle({ make: v.make, model: v.model, year: String(v.year) })}
+                      >
+                        {v.make} {v.model} {v.year}
+                      </button>
+                    ))}
+                  </div>
+                )}
                 <div className="book__vehicle">
                   <select aria-label="Make" value={vehicle.make} onChange={(e) => setVehicle({ ...vehicle, make: e.target.value })}>
                     {MAKES.map((m) => <option key={m}>{m}</option>)}

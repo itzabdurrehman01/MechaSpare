@@ -1,32 +1,39 @@
+// src/pages/AccountActionPages.scss (reset password, verify email)
+
 .account-action {
-  min-height: 70vh;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: var(--space-8, 2rem) 16px;
+  min-height: 62vh;
+  display: grid;
+  place-items: center;
+  padding: 1rem 0 2rem;
 
-  > * { width: 100%; max-width: 440px; text-align: center; }
-
-  p { color: var(--text-secondary); margin-bottom: 1.5rem; }
-
-  &__icon {
-    width: 56px;
-    height: 56px;
-    border-radius: 50%;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    margin-bottom: 1rem;
-    background: var(--bg-main);
-    color: var(--primary);
-
-    &--success { background: var(--status-success-bg); color: var(--status-success); }
-    &--error { background: var(--status-error-bg, #fdecea); color: var(--status-error, #c0392b); }
+  > * {
+    width: 100%;
+    max-width: 460px;
+    padding: clamp(1.5rem, 4vw, 2.25rem);
+    border-radius: var(--radius-xl);
+    border: 1px solid var(--border-light);
+    background: var(--bg-surface);
+    box-shadow: var(--shadow-md);
+    text-align: center;
   }
 
-  &__title { font-size: 1.5rem; margin: 0 0 0.75rem; }
+  p { color: var(--text-secondary); margin-bottom: 1.25rem; }
 
-  &__form { text-align: left; padding: 0; box-shadow: none; background: none; }
+  &__icon {
+    display: inline-grid;
+    place-items: center;
+    width: 56px;
+    height: 56px;
+    margin-bottom: 1rem;
+    border-radius: 50%;
+    background: color-mix(in srgb, var(--safety) 18%, var(--bg-surface));
+    color: var(--text-primary);
 
-  &__foot { margin: 1.25rem 0 0; font-size: 0.9rem; }
+    &--success { background: var(--status-success-bg); color: var(--status-success); }
+    &--error { background: var(--status-danger-bg); color: var(--status-danger); }
+  }
+
+  &__title { margin: 0 0 0.6rem; font-size: 1.6rem; }
+  &__form { text-align: left; }
+  &__foot { margin: 1.25rem 0 0 !important; font-size: 0.9rem; }
 }

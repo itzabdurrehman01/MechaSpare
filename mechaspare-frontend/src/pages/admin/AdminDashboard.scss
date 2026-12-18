@@ -325,3 +325,20 @@
   font: inherit;
   cursor: pointer;
 }
+
+// ---- Redesign overrides: one palette instead of rainbow icon tints ----
+.admin-dashboard {
+  padding: 0;
+  max-width: none;
+
+  [class*='__icon--'] { background: var(--bg-tertiary) !important; color: var(--text-primary) !important; }
+  [class*='__icon--yellow'],
+  [class*='__icon--orange'] { background: color-mix(in srgb, var(--safety) 22%, var(--bg-surface)) !important; }
+  [class*='__icon--red'] { background: var(--status-danger-bg) !important; color: var(--status-danger) !important; }
+  [class*='__icon--green'] { background: var(--status-success-bg) !important; color: var(--status-success) !important; }
+}
+.admin-dashboard__header {
+  padding-bottom: 1.25rem;
+  border-bottom: 1px solid var(--border-light);
+  h1 { font-size: clamp(1.9rem, 3.6vw, 2.75rem) !important; font-weight: 800 !important; }
+}

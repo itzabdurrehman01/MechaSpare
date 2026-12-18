@@ -17,6 +17,8 @@ import Button from '../../components/UI/Button';
 import LoadingSpinner from '../../components/UI/LoadingSpinner';
 import { adminService } from '../../services/adminService';
 import { useToast } from '../../contexts/ToastContext';
+import AdminPartsPanel from '../../components/Admin/AdminPartsPanel';
+import AdminSupportPanel from '../../components/Admin/AdminSupportPanel';
 import './AdminDashboard.scss';
 
 const ORDER_STEPS = ['pending', 'processing', 'shipped', 'delivered'];
@@ -216,6 +218,10 @@ const AdminDashboard = () => {
       </div>
 
       <div className="admin-dashboard__content">
+        <AdminSupportPanel />
+
+        <AdminPartsPanel />
+
         <div className="admin-dashboard__section">
           <div className="section-header">
             <h2>Recent orders</h2>

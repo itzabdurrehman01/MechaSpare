@@ -1,115 +1,63 @@
-@import '../assets/styles/variables';
+// src/pages/ServiceHistoryPage.scss
 
-.service-history-page {
-  max-width: 1000px;
-  margin: 2rem auto;
-  padding: 0 1rem;
+.history__tabs { margin-bottom: 1.25rem; }
+
+.hist-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.6rem; }
+
+.hist-item {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  padding: 0.95rem 1rem;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border-light);
+  background: var(--bg-surface);
+  color: inherit;
+  text-decoration: none;
+  transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
+
+  &:is(a):hover { border-color: var(--border-medium); box-shadow: var(--shadow-sm); text-decoration: none; color: inherit; }
+  &.is-live { border-left: 4px solid var(--safety); }
 }
 
-.page-header {
-  text-align: center;
-  margin-bottom: 3rem;
-
-  h2 {
-    font-size: 2.5rem;
-    font-weight: 600;
-    margin-bottom: 0.5rem;
-  }
-  p {
-    font-size: 1.1rem;
-    color: $secondary-color;
-  }
+.hist-item__icon {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 42px;
+  height: 42px;
+  border-radius: var(--radius-md);
+  background: var(--bg-tertiary);
+  color: var(--text-primary);
 }
 
-.history-table-container {
-  background-color: $white-color;
-  border-radius: $border-radius;
-  box-shadow: $box-shadow;
-  overflow: hidden; // Ensures the table respects the container's border radius
+.hist-item__main {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 0.15rem;
+  strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  > span { color: var(--text-tertiary); font-size: 0.88rem; }
 }
 
-.history-table {
-  width: 100%;
-  border-collapse: collapse;
-
-  th, td {
-    padding: 1rem 1.25rem;
-    text-align: left;
-    border-bottom: 1px solid $border-color;
-  }
-
-  thead th {
-    background-color: $light-color;
-    font-weight: 600;
-    color: $dark-color;
-    font-size: 0.9rem;
-    text-transform: uppercase;
-    letter-spacing: 0.5px;
-  }
-
-  tbody tr {
-    transition: background-color $transition-speed;
-    &:last-child td {
-      border-bottom: none;
-    }
-    &:hover {
-      background-color: var(--bg-tertiary);
-    }
-  }
-
-  td {
-    color: $text-color;
-  }
+.hist-item__rated {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  svg { color: var(--safety); fill: currentColor; }
 }
 
-.status-badge {
-  display: inline-block;
-  padding: 0.3rem 0.75rem;
-  border-radius: 50px; // Pill shape
-  font-size: 0.8rem;
-  font-weight: 600;
-  color: $white-color;
-  text-transform: capitalize;
-
-  &.status-completed {
-    background-color: $success-color;
-  }
-  &.status-cancelled {
-    background-color: $danger-color;
-  }
-  &.status-in-progress {
-    background-color: $primary-color;
-  }
+.hist-item__end {
+  display: grid;
+  justify-items: end;
+  gap: 0.3rem;
+  strong { font-family: var(--font-display); white-space: nowrap; }
 }
 
-// Styles for Empty and Error states
-.empty-state, .error-state {
-  text-align: center;
-  padding: 4rem 2rem;
-  background-color: $light-color;
-  border: 1px dashed $border-color;
-  border-radius: $border-radius;
-  margin-top: 2rem;
-  .empty-icon { color: $border-color; margin-bottom: 2rem; }
+.hist-item__chev { color: var(--text-tertiary); flex-shrink: 0; }
 
-  h3 {
-    margin-bottom: 1rem;
-    font-size: 1.5rem;
-  }
-  p {
-    color: $secondary-color;
-    margin-bottom: 2rem;
-  }
-}
-
-.error-state {
-  background-color: var(--status-danger-bg);
-  color: var(--status-danger);
-  border-color: var(--status-danger);
-  
-  .empty-icon { color: var(--status-danger); }
-}
-.history-section-title {
-  margin: 2rem 0 1rem;
-  font-size: 1.35rem;
+@media (max-width: 560px) {
+  .hist-item { flex-wrap: wrap; }
+  .hist-item__end { width: 100%; grid-auto-flow: column; justify-content: space-between; padding-left: 3.4rem; }
+  .hist-item__chev { display: none; }
 }

@@ -1,75 +1,23 @@
-// Card Component Styles
+// src/components/UI/Card.scss
 .card {
-  background: var(--background-primary);
-  border-radius: 0.75rem;
-  border: 1px solid var(--border-color);
-  transition: all 0.2s ease;
-  overflow: hidden;
-  
-  // Padding variants
-  &--small {
-    padding: 1rem;
-  }
-  
-  &--medium {
-    padding: 1.5rem;
-  }
-  
-  &--large {
-    padding: 2rem;
-  }
-  
-  &--none {
-    padding: 0;
-  }
-  
-  // Style variants
-  &--default {
-    background: var(--background-primary);
-    border: 1px solid var(--border-color);
-  }
-  
-  &--elevated {
-    background: var(--background-primary);
-    border: none;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
-  }
-  
-  &--outlined {
-    background: transparent;
-    border: 2px solid var(--border-color);
-  }
-  
-  &--glass {
-    background: rgba(255, 255, 255, 0.1);
-    backdrop-filter: blur(10px);
-    border: 1px solid rgba(255, 255, 255, 0.2);
-  }
-  
-  &--gradient {
-    background: linear-gradient(135deg, var(--primary-color), var(--secondary-color));
-    color: white;
-    border: none;
-  }
-  
-  // Interactive states
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  transition: border-color var(--transition-base), box-shadow var(--transition-base);
+
+  &--none { padding: 0; }
+  &--small { padding: 1rem; }
+  &--medium { padding: 1.5rem; }
+  &--large { padding: clamp(1.5rem, 4vw, 2.5rem); }
+
+  &--default,
+  &--outlined { border: 1px solid var(--border-light); }
+  &--elevated { border: 1px solid var(--border-light); box-shadow: var(--shadow-md); }
+  &--glass { border: 1px solid var(--border-light); background: var(--bg-glass); }
+  &--gradient { background: var(--asphalt); color: #f3f1ec; border: 0; }
+
   &--clickable {
     cursor: pointer;
-    user-select: none;
-    
-    &:hover {
-      border-color: var(--primary-color);
-    }
-  }
-  
-  // Responsive adjustments
-  @media (max-width: 768px) {
-    &--large {
-      padding: 1.5rem;
-    }
-    
-    &--medium {
-      padding: 1.25rem;
-    }
+    &:hover { border-color: var(--border-medium); box-shadow: var(--shadow-md); }
   }
 }

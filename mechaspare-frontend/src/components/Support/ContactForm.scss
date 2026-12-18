@@ -1,0 +1,37 @@
+.contact-form {
+  display: grid;
+  gap: 0.25rem;
+
+  .btn { justify-self: start; margin-top: 0.25rem; }
+  .error-state { margin-bottom: 0.75rem; }
+}
+
+.contact-form__row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 1rem;
+  @media (max-width: 560px) { grid-template-columns: 1fr; }
+}
+
+.contact-form--sent {
+  justify-items: start;
+  gap: 0.6rem;
+  padding: 1.5rem;
+  border-radius: var(--radius-lg);
+  background: var(--status-success-bg);
+  color: var(--text-primary);
+  > svg { color: var(--status-success); }
+  h3 { font-size: 1.3rem; }
+  p { color: var(--text-secondary); }
+}
+
+.contact-form__again {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--primary);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  &:hover { text-decoration: underline; }
+}

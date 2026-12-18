@@ -1,5 +1,6 @@
 // src/pages/TermsPage.js
 import React from 'react';
+import LegalNav from '../components/Layout/LegalNav';
 import './LegalPages.scss'; // Using the same shared stylesheet
 
 const TermsPage = () => {
@@ -7,8 +8,10 @@ const TermsPage = () => {
         <div className="legal-page">
             <div className="page-header">
                 <h1>Terms of Service</h1>
-                <p>Last Updated: September 5, 2025</p>
+                <p>Last updated 18 December 2026</p>
             </div>
+
+            <LegalNav />
 
             <div className="legal-content">
                 <section>

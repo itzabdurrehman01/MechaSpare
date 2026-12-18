@@ -1,24 +1,25 @@
-// src/pages/mechanic/MechanicOnboardingPage.scss
-@import '../../assets/styles/variables';
+@import './MechanicJobsPage.scss';
 
-.mechanic-onboarding-page {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  height: 100%;
-}
-.onboarding-card {
-  max-width: 600px;
+.onboard { display: grid; place-items: center; padding: 1rem 0; }
+.onboard__card {
+  display: grid;
+  justify-items: center;
+  gap: 0.8rem;
+  width: 100%;
+  max-width: 560px;
+  padding: clamp(1.5rem, 4vw, 2.5rem);
+  border-radius: var(--radius-xl);
+  border: 1px solid var(--border-light);
+  background: var(--bg-surface);
   text-align: center;
-  background: $white-color;
-  padding: 4rem;
-  border-radius: $border-radius;
-  box-shadow: $box-shadow;
-  
-  svg { margin-bottom: 2rem; }
-  .icon-pending { color: $warning-color; }
-  .icon-approved { color: $success-color; }
-  
-  h2 { font-size: 2rem; margin-bottom: 1rem; }
-  p { font-size: 1.1rem; color: $secondary-color; line-height: 1.7; }
+  p { color: var(--text-secondary); }
 }
+.onboard__icon { color: var(--status-warning); &.is-ok { color: var(--status-success); } &.is-bad { color: var(--status-danger); } }
+.onboard__steps {
+  list-style: none; margin: 0.5rem 0; padding: 0; width: 100%; display: grid; gap: 0.5rem; text-align: left;
+  li { display: flex; align-items: center; gap: 0.7rem; padding: 0.6rem 0.8rem; border-radius: var(--radius-md); color: var(--text-tertiary); }
+  span { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; border: 2px solid var(--border-medium); font-weight: 800; font-size: 0.85rem; }
+  .is-done { color: var(--text-secondary); span { background: var(--safety); border-color: var(--safety); color: var(--safety-ink); } }
+  .is-now { background: var(--bg-surface-secondary); color: var(--text-primary); font-weight: 600; span { border-color: var(--safety); } }
+}
+.onboard__cta { text-decoration: none; padding: 0 1.4rem; &:hover { text-decoration: none; color: var(--safety-ink); } }

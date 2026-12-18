@@ -4,6 +4,7 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { Star, GitCompare, Check } from 'lucide-react';
 import { useComparisonStore } from '../../stores/comparisonStore';
+import Tilt from '../Motion/Tilt';
 import './ProductCard.scss';
 
 const ProductCard = ({ part }) => {
@@ -19,6 +20,7 @@ const ProductCard = ({ part }) => {
   };
 
   return (
+    <Tilt className="product-card__tilt" max={7}>
     <Link to={`/spare-parts/${part.id}`} className={`product-card ${isOutOfStock ? 'is-sold-out' : ''}`}>
       <div className="product-card__media">
         <img src={part.image} alt="" loading="lazy" decoding="async" />
@@ -51,6 +53,7 @@ const ProductCard = ({ part }) => {
         </div>
       </div>
     </Link>
+    </Tilt>
   );
 };
 

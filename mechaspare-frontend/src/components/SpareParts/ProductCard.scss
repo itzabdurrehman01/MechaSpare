@@ -109,3 +109,5 @@
   svg { color: var(--safety); fill: currentColor; }
   small { font-weight: 400; color: var(--text-tertiary); }
 }
+
+.product-card__tilt { display: flex; border-radius: var(--radius-lg); > .product-card { flex: 1; } }

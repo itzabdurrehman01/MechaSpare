@@ -173,3 +173,5 @@
 // Leaflet's own stylesheet colours links blue; keep the credit line readable in both themes.
 .live-map .leaflet-control-attribution,
 .live-map .leaflet-control-attribution a { color: var(--text-secondary) !important; }
+
+.live-map .leaflet-control-attribution { background: var(--bg-surface) !important; }

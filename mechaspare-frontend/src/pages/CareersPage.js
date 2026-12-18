@@ -1,48 +1,42 @@
 // src/pages/CareersPage.js
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { motion } from 'framer-motion';
-import Button from '../components/UI/Button';
-import './CareersPage.scss'; // A dedicated stylesheet for this page
-import { BrainCircuit, Rocket, HeartHandshake } from 'lucide-react';
+import { Code2, Headset, Wrench } from 'lucide-react';
+import Tilt from '../components/Motion/Tilt';
+import Reveal from '../components/Motion/Reveal';
+import './InfoPages.scss';
 
-const CareersPage = () => {
-    return (
-        <div className="careers-page">
-            <div className="page-header">
-                <h1>Work With Us</h1>
-                <p>Help us build the future of roadside assistance and revolutionize the automotive service industry.</p>
-            </div>
+const TEAMS = [
+  { icon: Code2, title: 'Product and engineering', text: 'Build the booking, maps and payments that drivers and mechanics rely on every day.' },
+  { icon: Headset, title: 'Customer support', text: 'Help drivers and mechanics when a job doesn’t go to plan, by phone, chat and email.' },
+  { icon: Wrench, title: 'Mechanic partnerships', text: 'Meet workshops and independent mechanics, check their work and get them set up.' },
+];
 
-            <div className="values-section">
-                <motion.div className="value-card" whileHover={{ y: -10 }}>
-                    <BrainCircuit size={40} />
-                    <h3>Innovate Fearlessly</h3>
-                    <p>We tackle complex problems with cutting-edge technology to create simple, elegant solutions for our users.</p>
-                </motion.div>
-                 <motion.div className="value-card" whileHover={{ y: -10 }}>
-                    <Rocket size={40} />
-                    <h3>Drive with Purpose</h3>
-                    <p>Our mission is to provide peace of mind on the road. Every line of code and every decision impacts real people in need.</p>
-                </motion.div>
-                 <motion.div className="value-card" whileHover={{ y: -10 }}>
-                    <HeartHandshake size={40} />
-                    <h3>Customer First</h3>
-                    <p>We are obsessed with creating a trustworthy and supportive experience for every driver and every mechanic on our platform.</p>
-                </motion.div>
-            </div>
-            
-            <div className="open-positions">
-                <h2>Open Positions</h2>
-                <div className="job-listing">
-                    <p>We are growing fast and will be posting new job opportunities soon. If you are passionate about what we do, we'd love to hear from you.</p>
-                    <Link to="/contact">
-                        <Button variant="primary" size="large">Get in Touch</Button>
-                    </Link>
-                </div>
-            </div>
-        </div>
-    );
-};
+const CareersPage = () => (
+  <div className="careers">
+    <header className="page-head">
+      <h1>Careers</h1>
+      <p>We’re a small team building roadside help that’s fair to drivers and to mechanics.</p>
+    </header>
+
+    <div className="info-cards">
+      {TEAMS.map(({ icon: Icon, title, text }, i) => (
+        <Reveal key={title} delay={i * 0.07}><Tilt className="info-card">
+          <Icon size={26} />
+          <h3>{title}</h3>
+          <p>{text}</p>
+        </Tilt></Reveal>
+      ))}
+    </div>
+
+    <Reveal className="info-band">
+      <div>
+        <h2>No open roles listed right now</h2>
+        <p>If you’d like to work with us anyway, tell us about yourself and the kind of work you do.</p>
+      </div>
+      <Link to="/contact" className="info-cta">Get in touch</Link>
+    </Reveal>
+  </div>
+);
 
 export default CareersPage;

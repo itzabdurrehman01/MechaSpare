@@ -1,6 +1,7 @@
 // src/pages/SparePartsPage.js
 
 import React, { useState, useEffect, useRef } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { SlidersHorizontal, X, SearchX } from 'lucide-react';
 import { sparePartsService } from '../services/sparePartsService';
@@ -30,7 +31,13 @@ const SkeletonGrid = () => (
 );
 
 const SparePartsPage = () => {
-  const [filters, setFilters] = useState({});
+  const [searchParams] = useSearchParams();
+  const [filters, setFilters] = useState(() => {
+    const initial = {};
+    if (searchParams.get('category')) initial.category = searchParams.get('category');
+    if (searchParams.get('q')) initial.searchQuery = searchParams.get('q');
+    return initial;
+  });
   const [sortBy, setSortBy] = useState('createdAt');
   const [page, setPage] = useState(1);
   const [result, setResult] = useState({ spareParts: [], pagination: { pages: 1, total: 0 } });

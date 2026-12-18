@@ -2,91 +2,97 @@
 
 import React from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { AnimatePresence, motion } from 'framer-motion';
+import { Trash2, ShoppingCart, Minus, Plus, Truck } from 'lucide-react';
 import { useCartStore } from '../stores/cartStore';
 import Button from '../components/UI/Button';
-import { Trash2, ShoppingCart } from 'lucide-react';
-import { motion, AnimatePresence } from 'framer-motion';
 import { useToast } from '../contexts/ToastContext';
 import './CartPage.scss';
 
+const pkr = (n) => `PKR ${Math.round(Number(n) || 0).toLocaleString('en-PK')}`;
+const SHIPPING = 500;
+
 const CartPage = () => {
-    const { items, removeFromCart: removeItem, updateQuantity: setQuantity, clearCart } = useCartStore();
-    const navigate = useNavigate();
-    const { showToast } = useToast();
+  const { items, removeFromCart, updateQuantity, clearCart } = useCartStore();
+  const navigate = useNavigate();
+  const { showToast } = useToast();
 
-    // Store actions throw with the server's message (e.g. not enough stock).
-    const removeFromCart = (id) => removeItem(id).catch((e) => showToast(e.message, 'error'));
-    const updateQuantity = (id, qty) => setQuantity(id, qty).catch((e) => showToast(e.message, 'error'));
-    
-    const subtotal = items.reduce((total, item) => total + (item.price * item.quantity), 0);
-    const shipping = subtotal > 0 ? 500 : 0;
-    const total = subtotal + shipping;
+  const safely = (fn) => (...args) => fn(...args).catch((e) => showToast(e.message, 'error'));
+  const remove = safely(removeFromCart);
+  const setQty = safely(updateQuantity);
 
-    if (items.length === 0) {
-        return (
-            <div className="cart-page empty">
-                <ShoppingCart size={80} className="empty-icon" />
-                <h2>Your Cart is Empty</h2>
-                <p>Looks like you haven't added any parts yet. Explore our marketplace to find what you need.</p>
-                <Link to="/spare-parts"><Button size="large">Start Shopping</Button></Link>
-            </div>
-        )
-    }
+  const count = items.reduce((n, i) => n + i.quantity, 0);
+  const subtotal = items.reduce((t, i) => t + i.price * i.quantity, 0);
+  const total = subtotal + (subtotal > 0 ? SHIPPING : 0);
 
+  if (items.length === 0) {
     return (
-        <div className="cart-page">
-            <div className="page-header">
-                <h2>Shopping Cart ({items.length} {items.length === 1 ? 'item' : 'items'})</h2>
-                <Button variant="outline" onClick={clearCart}>Clear Cart</Button>
-            </div>
-            <div className="cart-layout">
-                <div className="cart-items-list">
-                    <div className="cart-items-header">
-                        <span>Product</span>
-                        <span className="text-center">Quantity</span>
-                        <span className="text-right">Total Price</span>
-                        <span></span>
-                    </div>
-                    <AnimatePresence>
-                        {items.map(item => (
-                            <motion.div 
-                                key={item.id} 
-                                className="cart-item-row"
-                                layout
-                                initial={{ opacity: 0, y: -20 }}
-                                animate={{ opacity: 1, y: 0 }}
-                                exit={{ opacity: 0, x: -50, transition: { duration: 0.2 } }}
-                            >
-                                <img src={item.image} alt={item.name} />
-                                <div className="item-info">
-                                    <h3>{item.name}</h3>
-                                    <span>Unit Price: PKR {item.price.toLocaleString()}</span>
-                                </div>
-                                <div className="item-quantity">
-                                    <input 
-                                        type="number" 
-                                        value={item.quantity} 
-                                        onChange={(e) => updateQuantity(item.id, parseInt(e.target.value))}
-                                        min="1"
-                                    />
-                                </div>
-                                <div className="item-price">PKR {(item.price * item.quantity).toLocaleString()}</div>
-                                <button className="remove-btn" onClick={() => removeFromCart(item.id)}><Trash2 /></button>
-                            </motion.div>
-                        ))}
-                    </AnimatePresence>
-                </div>
-
-                <div className="order-summary">
-                    <h3>Order Summary</h3>
-                    <div className="summary-row"><span>Subtotal</span><span>PKR {subtotal.toLocaleString()}</span></div>
-                    <div className="summary-row"><span>Shipping (Standard)</span><span>PKR {shipping.toLocaleString()}</span></div>
-                    <div className="summary-total"><span>Total</span><strong>PKR {total.toLocaleString()}</strong></div>
-                    <Button fullWidth size="large" onClick={() => navigate('/checkout')}>Proceed to Checkout</Button>
-                </div>
-            </div>
+      <div className="cart">
+        <header className="page-head"><h1>Your cart</h1></header>
+        <div className="empty-state">
+          <ShoppingCart className="empty-icon" />
+          <h3>Your cart is empty</h3>
+          <p>Find the part you need and add it here. Delivery is cash on delivery.</p>
+          <Link to="/spare-parts"><Button size="large">Browse spare parts</Button></Link>
         </div>
+      </div>
     );
+  }
+
+  return (
+    <div className="cart">
+      <header className="page-head page-head__row">
+        <div>
+          <h1>Your cart</h1>
+          <p>{count} {count === 1 ? 'item' : 'items'}</p>
+        </div>
+        <button
+          type="button"
+          className="cart__clear"
+          onClick={() => { if (window.confirm('Remove everything from your cart?')) clearCart(); }}
+        >
+          Empty cart
+        </button>
+      </header>
+
+      <div className="cart__layout">
+        <ul className="cart__items">
+          <AnimatePresence initial={false}>
+            {items.map((item) => (
+              <motion.li
+                key={item.id}
+                className="cart-line"
+                layout
+                exit={{ opacity: 0, x: -30, transition: { duration: 0.18 } }}
+              >
+                <Link to={`/spare-parts/${item.id}`} className="cart-line__img"><img src={item.image} alt="" /></Link>
+                <div className="cart-line__info">
+                  <Link to={`/spare-parts/${item.id}`} className="cart-line__name">{item.name}</Link>
+                  <span>{pkr(item.price)} each</span>
+                </div>
+                <div className="cart-line__qty" role="group" aria-label={`Quantity of ${item.name}`}>
+                  <button type="button" aria-label="One less" disabled={item.quantity <= 1} onClick={() => setQty(item.id, item.quantity - 1)}><Minus size={15} /></button>
+                  <span>{item.quantity}</span>
+                  <button type="button" aria-label="One more" disabled={item.stock != null && item.quantity >= item.stock} onClick={() => setQty(item.id, item.quantity + 1)}><Plus size={15} /></button>
+                </div>
+                <strong className="cart-line__total">{pkr(item.price * item.quantity)}</strong>
+                <button type="button" className="cart-line__remove" onClick={() => remove(item.id)} aria-label={`Remove ${item.name}`}><Trash2 size={18} /></button>
+              </motion.li>
+            ))}
+          </AnimatePresence>
+        </ul>
+
+        <aside className="order-summary">
+          <h2>Order summary</h2>
+          <div className="summary-row"><span>Items</span><span>{pkr(subtotal)}</span></div>
+          <div className="summary-row"><span>Delivery</span><span>{pkr(SHIPPING)}</span></div>
+          <div className="summary-total"><span>Total</span><span>{pkr(total)}</span></div>
+          <Button fullWidth size="large" onClick={() => navigate('/checkout')}>Go to checkout</Button>
+          <p className="order-summary__note"><Truck size={16} /> Delivered in 1–3 days. Pay cash when it arrives.</p>
+        </aside>
+      </div>
+    </div>
+  );
 };
 
 export default CartPage;

@@ -23,5 +23,17 @@ export const adminService = {
   getOrders: ({ status, page = 1, limit = 8 } = {}) =>
     call(() => api.get('/admin/orders', { params: { status, page, limit } }), null, 'Failed to load orders'),
   updateOrderStatus: (orderId, status) =>
-    call(() => api.put(`/admin/orders/${orderId}/status`, { status }), (d) => d.order, 'Failed to update order')
+    call(() => api.put(`/admin/orders/${orderId}/status`, { status }), (d) => d.order, 'Failed to update order'),
+
+  getParts: ({ page = 1, limit = 50 } = {}) =>
+    call(() => api.get('/admin/spare-parts', { params: { page, limit } }), null, 'Failed to load parts'),
+
+  uploadPartImage: (partId, file) => {
+    const form = new FormData();
+    form.append('image', file);
+    return call(() => api.post(`/spare-parts/${partId}/images`, form, { headers: { 'Content-Type': 'multipart/form-data' } }), (d) => d.images, 'Upload failed');
+  },
+
+  deletePartImage: (partId, imageId) =>
+    call(() => api.delete(`/spare-parts/${partId}/images/${imageId}`), (d) => d.images, 'Could not remove the photo')
 };

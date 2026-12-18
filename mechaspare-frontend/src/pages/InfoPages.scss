@@ -1,0 +1,115 @@
+// src/pages/InfoPages.scss — About, Contact, Careers, Help, Download, Diagnostics
+
+.info-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+  gap: clamp(1.5rem, 4vw, 3.5rem);
+  align-items: start;
+  @media (max-width: 880px) { grid-template-columns: 1fr; }
+}
+
+.info-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 1rem;
+}
+
+.info-card {
+  display: grid;
+  gap: 0.5rem;
+  align-content: start;
+  padding: 1.35rem;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border-light);
+  background: var(--bg-surface);
+
+  > svg { color: var(--text-primary); margin-bottom: 0.25rem; }
+  h3 { font-size: 1.12rem; }
+  p { color: var(--text-secondary); }
+}
+
+.info-band {
+  margin-top: clamp(2rem, 6vh, 3.5rem);
+  padding: clamp(1.5rem, 4vw, 2.5rem);
+  border-radius: var(--radius-xl);
+  background: var(--asphalt);
+  color: #f3f1ec;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 1.25rem;
+
+  h2 { color: #fbfaf7; font-size: clamp(1.4rem, 2.6vw, 1.9rem); }
+  p { margin-top: 0.4rem; color: rgba(243, 241, 236, 0.75); max-width: 52ch; }
+}
+
+.info-cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 50px;
+  padding: 0 1.4rem;
+  border-radius: var(--radius-md);
+  background: var(--safety);
+  color: var(--safety-ink);
+  font-weight: 800;
+  text-decoration: none;
+  box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.16);
+  &:hover { background: var(--safety-hover); color: var(--safety-ink); text-decoration: none; }
+}
+
+.contact-lines {
+  list-style: none;
+  margin: 1.25rem 0 0;
+  padding: 0;
+  display: grid;
+  gap: 0.9rem;
+
+  li { display: flex; gap: 0.8rem; align-items: flex-start; }
+  .contact-lines__icon {
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    width: 42px;
+    height: 42px;
+    border-radius: var(--radius-md);
+    background: var(--bg-tertiary);
+    color: var(--text-primary);
+  }
+  strong { display: block; }
+  span, a { color: var(--text-secondary); }
+}
+
+// FAQ accordion
+.faq {
+  display: grid;
+  gap: 0.6rem;
+
+  details {
+    border-radius: var(--radius-lg);
+    border: 1px solid var(--border-light);
+    background: var(--bg-surface);
+    &[open] { border-color: var(--border-medium); }
+  }
+  summary {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 1rem;
+    padding: 1rem 1.15rem;
+    font-weight: 700;
+    cursor: pointer;
+    list-style: none;
+    &::-webkit-details-marker { display: none; }
+    &::after { content: '+'; font-size: 1.4rem; line-height: 1; color: var(--text-tertiary); }
+  }
+  details[open] summary::after { content: '−'; }
+  details > div { padding: 0 1.15rem 1.1rem; color: var(--text-secondary); line-height: 1.7; }
+}
+
+.faq-group + .faq-group { margin-top: 2rem; }
+.faq-group h2 { font-size: 1.25rem; margin-bottom: 0.85rem; }
+
+.visually-title { font-size: 1.15rem; }
+.panel > h2 { font-size: 1.25rem; margin-bottom: 1rem; }
