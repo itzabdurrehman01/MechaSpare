@@ -110,3 +110,5 @@ mechaspare-frontend/node_modules/
 mechaspare-backend/node_modules/
 mechaspare-backend/dist/
 mechaspare-backend/build/
+# Local credentials - never commit
+Login Passwords.txt
