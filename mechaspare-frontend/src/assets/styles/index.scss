@@ -219,3 +219,19 @@ button, input, select, textarea { font-family: inherit; }
     scroll-behavior: auto !important;
   }
 }
+
+// ---------------------------------------------------------------------
+// Fixed-header clearance. `.main-content { padding: 2rem }` above used to
+// override main's 72px top padding, so page titles slid under the navbar.
+// ---------------------------------------------------------------------
+:root { --header-h: 72px; }
+
+main.main-content {
+  padding-top: calc(var(--header-h) + clamp(1.25rem, 3vh, 2rem));
+  padding-bottom: clamp(2rem, 6vh, 4rem);
+}
+main.main-content-full { padding-top: var(--header-h); }
+main.main-content-homepage { padding-top: 0; }
+
+// Anchor jumps and scrollIntoView land below the header.
+html { scroll-padding-top: calc(var(--header-h) + 12px); }

@@ -1,96 +1,111 @@
 // src/pages/mechanic/MechanicActiveJobPage.scss
-@import '../../assets/styles/variables';
 
-.mechanic-active-job-page {
+.mjob {
   display: grid;
-  grid-template-columns: 400px 1fr;
-  gap: 2rem;
-  height: 100%;
-}
+  grid-template-columns: minmax(0, 1.3fr) minmax(340px, 1fr);
+  gap: 1rem;
+  align-items: start;
 
-.job-details-panel {
-  background: $white-color;
-  border-radius: $border-radius;
-  border: 1px solid $border-color;
-  height: 100%;
-  overflow-y: auto;
-  display: flex;
-  flex-direction: column;
+  @media (max-width: 1000px) { grid-template-columns: 1fr; }
 
-  .panel-header {
-    padding: 1.5rem;
-    border-bottom: 1px solid $border-color;
-    h3 { margin: 0; font-size: 1.5rem; }
-    .job-id { font-size: 0.9rem; color: $secondary-color; }
-  }
-}
-
-.panel-section {
-  padding: 1.5rem;
-  &:not(:last-child) { border-bottom: 1px solid $border-color; }
-
-  h4 {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    font-size: 1.1rem;
-    font-weight: 600;
-    margin: 0 0 1rem;
-  }
-  p { margin: 0 0 0.5rem; }
-}
-
-.customer-actions {
-  display: flex;
-  gap: 0.5rem;
-  margin-top: 1rem;
-}
-
-.status-updater {
-  margin-top: auto; // Push this section to the bottom
-  background: $light-color;
-  .status-buttons {
+  &--center {
     display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 1rem;
+    place-items: center;
+    grid-template-columns: 1fr;
+    min-height: 50vh;
+    gap: 0.6rem;
+    color: var(--text-secondary);
   }
 }
 
-.job-map-panel {
-  position: relative; // For positioning the chat window
-  border-radius: $border-radius;
+.mjob__map {
+  position: sticky;
+  top: 1rem;
+  height: min(78vh, 720px);
+  border-radius: var(--radius-xl);
   overflow: hidden;
-  height: 100%;
+  border: 1px solid var(--border-light);
+
+  @media (max-width: 1000px) { position: relative; top: 0; height: 340px; }
 }
 
-.chat-container-floating {
+.mjob__eta {
   position: absolute;
-  bottom: 0;
-  right: 0;
-  width: 350px;
-  height: 450px;
-  margin: 1.5rem;
-  z-index: 1010;
+  left: 16px;
+  top: 16px;
+  z-index: 600;
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  padding: 0.6rem 0.9rem;
+  border-radius: var(--radius-md);
+  background: var(--asphalt);
+  color: #fbfaf7;
+  box-shadow: var(--shadow-lg);
+  strong { font-family: var(--font-display); font-size: 1.3rem; color: var(--safety); }
+  span { color: rgba(243, 241, 236, 0.75); }
 }
 
-// Cost Updater Section
-.cost-updater {
-  .cost-item, .cost-total {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    padding: 0.75rem 0;
-    &:not(:last-child) { border-bottom: 1px solid $light-color; }
-  }
-  input {
-    border: 1px solid $border-color;
-    border-radius: $border-radius;
-    padding: 0.5rem;
-    width: 100px;
-    text-align: right;
-  }
-  .cost-total {
-    font-size: 1.25rem;
-    margin-top: 0.5rem;
-  }
+.mjob__panel {
+  display: grid;
+  gap: 1.1rem;
+  padding: 1.35rem;
+  border-radius: var(--radius-xl);
+  border: 1px solid var(--border-light);
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-md);
+
+  h1 { font-size: 1.6rem; }
 }
+
+.mjob__warn {
+  padding: 0.7rem 0.85rem;
+  border-radius: var(--radius-md);
+  background: var(--status-warning-bg);
+  font-size: 0.9rem;
+}
+
+.mjob__nav {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 46px;
+  border-radius: var(--radius-md);
+  border: 1.5px solid var(--signal);
+  color: var(--primary);
+  font-weight: 700;
+  text-decoration: none;
+  &:hover { background: var(--primary-light); text-decoration: none; }
+}
+
+.mjob__parts {
+  display: grid;
+  gap: 0.4rem;
+  > span { font-weight: 600; }
+  div {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0 0.8rem;
+    min-height: 48px;
+    border-radius: var(--radius-md);
+    border: 1px solid var(--border-medium);
+    background: var(--input-bg);
+    &:focus-within { border-color: var(--signal); }
+  }
+  em { font-style: normal; color: var(--text-tertiary); font-weight: 600; }
+  input { flex: 1; border: 0; outline: 0; background: transparent; color: var(--text-primary); font: inherit; font-size: 1.1rem; font-weight: 700; }
+  small { color: var(--text-tertiary); }
+}
+
+.mjob__next { min-height: 60px; font-size: 1.1rem; }
+
+.mjob__collect {
+  padding: 0.9rem;
+  border-radius: var(--radius-md);
+  background: var(--status-warning-bg);
+  strong { font-family: var(--font-display); }
+}
+
+.mjob__back { text-decoration: none; min-height: 46px; &:hover { color: var(--safety-ink); text-decoration: none; } }

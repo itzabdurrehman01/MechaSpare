@@ -1,151 +1,306 @@
 // src/pages/mechanic/MechanicJobsPage.js
+//
+// Live feed of nearby requests. For each one the mechanic can take the
+// customer's price or offer their own; the customer picks between offers.
 
-import React, { useState, useEffect } from 'react';
-
-import { motion } from 'framer-motion';
-import { List, Map, MapPin, Wrench } from 'lucide-react';
-import Button from '../../components/UI/Button';
-import JobOfferModal from '../../components/Mechanic/JobOfferModal';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useNavigate, Link } from 'react-router-dom';
+import { AnimatePresence, motion } from 'framer-motion';
+import { MapPin, Clock, Car, Users, Loader2, Navigation, AlertTriangle, Power } from 'lucide-react';
+import LiveMap from '../../components/Map/LiveMap';
+import useMechanicLocation from '../../hooks/useMechanicLocation';
+import { bookingService, pkr } from '../../services/bookingService';
+import { useRealtime } from '../../services/realtime';
 import { useToast } from '../../contexts/ToastContext';
-import { mechanicService } from '../../services/mechanicService';
-import LoadingSpinner from '../../components/UI/LoadingSpinner';
 import './MechanicJobsPage.scss';
 
-const MechanicJobsPage = () => {
-    const [viewMode, setViewMode] = useState('list');
-    const [jobs, setJobs] = useState([]);
-    const [loading, setLoading] = useState(true);
-    const { showToast } = useToast();
+const ago = (date) => {
+  const s = Math.max(0, Math.round((Date.now() - new Date(date).getTime()) / 1000));
+  if (s < 60) return 'just now';
+  if (s < 3600) return `${Math.round(s / 60)} min ago`;
+  return `${Math.round(s / 3600)} h ago`;
+};
 
-    // --- NEW STATE FOR THE MODAL ---
-    const [isModalOpen, setIsModalOpen] = useState(false);
-    const [selectedJob, setSelectedJob] = useState(null);
+// Short beep for a new request (Web Audio, no asset needed).
+const beep = () => {
+  try {
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    const ctx = new Ctx();
+    const o = ctx.createOscillator();
+    const g = ctx.createGain();
+    o.frequency.value = 880;
+    g.gain.setValueAtTime(0.08, ctx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.35);
+    o.connect(g).connect(ctx.destination);
+    o.start();
+    o.stop(ctx.currentTime + 0.35);
+  } catch { /* audio not allowed yet */ }
+};
 
-    useEffect(() => {
-        const fetchJobs = async () => {
-            try {
-                setLoading(true);
-                const data = await mechanicService.getAvailableJobs();
-                // Transform data if needed to match UI expectations
-                // Backend returns: { _id, issue, vehicleType, location, distance, customerOffer, createdAt }
-                // UI expects: { id, issue, location, offer, distance, type }
-                const formattedJobs = data.jobs.map(job => ({
-                    id: job._id,
-                    issue: job.issue,
-                    location: job.location,
-                    offer: job.customerOffer,
-                    distance: job.distance,
-                    type: job.vehicleType
-                }));
-                setJobs(formattedJobs);
-            } catch (error) {
-                console.error("Error fetching available jobs:", error);
-                showToast("Failed to load available jobs", "error");
-            } finally {
-                setLoading(false);
-            }
-        };
+const JobCard = ({ job, selected, onSelect, onOffer, busy }) => {
+  const [custom, setCustom] = useState('');
+  const [editing, setEditing] = useState(false);
+  const waiting = job.myBidStatus === 'pending';
 
-        fetchJobs();
-    }, [showToast]);
+  const send = (amount) => { onOffer(job, amount); setEditing(false); setCustom(''); };
 
-    // --- NEW HANDLERS FOR JOB ACTIONS ---
-    const handleJobClick = (job) => {
-        setSelectedJob(job);
-        setIsModalOpen(true);
-    };
-
-    const handleAcceptJob = async (jobId) => {
-        try {
-            const job = jobs.find(j => j.id === jobId);
-            if (!job) return;
-
-            await mechanicService.bidJob(jobId, job.offer);
-
-            // A bid doesn't assign the job: the customer picks from all offers.
-            // It shows up under "New requests" on the dashboard once they choose you.
-            showToast(`Offer sent for job #${jobId.slice(-6)} at the customer's price. You'll be notified if they pick you.`, 'success');
-            setJobs(prevJobs => prevJobs.filter(j => j.id !== jobId));
-            setIsModalOpen(false);
-        } catch (error) {
-            console.error("Accept job error:", error);
-            showToast(error.message || "Failed to accept job", 'error');
-        }
-    };
-
-    const handleCounterOffer = async (jobId, offer) => {
-        try {
-            await mechanicService.bidJob(jobId, offer);
-            showToast(`Counter-offer of PKR ${offer} sent for job #${jobId.slice(-6)}!`, 'info');
-            setJobs(prevJobs => prevJobs.filter(j => j.id !== jobId)); // Remove job from list
-            setIsModalOpen(false);
-        } catch (error) {
-            console.error("Counter offer error:", error);
-            showToast(error.message || "Failed to send counter offer", 'error');
-        }
-    };
-
-    if (loading) return <LoadingSpinner />;
-
-    return (
-        <div className="mechanic-jobs-page">
-            <div className="page-controls">
-                <div className="filters">
-                    <input type="text" placeholder="Search by location..." />
-                    <select><option>Filter by issue type</option></select>
-                    <select><option>Sort by distance</option></select>
-                </div>
-                <div className="view-toggle">
-                    <button className={viewMode === 'list' ? 'active' : ''} onClick={() => setViewMode('list')}><List /> List</button>
-                    <button className={viewMode === 'map' ? 'active' : ''} onClick={() => setViewMode('map')}><Map /> Map</button>
-                </div>
-            </div>
-
-            {viewMode === 'list' && (
-                <div className="job-list-container">
-                    {jobs.length > 0 ? jobs.map((job, index) => (
-                        <motion.div 
-                            key={job.id} 
-                            className="job-list-item"
-                            initial={{ opacity: 0, y: 20 }}
-                            animate={{ opacity: 1, y: 0 }}
-                            transition={{ delay: index * 0.05 }}
-                            onClick={() => handleJobClick(job)} // <-- Open modal on click
-                        >
-                            <div className="job-info">
-                                <h3><Wrench size={18} /> {job.issue}</h3>
-                                <p><MapPin size={16} /> {job.location} ({job.distance} km away)</p>
-                            </div>
-                            <div className="job-offer">
-                                <span>Customer Offer</span>
-                                <strong>PKR {job.offer.toLocaleString()}</strong>
-                            </div>
-                            {/* The action buttons are now in the modal */}
-                        </motion.div>
-                    )) : (
-                        <div className="no-jobs-found">
-                            <p>There are no jobs matching your current filters.</p>
-                        </div>
-                    )}
-                </div>
-            )}
-
-            {viewMode === 'map' && (
-                <div className="map-view-container">
-                    <p>Map view of available jobs would be displayed here.</p>
-                </div>
-            )}
-
-            {/* --- RENDER THE MODAL --- */}
-            <JobOfferModal
-                isOpen={isModalOpen}
-                onClose={() => setIsModalOpen(false)}
-                job={selectedJob}
-                onAccept={handleAcceptJob}
-                onCounter={handleCounterOffer}
-            />
+  return (
+    <motion.li
+      layout
+      initial={{ opacity: 0, y: -12, scale: 0.98 }}
+      animate={{ opacity: 1, y: 0, scale: 1 }}
+      exit={{ opacity: 0, x: -30, height: 0, marginBottom: 0, padding: 0 }}
+      transition={{ duration: 0.22 }}
+      className={`req ${selected ? 'is-selected' : ''} ${job.isEmergency ? 'is-urgent' : ''}`}
+      onClick={() => onSelect(job)}
+    >
+      <div className="req__top">
+        <div>
+          {job.isEmergency && <span className="req__urgent"><AlertTriangle size={13} /> Roadside</span>}
+          <h3 className="req__issue">{job.issue}</h3>
         </div>
-    );
+        <div className="req__offer">
+          <span>Customer offers</span>
+          <strong>{pkr(job.customerOffer)}</strong>
+        </div>
+      </div>
+
+      <ul className="req__facts">
+        <li><Car size={14} /> {job.vehicle}</li>
+        <li><MapPin size={14} /> {job.location}</li>
+        <li><Navigation size={14} /> {job.distance != null ? `${job.distance} km, about ${job.eta} min` : 'Distance unknown'}</li>
+        <li><Clock size={14} /> {ago(job.createdAt)}</li>
+        {job.offersCount > 0 && <li><Users size={14} /> {job.offersCount} {job.offersCount === 1 ? 'offer' : 'offers'} so far</li>}
+      </ul>
+
+      {waiting && !editing ? (
+        <div className="req__waiting" onClick={(e) => e.stopPropagation()}>
+          <span><Loader2 className="spin" size={15} /> You offered {pkr(job.myBid)}. Waiting for the customer.</span>
+          <button type="button" onClick={() => setEditing(true)}>Change</button>
+        </div>
+      ) : (
+        <div className="req__actions" onClick={(e) => e.stopPropagation()}>
+          <button type="button" className="req__accept" disabled={busy} onClick={() => send(job.customerOffer)}>
+            {busy ? <Loader2 className="spin" size={18} /> : `Accept for ${pkr(job.customerOffer)}`}
+          </button>
+          <div className="req__counter">
+            <span>Or offer</span>
+            {[100, 200, 400].map((d) => (
+              <button type="button" key={d} disabled={busy} onClick={() => send(job.customerOffer + d)}>{pkr(job.customerOffer + d)}</button>
+            ))}
+            <form onSubmit={(e) => { e.preventDefault(); if (Number(custom) >= 100) send(Number(custom)); }}>
+              <input
+                inputMode="numeric"
+                placeholder="Your price"
+                aria-label="Your price in PKR"
+                value={custom}
+                onChange={(e) => setCustom(e.target.value.replace(/\D/g, ''))}
+              />
+              <button type="submit" disabled={busy || Number(custom) < 100}>Send</button>
+            </form>
+          </div>
+        </div>
+      )}
+    </motion.li>
+  );
+};
+
+const MechanicJobsPage = () => {
+  const navigate = useNavigate();
+  const { showToast } = useToast();
+  const [profile, setProfile] = useState(null);
+  const [online, setOnline] = useState(false);
+  const [radius, setRadius] = useState(25);
+  const [jobs, setJobs] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(null);
+  const [busyId, setBusyId] = useState(null);
+  const [selectedId, setSelectedId] = useState(null);
+  const [activeJob, setActiveJob] = useState(null);
+  const knownIds = useRef(new Set());
+
+  const fallback = useMemo(() => {
+    const c = profile?.user?.location?.coordinates;
+    return Array.isArray(c) && c.length === 2 ? c.map(Number) : null;
+  }, [profile]);
+  const { position, denied } = useMechanicLocation(online, { minSeconds: 45, minMetres: 100, fallback });
+
+  useEffect(() => {
+    bookingService.getProfile()
+      .then((p) => { setProfile(p); setOnline(!!p?.availability?.isAvailable); })
+      .catch(() => {});
+    bookingService.activeJob().then(setActiveJob).catch(() => {});
+  }, []);
+
+  const load = useCallback(async () => {
+    try {
+      const list = await bookingService.availableJobs(radius);
+      list.forEach((j) => knownIds.current.add(String(j._id)));
+      setJobs(list);
+      setLoadError(null);
+    } catch (e) {
+      setLoadError(e.message);
+    } finally {
+      setLoading(false);
+    }
+  }, [radius]);
+
+  useEffect(() => {
+    if (!online) { setJobs([]); setLoading(false); return undefined; }
+    setLoading(true);
+    load();
+    const t = setInterval(load, 15000);
+    return () => clearInterval(t);
+  }, [online, load]);
+
+  // ---- live events ----
+  const upsert = (job) => setJobs((list) => {
+    const i = list.findIndex((j) => String(j._id) === String(job._id));
+    if (i === -1) return [job, ...list];
+    const next = [...list];
+    next[i] = { ...next[i], ...job };
+    return next;
+  });
+  const drop = (id) => setJobs((list) => list.filter((j) => String(j._id) !== String(id)));
+
+  useRealtime('new-job', (job) => {
+    if (!online || !job) return;
+    if (!knownIds.current.has(String(job._id))) {
+      knownIds.current.add(String(job._id));
+      beep();
+      showToast(`New request ${job.distance != null ? `${job.distance} km away` : 'nearby'}: ${pkr(job.customerOffer)}`, 'info');
+    }
+    upsert(job);
+  });
+  useRealtime('job-updated', (job) => {
+    if (!online || !job) return;
+    upsert({ _id: job._id, customerOffer: job.customerOffer, offersCount: job.offersCount });
+  });
+  useRealtime('job-taken', ({ serviceRequestId }) => drop(serviceRequestId));
+  useRealtime('job-removed', (p) => drop(p?.serviceRequestId || p?._id));
+  useRealtime('offer-declined', ({ serviceRequestId }) => {
+    drop(serviceRequestId);
+    showToast('A customer chose another offer.', 'info');
+  });
+  useRealtime('offer-accepted', ({ serviceRequestId, price }) => {
+    beep();
+    showToast(`Your offer of ${pkr(price)} was accepted. Head to the customer.`, 'success');
+    navigate(`/mechanic/job/${serviceRequestId}`);
+  });
+
+  const toggleOnline = async () => {
+    const next = !online;
+    try {
+      await bookingService.setAvailability(next);
+      setOnline(next);
+      showToast(next ? "You're online. New requests nearby will appear here." : "You're offline. You won't get new requests.", 'info');
+    } catch (e) {
+      showToast(e.message, 'error');
+    }
+  };
+
+  const makeOffer = async (job, amount) => {
+    setBusyId(job._id);
+    try {
+      const res = await bookingService.makeOffer(job._id, amount);
+      upsert({ _id: job._id, myBid: amount, myBidStatus: 'pending' });
+      showToast(res.message || 'Offer sent', 'success');
+    } catch (e) {
+      showToast(e.message, 'error');
+      if (/no longer|not found|declined/i.test(e.message)) drop(job._id);
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const markers = useMemo(() => [
+    ...(position ? [{ id: 'me', type: 'mechanic', position, label: 'You' }] : []),
+    ...jobs.map((j) => ({ id: j._id, type: 'job', position: j.coordinates, label: pkr(j.customerOffer) })),
+  ], [jobs, position]);
+  const fit = useMemo(() => markers.map((m) => m.position), [markers]);
+  const approved = profile?.verificationStatus === 'approved';
+
+  return (
+    <div className="jobs-feed">
+      <header className="jobs-feed__head">
+        <div>
+          <h1>Requests near you</h1>
+          <p>{online ? 'Take the customer’s price or send your own. The customer picks one offer.' : 'Go online to start getting requests.'}</p>
+        </div>
+        <div className="jobs-feed__controls">
+          <label className="jobs-feed__radius">
+            <span>Within</span>
+            <select value={radius} onChange={(e) => setRadius(Number(e.target.value))} disabled={!online}>
+              {[5, 10, 25, 50].map((r) => <option key={r} value={r}>{r} km</option>)}
+            </select>
+          </label>
+          <button type="button" className={`online-toggle ${online ? 'is-on' : ''}`} onClick={toggleOnline} aria-pressed={online}>
+            <Power size={16} /> {online ? 'Online' : 'Offline'}
+          </button>
+        </div>
+      </header>
+
+      {activeJob && (
+        <Link to={`/mechanic/job/${activeJob._id}`} className="jobs-feed__active">
+          You have a job in progress: {activeJob.issue}. Open it
+        </Link>
+      )}
+      {profile && !approved && (
+        <div className="jobs-feed__notice">Your profile is waiting for admin approval. You can see requests but can’t send offers yet.</div>
+      )}
+      {online && denied && !fallback && (
+        <div className="jobs-feed__notice">Allow location access so customers can see how far away you are.</div>
+      )}
+
+      <div className="jobs-feed__body">
+        <section className="jobs-feed__list" aria-live="polite">
+          {!online ? (
+            <div className="jobs-feed__empty">
+              <Power size={36} />
+              <h2>You’re offline</h2>
+              <p>Go online to see requests from drivers near you.</p>
+              <button type="button" className="req__accept" onClick={toggleOnline}>Go online</button>
+            </div>
+          ) : loading ? (
+            <div className="jobs-feed__empty"><Loader2 className="spin" size={28} /> Looking for requests…</div>
+          ) : loadError ? (
+            <div className="jobs-feed__empty"><p>{loadError}</p><button type="button" className="req__accept" onClick={load}>Try again</button></div>
+          ) : jobs.length === 0 ? (
+            <div className="jobs-feed__empty">
+              <div className="jobs-feed__pulse" />
+              <h2>No requests right now</h2>
+              <p>New requests within {radius} km pop up here instantly.</p>
+            </div>
+          ) : (
+            <ul className="jobs-feed__cards">
+              <AnimatePresence initial={false}>
+                {jobs.map((job) => (
+                  <JobCard
+                    key={job._id}
+                    job={job}
+                    selected={String(selectedId) === String(job._id)}
+                    onSelect={(j) => setSelectedId(j._id)}
+                    onOffer={makeOffer}
+                    busy={busyId === job._id || !approved || !!activeJob}
+                  />
+                ))}
+              </AnimatePresence>
+            </ul>
+          )}
+        </section>
+
+        <div className="jobs-feed__map">
+          <LiveMap
+            center={position || [33.6844, 73.0479]}
+            centerKey={0}
+            markers={markers}
+            fit={selectedId ? [jobs.find((j) => String(j._id) === String(selectedId))?.coordinates, position].filter(Boolean) : fit}
+            onMarkerClick={(m) => m.type === 'job' && setSelectedId(m.id)}
+          />
+        </div>
+      </div>
+    </div>
+  );
 };
 
 export default MechanicJobsPage;

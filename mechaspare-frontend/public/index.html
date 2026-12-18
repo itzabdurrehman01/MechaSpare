@@ -8,6 +8,17 @@
     <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@112,600..800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#1c2127" />
+    <script>
+      // Apply the saved theme before first paint (no light flash in dark mode).
+      (function () {
+        try {
+          var saved = JSON.parse(localStorage.getItem('mechaspare-theme') || 'null');
+          var theme = saved && saved.state && saved.state.theme;
+          if (!theme) theme = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+          document.documentElement.setAttribute('data-theme', theme);
+        } catch (e) {}
+      })();
+    </script>
     <meta
       name="description"
       content="MechaSpare - On-Demand Mechanic & Spare Parts Platform"

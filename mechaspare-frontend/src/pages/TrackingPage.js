@@ -1,213 +1,235 @@
 // src/pages/TrackingPage.js
+// Customer view of a booked job: live mechanic position, route and ETA,
+// status, call / chat, cancel, then pay and rate when the job is done.
 
-import React, { useState, useEffect } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
-import InteractiveMap from '../components/Map/InteractiveMap';
-import TrackingDetailsCard from '../components/Mechanic/TrackingDetailsCard';
-import StatusProgressBar from '../components/ServiceCompletion/StatusProgressBar';
-import ChatWindow from '../components/Chat/ChatWindow';
+import React, { useMemo, useState } from 'react';
+import { Navigate, useParams, Link } from 'react-router-dom';
+import { Phone, MessageCircle, Star, MapPin, Car, Loader2, CheckCircle2, Wrench } from 'lucide-react';
+import LiveMap from '../components/Map/LiveMap';
+import JobChat from '../components/Booking/JobChat';
 import PaymentModal from '../components/ServiceCompletion/PaymentModal';
 import RatingModal from '../components/ServiceCompletion/RatingModal';
-import Button from '../components/UI/Button';
-import { useToast } from '../contexts/ToastContext';
+import useLiveJob from '../hooks/useLiveJob';
+import useAuth from '../hooks/useAuth';
+import { bookingService, pkr } from '../services/bookingService';
 import { mechanicService } from '../services/mechanicService';
-import LoadingSpinner from '../components/UI/LoadingSpinner';
+import { useToast } from '../contexts/ToastContext';
+import './RequestServicePage.scss';
 import './TrackingPage.scss';
+
+const STEPS = [
+  { status: 'accepted', label: 'Booked' },
+  { status: 'on_the_way', label: 'On the way' },
+  { status: 'arrived', label: 'Arrived' },
+  { status: 'in_progress', label: 'Working' },
+  { status: 'completed', label: 'Done' },
+];
+const stepIndex = (status) => Math.max(0, STEPS.findIndex((s) => s.status === (status === 'assigned' ? 'accepted' : status)));
+const initials = (name = '') => name.split(' ').map((p) => p[0]).join('').slice(0, 2).toUpperCase();
+const SHEET_PADDING = () => (window.innerWidth > 860 ? { topLeft: [470, 80], bottomRight: [70, 70] } : { topLeft: [50, 50], bottomRight: [50, 60] });
 
 const TrackingPage = () => {
   const { serviceId } = useParams();
-  const navigate = useNavigate();
+  const { user } = useAuth();
   const { showToast } = useToast();
+  const { job, error, refresh, mechanicPos, route } = useLiveJob(serviceId);
+  const [chatOpen, setChatOpen] = useState(false);
+  const [unread, setUnread] = useState(0);
+  const [payOpen, setPayOpen] = useState(false);
+  const [rateOpen, setRateOpen] = useState(false);
+  const [cancelling, setCancelling] = useState(false);
 
-  const [serviceRequest, setServiceRequest] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [isChatOpen, setIsChatOpen] = useState(false);
-  const [isPaymentOpen, setIsPaymentOpen] = useState(false);
-  const [isRatingOpen, setIsRatingOpen] = useState(false);
+  const mech = job?.mechanic;
+  const mechName = mech?.user?.name || 'Your mechanic';
+  const firstName = mechName.split(' ')[0];
+  const price = job?.pricing?.finalPrice ?? job?.pricing?.customerOffer;
+  const status = job?.status;
+  const isPaid = job?.payment?.status === 'paid';
+  const isRated = !!job?.rating?.customerRating;
 
-  // Poll for status updates
-  useEffect(() => {
-    let intervalId;
-
-    const fetchStatus = async () => {
-      try {
-        const data = await mechanicService.getServiceStatus(serviceId);
-        setServiceRequest(prev => {
-           // Check for status change to show toast
-           if (prev && prev.status !== data.status) {
-             showToast(`Status updated: ${data.status.replace(/_/g, ' ')}`, 'info');
-           }
-           // Ask for payment when the job finishes (or on arrival at an unpaid finished job),
-           // then for a rating once it's paid.
-           const unpaid = data.status === 'completed' && data.payment?.status !== 'paid';
-           const unrated = data.status === 'completed' && data.payment?.status === 'paid' && !data.rating?.customerRating;
-           const justLoaded = !prev;
-           if (unpaid && (justLoaded || prev.status !== 'completed')) {
-             setIsPaymentOpen(true);
-           }
-           if (unrated && justLoaded) {
-             setIsRatingOpen(true);
-           }
-           return data;
-        });
-        setLoading(false);
-      } catch (error) {
-        console.error("Error fetching service status:", error);
-        // Don't show toast on every poll error to avoid spam
-      }
-    };
-
-    fetchStatus();
-    intervalId = setInterval(fetchStatus, 5000); // Poll every 5 seconds
-
-    return () => clearInterval(intervalId);
-  }, [serviceId, showToast]);
-
-  const handleCancel = async () => {
-    if (window.confirm('Are you sure you want to cancel this service request?')) {
-      try {
-        await mechanicService.cancelService(serviceId, "User cancelled");
-        showToast('Service request cancelled.', 'info');
-        navigate('/history');
-      } catch (error) {
-        showToast('Failed to cancel request.', 'error');
-      }
+  const markers = useMemo(() => {
+    if (!job) return [];
+    const list = [{ id: 'me', type: 'customer', position: job.location.coordinates }];
+    if (mechanicPos && !['completed', 'cancelled'].includes(status)) {
+      list.push({ id: 'mech', type: 'mechanic', position: mechanicPos, label: firstName });
     }
-  };
+    return list;
+  }, [job, mechanicPos, status, firstName]);
+  const fit = useMemo(() => markers.map((m) => m.position), [markers]);
 
-  const handlePaymentSuccess = (payment) => {
-    setIsPaymentOpen(false);
-    setServiceRequest((prev) => (prev ? { ...prev, payment: { ...prev.payment, ...payment, status: 'paid' } } : prev));
-    showToast('Payment Successful!', 'success');
-    setTimeout(() => setIsRatingOpen(true), 500);
-  };
+  const eta = route?.durationMin;
+  const headline = (() => {
+    switch (status) {
+      case 'assigned':
+      case 'accepted': return `${firstName} accepted your request`;
+      case 'on_the_way': return eta ? `${firstName} arrives in ${eta} min` : `${firstName} is on the way`;
+      case 'arrived': return `${firstName} has arrived`;
+      case 'in_progress': return 'Work in progress';
+      case 'completed': return isPaid ? 'Job done and paid' : 'Job done';
+      case 'cancelled': return 'This request was cancelled';
+      case 'pending': return 'Still waiting for offers';
+      default: return 'Loading…';
+    }
+  })();
+  const subline = (() => {
+    switch (status) {
+      case 'accepted': return 'They’re getting ready to leave. You’ll see them move on the map.';
+      case 'on_the_way': return route ? `${route.distanceKm} km away by road.` : 'Live location appears once they start driving.';
+      case 'arrived': return 'Meet them at your car.';
+      case 'in_progress': return 'They’ll mark the job done when it’s fixed.';
+      case 'completed': return isPaid ? (isRated ? 'Thanks for rating your mechanic.' : 'How did it go?') : `Pay ${pkr(price)} to finish.`;
+      default: return '';
+    }
+  })();
 
-  const handleRatingSubmit = async (rating, comment) => {
+  const cancel = async () => {
+    if (!window.confirm(`Cancel this job? ${firstName} will be told straight away.`)) return;
+    setCancelling(true);
     try {
-      await mechanicService.rateService(serviceId, rating, comment);
-      setIsRatingOpen(false);
-      showToast('Thank you for your feedback!', 'success');
-      navigate('/history');
-    } catch (error) {
-      showToast('Failed to submit rating.', 'error');
+      await bookingService.cancel(serviceId, 'Cancelled by customer');
+      showToast('Job cancelled.', 'info');
+      refresh();
+    } catch (e) {
+      showToast(e.message, 'error');
+    } finally {
+      setCancelling(false);
     }
   };
 
-  const handleAcceptOffer = async () => {
-    try {
-      await mechanicService.acceptMechanicOffer(serviceId);
-      showToast('Offer accepted!', 'success');
-      // Refresh status immediately
-      const updated = await mechanicService.getServiceStatus(serviceId);
-      setServiceRequest(updated);
-    } catch (error) {
-      showToast('Failed to accept offer.', 'error');
-    }
+  const submitRating = async (rating, comment) => {
+    await mechanicService.rateService(serviceId, rating, comment);
+    showToast('Thanks for your rating!', 'success');
+    setRateOpen(false);
+    refresh();
   };
 
-  if (loading && !serviceRequest) return <LoadingSpinner />;
-  if (!serviceRequest) return <div className="error-message">Service request not found.</div>;
+  if (error && !job) {
+    return (
+      <div className="book book--loading">
+        <p>{error}</p>
+        <Link to="/request-service">Back to requests</Link>
+      </div>
+    );
+  }
+  if (!job) return <div className="book book--loading"><Loader2 className="spin" size={28} /> Loading your job…</div>;
+  if (status === 'pending') return <Navigate to="/request-service" replace />;
 
-  const { status, mechanic, estimatedArrival, duration } = serviceRequest;
-  const mechanicName = mechanic?.user?.name || "Searching for mechanic...";
-  const mechanicPhone = mechanic?.user?.phone;
-  
-  // Only show an ETA when the server has one
-  const eta = estimatedArrival ? Math.max(0, Math.ceil((new Date(estimatedArrival) - new Date()) / 60000)) : null;
-  const awaitingPayment = status === 'completed' && serviceRequest.payment?.status !== 'paid';
+  const canCancel = ['assigned', 'accepted', 'on_the_way', 'arrived'].includes(status);
+  const current = stepIndex(status);
 
   return (
-    <div className="tracking-page">
-      {/* Header */}
-      <div className="page-header">
-        <h2>Tracking Your Service Request</h2>
-        <span className="service-id">ID: #{serviceId.slice(-6)}</span>
-      </div>
-
-      {/* Status banner */}
-      <div className="status-banner">
-        <h3>
-          Status: <strong>{status.replace(/_/g, ' ').toUpperCase()}</strong>
-        </h3>
-        {status !== 'completed' && status !== 'cancelled' && eta !== null && (
-             <p>Estimated arrival: <strong>{eta} minutes</strong></p>
-        )}
-        {awaitingPayment && (
-          <Button size="small" onClick={() => setIsPaymentOpen(true)}>Pay now</Button>
-        )}
-      </div>
-
-      <div className="tracking-content">
-        {/* Counter Offer Alert */}
-        {status === 'assigned' && serviceRequest.pricing?.mechanicPrice && serviceRequest.pricing.mechanicPrice !== serviceRequest.pricing.customerOffer && (
-            <div className="counter-offer-alert" style={{ background: '#fff3cd', padding: '1rem', marginBottom: '1rem', borderRadius: '8px', border: '1px solid #ffeeba', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <div>
-                <h4 style={{ margin: 0, color: '#856404' }}>New Price Proposal</h4>
-                <p style={{ margin: '0.5rem 0 0', color: '#856404' }}>
-                Mechanic proposes <strong>PKR {serviceRequest.pricing.mechanicPrice}</strong> (Original: {serviceRequest.pricing.customerOffer})
-                </p>
-            </div>
-            <Button onClick={handleAcceptOffer} size="small">Accept New Price</Button>
-            </div>
-        )}
-
-        {/* Left: Map */}
-        <div className="map-section">
-          <InteractiveMap 
-             userLocation={serviceRequest.location?.coordinates ? { lat: serviceRequest.location.coordinates[0], lng: serviceRequest.location.coordinates[1] } : null}
-             mechanics={mechanic?.user?.location?.coordinates ? [{
-               id: mechanic._id,
-               name: mechanic.user.name,
-               location: { lat: mechanic.user.location.coordinates[0], lng: mechanic.user.location.coordinates[1] }
-             }] : []}
-          />
-          
-          {/* Floating Chat Button */}
-          {mechanic && (
-            <div className="map-overlay-actions">
-               <button className="chat-toggle-btn" onClick={() => setIsChatOpen(!isChatOpen)}>
-                 {isChatOpen ? 'Close Chat' : 'Chat with Mechanic'}
-               </button>
-            </div>
-          )}
-          
-          {isChatOpen && mechanic && (
-            <div className="floating-chat-container">
-              <ChatWindow mechanicName={mechanicName} currentUserRole="customer" />
-            </div>
-          )}
-        </div>
-
-        {/* Right: Details */}
-        <div className="details-section">
-          <StatusProgressBar status={status} />
-          
-          <TrackingDetailsCard 
-            mechanic={mechanic}
-            serviceRequest={serviceRequest}
-            onCancel={handleCancel}
-          />
-        </div>
-      </div>
-
-      {/* Modals */}
-      <PaymentModal
-        isOpen={isPaymentOpen}
-        amount={serviceRequest.pricing?.finalPrice ?? serviceRequest.pricing?.customerOffer}
-        serviceRequestId={serviceId}
-        onClose={() => setIsPaymentOpen(false)}
-        onSuccess={handlePaymentSuccess}
+    <div className="book">
+      <LiveMap
+        className="book__map"
+        center={job.location.coordinates}
+        centerKey={0}
+        markers={markers}
+        route={route?.path}
+        fit={fit}
+        fitPadding={SHEET_PADDING()}
       />
 
+      <aside className="book__sheet">
+        <div className="book__panel">
+          <div>
+            <h1 className="book__title">{headline}</h1>
+            {subline && <p className="book__sub">{subline}</p>}
+          </div>
+
+          {status !== 'cancelled' && (
+            <ol className="trip-steps" aria-label="Job progress">
+              {STEPS.map((s, i) => (
+                <li key={s.status} className={i < current ? 'is-done' : i === current ? 'is-now' : ''}>
+                  <span className="trip-steps__dot" />
+                  <span className="trip-steps__label">{s.label}</span>
+                </li>
+              ))}
+            </ol>
+          )}
+
+          {mech && (
+            <div className="trip-mech">
+              <span className="offer__avatar">{initials(mechName)}</span>
+              <div className="trip-mech__who">
+                <strong>{mechName}</strong>
+                <span className="offer__meta">
+                  <span><Star size={13} /> {mech.rating?.average ? mech.rating.average.toFixed(1) : 'New'}</span>
+                  {mech.specialties?.length > 0 && <span>{mech.specialties.slice(0, 2).join(', ')}</span>}
+                </span>
+              </div>
+              <div className="trip-mech__actions">
+                {mech.user?.phone && (
+                  <a className="trip-icon-btn" href={`tel:${mech.user.phone}`} aria-label={`Call ${firstName}`}><Phone size={18} /></a>
+                )}
+                {!['completed', 'cancelled'].includes(status) && (
+                  <button type="button" className="trip-icon-btn" onClick={() => { setChatOpen(true); setUnread(0); }} aria-label={`Chat with ${firstName}`}>
+                    <MessageCircle size={18} />
+                    {unread > 0 && <span className="trip-icon-btn__badge">{unread}</span>}
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
+
+          <dl className="trip-facts">
+            <div><dt>{job.notes?.startsWith('Parts:') ? 'Total (with parts)' : 'Agreed price'}</dt><dd className="trip-facts__price">{pkr(price)}</dd></div>
+            <div><dt><Wrench size={14} /> Problem</dt><dd>{job.issue}</dd></div>
+            <div><dt><Car size={14} /> Car</dt><dd>{job.vehicle.make} {job.vehicle.model} {job.vehicle.year}</dd></div>
+            <div><dt><MapPin size={14} /> Location</dt><dd>{job.location.address || 'Pinned location'}</dd></div>
+          </dl>
+
+          {status === 'completed' && !isPaid && (
+            <button type="button" className="book__cta" onClick={() => setPayOpen(true)}>Pay {pkr(price)}</button>
+          )}
+          {status === 'completed' && isPaid && !isRated && (
+            <button type="button" className="book__cta" onClick={() => setRateOpen(true)}>Rate {firstName}</button>
+          )}
+          {status === 'completed' && isPaid && isRated && (
+            <div className="trip-done">
+              <CheckCircle2 size={22} />
+              <span>All done. You gave {job.rating.customerRating} stars.</span>
+            </div>
+          )}
+          {['completed', 'cancelled'].includes(status) && (
+            <div className="trip-after">
+              <Link to="/request-service" className="book__raise-btn trip-after__btn">Book another mechanic</Link>
+              <Link to="/history" className="trip-after__link">See your history</Link>
+            </div>
+          )}
+
+          {canCancel && (
+            <button type="button" className="trip-cancel" onClick={cancel} disabled={cancelling}>
+              {cancelling ? 'Cancelling…' : 'Cancel job'}
+            </button>
+          )}
+        </div>
+      </aside>
+
+      <JobChat
+        serviceId={serviceId}
+        selfId={user?.id || user?._id}
+        role="customer"
+        otherName={firstName}
+        open={chatOpen}
+        onClose={() => setChatOpen(false)}
+        onUnread={() => setUnread((n) => n + 1)}
+      />
+
+      <PaymentModal
+        isOpen={payOpen}
+        onClose={() => setPayOpen(false)}
+        amount={price}
+        serviceRequestId={serviceId}
+        onSuccess={() => { setPayOpen(false); refresh(); setRateOpen(true); }}
+      />
       <RatingModal
-        isOpen={isRatingOpen}
-        mechanicName={mechanic?.user?.name}
-        onClose={() => setIsRatingOpen(false)}
-        onSubmit={handleRatingSubmit}
+        isOpen={rateOpen}
+        onClose={() => setRateOpen(false)}
+        onSubmit={submitRating}
+        mechanicName={mechName}
       />
     </div>
   );
 };
-
 
 export default TrackingPage;

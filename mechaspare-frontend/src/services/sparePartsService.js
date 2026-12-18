@@ -2,13 +2,23 @@
 import api from './apiService';
 
 // Simple inline placeholder so parts without a working image still look tidy.
-export const placeholderImage = (label = 'Spare Part') => {
-  const text = String(label).replace(/[<>&"']/g, '').slice(0, 28);
+// Simple generated artwork so parts without a photo still look tidy:
+// a category-coloured tile with a gear mark and the part name.
+const CATEGORY_TINT = {
+  Engine: ['#fdeccd', '#c98a00'], Brakes: ['#fbe3e1', '#b32a23'], Electrical: ['#e3ebff', '#1f5eff'],
+  Transmission: ['#e8e3f7', '#5b3fb5'], Suspension: ['#dff3e6', '#1f7a45'], Tyres: ['#e4e6e9', '#343b44'],
+  Body: ['#efe7dc', '#8a5a2b'], Interior: ['#f3e4ef', '#9b2f78'], Exterior: ['#dcf0f3', '#1c7a8a'],
+};
+export const placeholderImage = (label = 'Spare Part', category = '') => {
+  const text = String(label).replace(/[<>&"']/g, '').slice(0, 26);
+  const [bg, ink] = CATEGORY_TINT[category] || ['#eef2f7', '#475569'];
+  const teeth = Array.from({ length: 8 }, (_, i) => `<rect x="192" y="92" width="16" height="30" rx="3" transform="rotate(${i * 45} 200 160)"/>`).join('');
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400" viewBox="0 0 400 400">`
-    + `<rect width="400" height="400" fill="#eef2f7"/>`
-    + `<circle cx="200" cy="170" r="56" fill="none" stroke="#94a3b8" stroke-width="10"/>`
-    + `<circle cx="200" cy="170" r="18" fill="#94a3b8"/>`
-    + `<text x="200" y="285" font-family="Arial, sans-serif" font-size="22" fill="#475569" text-anchor="middle">${text}</text>`
+    + `<rect width="400" height="400" fill="${bg}"/>`
+    + `<g fill="${ink}" opacity="0.9">${teeth}<circle cx="200" cy="160" r="52"/></g>`
+    + `<circle cx="200" cy="160" r="22" fill="${bg}"/>`
+    + `<text x="200" y="278" font-family="Arial, sans-serif" font-weight="700" font-size="22" fill="${ink}" text-anchor="middle">${text}</text>`
+    + (category ? `<text x="200" y="308" font-family="Arial, sans-serif" font-size="15" fill="${ink}" opacity="0.7" text-anchor="middle">${category}</text>` : '')
     + `</svg>`;
   return `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(svg)}`;
 };
@@ -22,7 +32,7 @@ export const normalizePart = (part) => {
   const images = (part.images || [])
     .map((img) => (typeof img === 'string' ? img : img?.url))
     .filter(usableUrl);
-  if (images.length === 0) images.push(placeholderImage(part.name));
+  if (images.length === 0) images.push(placeholderImage(part.name, part.category));
   const rating = typeof part.rating === 'object' && part.rating !== null ? part.rating.average : part.rating;
   const reviewList = Array.isArray(part.reviews) ? part.reviews : [];
   const reviewCount = typeof part.rating === 'object' && part.rating !== null

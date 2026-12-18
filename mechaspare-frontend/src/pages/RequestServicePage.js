@@ -1,213 +1,515 @@
-import React, { useState, useEffect, useCallback } from 'react';
+// src/pages/RequestServicePage.js
+//
+// Book a mechanic, inDrive style:
+//   1. Pan the map to where you are, say what's wrong and name your price.
+//   2. The request goes to nearby mechanics; they accept your price or offer their own.
+//   3. Accept the offer you like (or raise your price) and track the mechanic.
+
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import useGeolocation from '../hooks/useGeolocation';
-import useAuth from '../hooks/useAuth';
-import { mechanicService } from '../services/mechanicService';
-import { locationService } from '../services/locationService';
+import { AnimatePresence, motion } from 'framer-motion';
+import {
+  BatteryWarning, CircleDot, KeyRound, Thermometer, Cog, Disc3, Zap, Fuel, Truck, Wrench,
+  LocateFixed, Search, Minus, Plus, Star, X, Loader2, MapPin, ShieldCheck,
+} from 'lucide-react';
+import LiveMap from '../components/Map/LiveMap';
+import { bookingService, pkr } from '../services/bookingService';
+import { useRealtime, joinServiceRoom } from '../services/realtime';
 import { useToast } from '../contexts/ToastContext';
-import MapPanelLayout from '../components/Layout/MapPanelLayout';
-import InteractiveMap from '../components/Map/InteractiveMap';
-import SideRequestPanel from '../components/ServiceRequest/SideRequestPanel';
-import LoadingSpinner from '../components/UI/LoadingSpinner';
-import MechanicProfileModal from '../components/Mechanic/MechanicProfileModal';
-import { calculateDistance } from '../utils/helpers';
+import useAuth from '../hooks/useAuth';
 import './RequestServicePage.scss';
 
+// Starting prices are suggestions only; the customer sets the final offer.
+const PROBLEMS = [
+  { id: 'battery', label: 'Battery / jump start', icon: BatteryWarning, price: 1200, type: 'emergency' },
+  { id: 'tyre', label: 'Flat tyre', icon: CircleDot, price: 800, type: 'emergency' },
+  { id: 'nostart', label: "Car won't start", icon: KeyRound, price: 1500, type: 'emergency' },
+  { id: 'overheat', label: 'Overheating', icon: Thermometer, price: 1800, type: 'repair' },
+  { id: 'engine', label: 'Engine check', icon: Cog, price: 2000, type: 'diagnostic' },
+  { id: 'brakes', label: 'Brakes', icon: Disc3, price: 1500, type: 'repair' },
+  { id: 'electrical', label: 'Electrical', icon: Zap, price: 1500, type: 'repair' },
+  { id: 'fuel', label: 'Out of fuel', icon: Fuel, price: 900, type: 'emergency' },
+  { id: 'tow', label: 'Towing', icon: Truck, price: 4500, type: 'emergency' },
+  { id: 'other', label: 'Something else', icon: Wrench, price: 1500, type: 'repair' },
+];
+const MAKES = ['Suzuki', 'Toyota', 'Honda', 'Kia', 'Hyundai', 'Daihatsu', 'Changan', 'MG', 'Nissan', 'Other'];
+const DEFAULT_CENTER = [33.6844, 73.0479]; // Islamabad
+const VEHICLE_KEY = 'mechaspare-last-vehicle';
+// Keep markers clear of the floating booking sheet on wide screens.
+const SHEET_PADDING = () => (typeof window !== 'undefined' && window.innerWidth > 860
+  ? { topLeft: [470, 80], bottomRight: [70, 70] }
+  : { topLeft: [50, 50], bottomRight: [50, 60] });
+
+const initials = (name = '') => name.split(' ').map((p) => p[0]).join('').slice(0, 2).toUpperCase();
+const fmtElapsed = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+
 const RequestServicePage = () => {
-    const { location, getCurrentLocation } = useGeolocation();
-    const navigate = useNavigate();
-    const { showToast } = useToast();
+  const navigate = useNavigate();
+  const { showToast } = useToast();
+  const { user } = useAuth();
 
-    const [requestLocation, setRequestLocation] = useState(null); 
-    const [step, setStep] = useState(0);
-    const [formData, setFormData] = useState({ vehicle: '', issue: '', details: '', offer: '', scheduleDate: null });
-    const [nearbyMechanics, setNearbyMechanics] = useState([]);
-    const [selectedMechanic, setSelectedMechanic] = useState(null);
-    const [isLoading, setIsLoading] = useState(false);
-    const [serviceRequestId, setServiceRequestId] = useState(null);
-    
-    const [isModalOpen, setIsModalOpen] = useState(false);
-    const [modalMechanic, setModalMechanic] = useState(null);
+  // ---- where ----
+  const savedCoords = user?.location?.coordinates;
+  const startCenter = Array.isArray(savedCoords) && savedCoords.length === 2 ? savedCoords.map(Number) : DEFAULT_CENTER;
+  const [center, setCenter] = useState(startCenter);
+  const [flyTo, setFlyTo] = useState({ to: startCenter, key: 0 });
+  const [place, setPlace] = useState({ address: '', city: '', province: '' });
+  const [placeLoading, setPlaceLoading] = useState(true);
+  const [dragging, setDragging] = useState(false);
+  const [query, setQuery] = useState('');
+  const [results, setResults] = useState([]);
+  const [searching, setSearching] = useState(false);
+  const [locating, setLocating] = useState(false);
 
-    const { user } = useAuth();
+  // ---- what ----
+  const lastVehicle = useMemo(() => {
+    try { return JSON.parse(localStorage.getItem(VEHICLE_KEY)) || {}; } catch { return {}; }
+  }, []);
+  const [problem, setProblem] = useState(null);
+  const [vehicle, setVehicle] = useState({ make: lastVehicle.make || 'Suzuki', model: lastVehicle.model || '', year: lastVehicle.year || '' });
+  const [notes, setNotes] = useState('');
+  const [offer, setOffer] = useState(1500);
+  const [offerTouched, setOfferTouched] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
 
-    useEffect(() => {
-        getCurrentLocation();
-    }, [getCurrentLocation]);
+  // ---- searching ----
+  const [job, setJob] = useState(null); // open request
+  const [offers, setOffers] = useState([]);
+  const [busyOffer, setBusyOffer] = useState(null);
+  const [raiseBy, setRaiseBy] = useState(0);
+  const [elapsed, setElapsed] = useState(0);
+  const [booting, setBooting] = useState(true);
 
-    useEffect(() => {
-        if (location.loaded && location.coordinates.lat && location.coordinates.lng) {
-            setRequestLocation(location.coordinates);
-        }
-        if (location.error) {
-            // Don't block the page: start from the saved address (or Islamabad)
-            // and let the user search for where they are.
-            const saved = user?.location?.coordinates;
-            const fallback = Array.isArray(saved) && saved.length === 2
-                ? { lat: Number(saved[0]), lng: Number(saved[1]) }
-                : { lat: 33.6844, lng: 73.0479 };
-            setRequestLocation((current) => current || fallback);
-            showToast("We couldn't detect your location. Search for your address or move the map to where you are.", 'info');
-        }
-    }, [location, showToast, user]);
-
-    // Polling for bids
-    useEffect(() => {
-        let interval;
-        if (step === 3 && serviceRequestId) {
-            const fetchBids = async () => {
-                try {
-                    const service = await mechanicService.getServiceStatus(serviceRequestId);
-                    if (service.bids && service.bids.length > 0) {
-                        const formattedMechanics = service.bids.filter(bid => bid.mechanic?.user && bid.status !== 'rejected').map(bid => {
-                            // The app stores coordinates as [lat, lng].
-                            const coords = bid.mechanic?.user?.location?.coordinates;
-                            const distanceKm = Array.isArray(coords) && coords.length === 2
-                                ? calculateDistance(requestLocation.lat, requestLocation.lng, coords[0], coords[1])
-                                : 0;
-
-                            return {
-                                id: bid.mechanic._id,
-                                name: bid.mechanic.user.name,
-                                phone: bid.mechanic.user.phone,
-                                avatar: bid.mechanic.user.avatar,
-                                rating: bid.mechanic.rating?.average || 0,
-                                location: bid.mechanic.user.location,
-                                eta: Math.round(distanceKm * 2) + 5, // Rough estimate
-                                distance: distanceKm.toFixed(1),
-                                finalPrice: bid.price,
-                                status: bid.price <= formData.offer ? 'accepted' : 'counter-offer'
-                            };
-                        });
-                        setNearbyMechanics(formattedMechanics);
-                    }
-                } catch (err) {
-                    console.error("Error polling bids:", err);
-                }
-            };
-
-            fetchBids(); // Initial fetch
-            interval = setInterval(fetchBids, 3000); // Poll every 3 seconds
-        }
-        return () => clearInterval(interval);
-    }, [step, serviceRequestId, requestLocation, formData.offer]);
-
-    const handleStepChange = (nextStep, locationType) => {
-      if (locationType === 'current') {
-        if (!requestLocation) memoizedGetCurrentLocation();
-        setStep(nextStep);
-      } else {
-        setStep(nextStep);
-      }
-    };
-    
-    const handleLocationSelect = useCallback((coords) => {
-        if (coords && typeof coords.lat === "number" && typeof coords.lng === "number") {
-            setRequestLocation(coords);
-            setStep(1);
-            showToast("Location selected!", 'success');
+  // Resume a request that's already open or under way.
+  useEffect(() => {
+    let alive = true;
+    bookingService.getActive()
+      .then((active) => {
+        if (!alive || !active) return;
+        if (active.status === 'pending') {
+          setJob(active);
+          setOffer(active.pricing.customerOffer);
+          const c = active.location.coordinates;
+          setCenter(c);
+          setFlyTo({ to: c, key: Date.now() });
+          setPlace({ address: active.location.address || '', city: active.location.city || '', province: active.location.province || '' });
         } else {
-            showToast("Invalid location selected.", "error");
+          navigate(`/track/${active._id}`, { replace: true });
         }
-    }, [showToast]);
+      })
+      .catch(() => {})
+      .finally(() => alive && setBooting(false));
+    return () => { alive = false; };
+  }, [navigate]);
 
-    const handleFormSubmit = async () => {
-        if (!requestLocation || typeof requestLocation.lat !== "number" || typeof requestLocation.lng !== "number") {
-            showToast("Location is not set. Please select a valid location.", 'error');
-            return;
-        }
-        setIsLoading(true);
-        try {
-             // Create Service Request (Broadcast)
-             const service = await mechanicService.requestService({
-                ...formData,
-                location: requestLocation,
-                offer: formData.offer
-            });
-            setServiceRequestId(service._id);
-            setNearbyMechanics([]); // Clear previous results
-            setStep(3);
-            showToast("Request sent! Waiting for mechanics...", 'success');
-        } catch (err) {
-            console.error("Error creating request:", err);
-            showToast(err.message || "An error occurred. Please try again.", 'error');
-        } finally {
-            setIsLoading(false);
-        }
-    };
-    
-    const handleMarkerClick = useCallback((mechanic) => {
-        setModalMechanic(mechanic);
-        setIsModalOpen(true);
-    }, []);
-
-    const handleConfirmRequest = async () => {
-        setIsLoading(true);
-        try {
-            const service = await mechanicService.assignMechanic(
-                serviceRequestId,
-                selectedMechanic.id,
-                selectedMechanic.finalPrice,
-            );
-            showToast(`Booking confirmed with ${selectedMechanic.name}!`, 'success');
-            navigate(`/track/${service._id}`);
-        } catch (err) {
-            showToast(err.message || "Failed to confirm booking. Please try again.", 'error');
-            setIsLoading(false);
-        }
-    };
-
-    // ✅ Fix: Prevent rendering if no valid coordinates
-    if (
-        !requestLocation ||
-        typeof requestLocation.lat !== "number" ||
-        typeof requestLocation.lng !== "number"
-    ) {
-        return <LoadingSpinner />;
+  // Try the device location once (only when not resuming a request).
+  const locate = useCallback((silent = false) => {
+    if (!('geolocation' in navigator)) {
+      if (!silent) showToast('Location is not available on this device. Move the map or search for your address.', 'info');
+      return;
     }
-    
-    const panelProps = {
-        step,
-        onStepChange: handleStepChange,
-        formData,
-        setFormData,
-        onFormSubmit: handleFormSubmit,
-        nearbyMechanics,
-        onSelectMechanic: setSelectedMechanic,
-        onViewProfile: handleMarkerClick,
-        selectedMechanic,
-        onConfirmRequest: handleConfirmRequest,
-        isLoading,
-        onLocationSelect: handleLocationSelect,
-    };
-
-    return (
-        <div className="request-service-page-container">
-            <div className="desktop-layout-wrapper">
-                <MapPanelLayout 
-                    panelContent={<SideRequestPanel {...panelProps} />}
-                    mapContent={
-                        <InteractiveMap 
-                            userLocation={requestLocation}
-                            mechanics={nearbyMechanics}
-                            onMarkerClick={handleMarkerClick}
-                        />
-                    }
-                />
-            </div>
-            
-            <div className="mobile-layout-wrapper">
-                 <InteractiveMap 
-                    userLocation={requestLocation}
-                    mechanics={nearbyMechanics}
-                    onMarkerClick={handleMarkerClick}
-                />
-                <SideRequestPanel {...panelProps} />
-            </div>
-
-            {isModalOpen && <MechanicProfileModal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} mechanic={modalMechanic} />}
-        </div>
+    setLocating(true);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const c = [pos.coords.latitude, pos.coords.longitude];
+        setCenter(c);
+        setFlyTo({ to: c, key: Date.now() });
+        setLocating(false);
+      },
+      () => {
+        setLocating(false);
+        if (!silent) showToast("Couldn't get your location. Allow location access, or move the map to where you are.", 'info');
+      },
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 },
     );
+  }, [showToast]);
+
+  useEffect(() => { if (!booting && !job) locate(true); }, [booting]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Address for the pin, after the map settles.
+  useEffect(() => {
+    if (job) return undefined;
+    setPlaceLoading(true);
+    const t = setTimeout(() => {
+      bookingService.reverse(center[0], center[1])
+        .then((p) => setPlace({ address: p.address, city: p.city, province: p.province }))
+        .catch(() => setPlace({ address: `${center[0].toFixed(5)}, ${center[1].toFixed(5)}`, city: '', province: '' }))
+        .finally(() => setPlaceLoading(false));
+    }, 450);
+    return () => clearTimeout(t);
+  }, [center, job]);
+
+  // Address search (debounced).
+  useEffect(() => {
+    if (query.trim().length < 3) { setResults([]); return undefined; }
+    setSearching(true);
+    const t = setTimeout(() => {
+      bookingService.searchPlaces(query)
+        .then(setResults)
+        .catch(() => setResults([]))
+        .finally(() => setSearching(false));
+    }, 500);
+    return () => clearTimeout(t);
+  }, [query]);
+
+  const pickResult = (r) => {
+    setCenter(r.coordinates);
+    setFlyTo({ to: r.coordinates, key: Date.now() });
+    setPlace({ address: r.address || r.name, city: r.city, province: r.province });
+    setQuery('');
+    setResults([]);
+  };
+
+  const chooseProblem = (p) => {
+    setProblem(p);
+    if (!offerTouched) setOffer(p.price);
+  };
+
+  const nudgeOffer = (delta) => { setOfferTouched(true); setOffer((o) => Math.max(100, Math.round((Number(o) || 0) + delta))); };
+
+  // ---- send request ----
+  const submit = async () => {
+    if (!problem) { showToast('Pick what the problem is first.', 'error'); return; }
+    if (!vehicle.model.trim()) { showToast('Add your car model so the mechanic brings the right tools.', 'error'); return; }
+    const year = Number(vehicle.year);
+    if (!year || year < 1970 || year > new Date().getFullYear() + 1) { showToast('Add the year your car was made, e.g. 2016.', 'error'); return; }
+    setSubmitting(true);
+    try {
+      localStorage.setItem(VEHICLE_KEY, JSON.stringify({ ...vehicle, year }));
+      const issue = notes.trim() ? `${problem.label}: ${notes.trim()}` : `${problem.label} - needs help`;
+      const data = await bookingService.createRequest({
+        serviceType: problem.type,
+        isEmergency: problem.type === 'emergency',
+        vehicle: { make: vehicle.make, model: vehicle.model.trim(), year },
+        issue: issue.length < 10 ? `${issue} (help needed)` : issue.slice(0, 500),
+        details: notes.trim() || undefined,
+        location: { coordinates: center, address: place.address, city: place.city, province: place.province },
+        pricing: { customerOffer: Math.round(offer) },
+      });
+      setJob(data.serviceRequest);
+      setOffers([]);
+      setElapsed(0);
+      if (!data.notifiedMechanics) {
+        showToast('No mechanics are online right next to you yet. Your request stays open while more come online.', 'info');
+      }
+    } catch (e) {
+      showToast(e.message, 'error');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  // ---- live offers ----
+  const jobId = job?._id;
+  const loadOffers = useCallback(async () => {
+    if (!jobId) return;
+    try {
+      const data = await bookingService.getOffers(jobId);
+      if (data.status !== 'pending') {
+        if (data.status === 'cancelled') { setJob(null); return; }
+        navigate(`/track/${jobId}`, { replace: true });
+        return;
+      }
+      setOffers(data.offers);
+    } catch { /* keep the list we have */ }
+  }, [jobId, navigate]);
+
+  useEffect(() => {
+    if (!jobId) return undefined;
+    const leave = joinServiceRoom(jobId);
+    loadOffers();
+    const poll = setInterval(loadOffers, 8000); // fallback if the socket drops
+    const tick = setInterval(() => setElapsed((s) => s + 1), 1000);
+    return () => { clearInterval(poll); clearInterval(tick); if (leave) leave(); };
+  }, [jobId, loadOffers]);
+
+  useRealtime('new-offer', (payload) => {
+    if (!payload || String(payload.serviceRequestId) !== String(jobId)) return;
+    setOffers((list) => {
+      const rest = list.filter((o) => String(o._id) !== String(payload.offer._id) && String(o.mechanic._id) !== String(payload.offer.mechanic._id));
+      return [...rest, payload.offer].sort((a, b) => a.price - b.price);
+    });
+  });
+
+  const acceptOffer = async (o) => {
+    setBusyOffer(o._id);
+    try {
+      await bookingService.acceptOffer(jobId, o._id);
+      showToast(`${o.mechanic.name} is booked for ${pkr(o.price)}.`, 'success');
+      navigate(`/track/${jobId}`);
+    } catch (e) {
+      showToast(e.message, 'error');
+      loadOffers();
+    } finally {
+      setBusyOffer(null);
+    }
+  };
+
+  const declineOffer = async (o) => {
+    setOffers((list) => list.filter((x) => x._id !== o._id));
+    try { await bookingService.declineOffer(jobId, o._id); } catch { loadOffers(); }
+  };
+
+  const raiseOffer = async () => {
+    if (!raiseBy) return;
+    const next = Math.round(job.pricing.customerOffer + raiseBy);
+    try {
+      await bookingService.changeOffer(jobId, next);
+      setJob((j) => ({ ...j, pricing: { ...j.pricing, customerOffer: next } }));
+      setRaiseBy(0);
+      showToast(`Offer raised to ${pkr(next)}. Nearby mechanics can see it now.`, 'success');
+    } catch (e) {
+      showToast(e.message, 'error');
+    }
+  };
+
+  const cancelRequest = async () => {
+    if (!window.confirm('Cancel this request? Mechanics will stop seeing it.')) return;
+    try {
+      await bookingService.cancel(jobId, 'Cancelled by customer while searching');
+      setJob(null);
+      setOffers([]);
+      showToast('Request cancelled.', 'info');
+    } catch (e) {
+      showToast(e.message, 'error');
+    }
+  };
+
+  // ---- map content ----
+  const markers = useMemo(() => {
+    if (!job) return [];
+    return [
+      { id: 'me', type: 'customer', position: job.location.coordinates },
+      ...offers.filter((o) => o.mechanic.coordinates).map((o) => ({
+        id: `m-${o._id}`, type: 'mechanic', position: o.mechanic.coordinates, label: pkr(o.price),
+      })),
+    ];
+  }, [job, offers]);
+  const fit = useMemo(() => (job ? markers.map((m) => m.position) : null), [job, markers]);
+
+  if (booting) {
+    return <div className="book book--loading"><Loader2 className="spin" size={28} /> Loading map…</div>;
+  }
+
+  return (
+    <div className="book">
+      <LiveMap
+        className="book__map"
+        center={flyTo.to}
+        centerKey={flyTo.key}
+        zoom={16}
+        pickMode={!job}
+        picking={dragging}
+        onDragStart={() => setDragging(true)}
+        onCenterChange={(c) => { setDragging(false); setCenter(c); }}
+        markers={markers}
+        fit={fit}
+        fitPadding={SHEET_PADDING()}
+        pulseAt={job ? job.location.coordinates : null}
+      >
+        {!job && (
+          <button type="button" className="book__locate" onClick={() => locate(false)} aria-label="Use my current location">
+            {locating ? <Loader2 className="spin" size={20} /> : <LocateFixed size={20} />}
+          </button>
+        )}
+      </LiveMap>
+
+      <aside className="book__sheet" aria-live="polite">
+        <AnimatePresence mode="wait" initial={false}>
+          {!job ? (
+            <motion.div key="compose" className="book__panel" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -12 }} transition={{ duration: 0.2 }}>
+              <h1 className="book__title">Get a mechanic</h1>
+
+              {/* Where */}
+              <section className="book__block">
+                <div className="book__where">
+                  <MapPin size={18} />
+                  <div>
+                    <span className="book__label">Help needed at</span>
+                    <strong className={placeLoading ? 'is-loading' : ''}>
+                      {dragging ? 'Move the map to your spot' : placeLoading ? 'Finding address…' : (place.address || 'Pinned location')}
+                    </strong>
+                  </div>
+                </div>
+                <div className="book__search">
+                  <Search size={17} />
+                  <input
+                    type="search"
+                    placeholder="Search an address or landmark"
+                    aria-label="Search an address or landmark"
+                    value={query}
+                    onChange={(e) => setQuery(e.target.value)}
+                  />
+                  {searching && <Loader2 className="spin" size={16} />}
+                </div>
+                {results.length > 0 && (
+                  <ul className="book__results" role="listbox">
+                    {results.map((r) => (
+                      <li key={r.id}>
+                        <button type="button" onClick={() => pickResult(r)}>
+                          <strong>{r.name}</strong>
+                          <span>{r.address}</span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </section>
+
+              {/* What */}
+              <section className="book__block">
+                <h2 className="book__h">What's wrong?</h2>
+                <div className="book__problems">
+                  {PROBLEMS.map((p) => {
+                    const Icon = p.icon;
+                    return (
+                      <button
+                        type="button"
+                        key={p.id}
+                        className={`problem ${problem?.id === p.id ? 'is-on' : ''}`}
+                        aria-pressed={problem?.id === p.id}
+                        onClick={() => chooseProblem(p)}
+                      >
+                        <Icon size={20} />
+                        <span>{p.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+                <textarea
+                  className="book__notes"
+                  rows={2}
+                  maxLength={400}
+                  placeholder="Anything the mechanic should know? (optional)"
+                  value={notes}
+                  onChange={(e) => setNotes(e.target.value)}
+                />
+              </section>
+
+              <section className="book__block">
+                <h2 className="book__h">Your car</h2>
+                <div className="book__vehicle">
+                  <select aria-label="Make" value={vehicle.make} onChange={(e) => setVehicle({ ...vehicle, make: e.target.value })}>
+                    {MAKES.map((m) => <option key={m}>{m}</option>)}
+                  </select>
+                  <input aria-label="Model" placeholder="Model, e.g. Mehran" value={vehicle.model} onChange={(e) => setVehicle({ ...vehicle, model: e.target.value })} />
+                  <input aria-label="Year" placeholder="Year" inputMode="numeric" maxLength={4} value={vehicle.year} onChange={(e) => setVehicle({ ...vehicle, year: e.target.value.replace(/\D/g, '') })} />
+                </div>
+              </section>
+
+              {/* Price */}
+              <section className="book__block">
+                <h2 className="book__h">Your offer</h2>
+                <div className="book__price">
+                  <button type="button" onClick={() => nudgeOffer(-100)} aria-label="Lower offer by 100"><Minus size={18} /></button>
+                  <label>
+                    <span>PKR</span>
+                    <input
+                      inputMode="numeric"
+                      aria-label="Offer in PKR"
+                      value={offer}
+                      onChange={(e) => { setOfferTouched(true); setOffer(Number(e.target.value.replace(/\D/g, '')) || 0); }}
+                    />
+                  </label>
+                  <button type="button" onClick={() => nudgeOffer(100)} aria-label="Raise offer by 100"><Plus size={18} /></button>
+                </div>
+                <p className="book__hint">
+                  {problem ? `Most ${problem.label.toLowerCase()} jobs nearby go for about ${pkr(problem.price)}.` : 'Pick a problem to see a typical price.'}
+                  {' '}Mechanics can accept your price or offer their own.
+                </p>
+              </section>
+
+              <button type="button" className="book__cta" disabled={submitting || placeLoading} onClick={submit}>
+                {submitting ? <Loader2 className="spin" size={20} /> : `Find a mechanic for ${pkr(offer)}`}
+              </button>
+              <p className="book__safety"><ShieldCheck size={15} /> You only pay once the job is done.</p>
+            </motion.div>
+          ) : (
+            <motion.div key="search" className="book__panel" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -12 }} transition={{ duration: 0.2 }}>
+              <div className="book__search-head">
+                <div>
+                  <h1 className="book__title">{offers.length ? `${offers.length} ${offers.length === 1 ? 'offer' : 'offers'}` : 'Finding mechanics'}</h1>
+                  <p className="book__sub">Your offer {pkr(job.pricing.customerOffer)} <span className="book__timer">{fmtElapsed(elapsed)}</span></p>
+                </div>
+                <button type="button" className="book__cancel" onClick={cancelRequest}>Cancel</button>
+              </div>
+
+              <div className="book__raise">
+                <span>Raise your offer</span>
+                <div className="book__raise-chips">
+                  {[50, 100, 200, 500].map((d) => (
+                    <button type="button" key={d} className={`chip ${raiseBy === d ? 'is-on' : ''}`} onClick={() => setRaiseBy(raiseBy === d ? 0 : d)}>+{d}</button>
+                  ))}
+                </div>
+                {raiseBy > 0 && (
+                  <button type="button" className="book__raise-btn" onClick={raiseOffer}>
+                    Offer {pkr(job.pricing.customerOffer + raiseBy)}
+                  </button>
+                )}
+              </div>
+
+              <ul className="offers">
+                <AnimatePresence initial={false}>
+                  {offers.map((o) => (
+                    <motion.li
+                      key={o._id}
+                      layout
+                      initial={{ opacity: 0, x: 24 }}
+                      animate={{ opacity: 1, x: 0 }}
+                      exit={{ opacity: 0, x: -24, height: 0, marginBottom: 0 }}
+                      transition={{ duration: 0.22 }}
+                      className="offer"
+                    >
+                      <div className="offer__top">
+                        <span className="offer__avatar">{initials(o.mechanic.name)}</span>
+                        <div className="offer__who">
+                          <strong>{o.mechanic.name}</strong>
+                          <span className="offer__meta">
+                            <span><Star size={13} /> {o.mechanic.rating || 'New'}{o.mechanic.ratingCount ? ` (${o.mechanic.ratingCount})` : ''}</span>
+                            <span>{o.mechanic.completedJobs} jobs</span>
+                          </span>
+                        </div>
+                        <div className="offer__price">
+                          <strong>{pkr(o.price)}</strong>
+                          {o.isCustomerPrice ? <span className="offer__tag offer__tag--ok">Your price</span> : <span className="offer__tag">Counter-offer</span>}
+                        </div>
+                      </div>
+                      <div className="offer__eta">
+                        {o.eta != null ? <>Arrives in about <b>{o.eta} min</b> ({o.distance} km away)</> : 'Distance unknown'}
+                      </div>
+                      <div className="offer__actions">
+                        <button type="button" className="offer__decline" onClick={() => declineOffer(o)} disabled={busyOffer === o._id}>Decline</button>
+                        <button type="button" className="offer__accept" onClick={() => acceptOffer(o)} disabled={!!busyOffer}>
+                          {busyOffer === o._id ? <Loader2 className="spin" size={18} /> : `Accept ${pkr(o.price)}`}
+                        </button>
+                      </div>
+                    </motion.li>
+                  ))}
+                </AnimatePresence>
+              </ul>
+
+              {offers.length === 0 && (
+                <div className="book__waiting">
+                  <div className="book__waiting-bar"><span /></div>
+                  <p>Nearby mechanics can see your request. Offers appear here as soon as they reply.</p>
+                  {elapsed > 60 && <p className="book__hint">No offers yet. Raising your price usually gets a faster reply.</p>}
+                </div>
+              )}
+
+              <div className="book__summary">
+                <span><MapPin size={14} /> {job.location.address || 'Pinned location'}</span>
+                <span>{job.vehicle.make} {job.vehicle.model}</span>
+                <span>{job.issue}</span>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </aside>
+
+      {/* Close search results when tapping the map */}
+      {results.length > 0 && <button type="button" className="book__scrim" aria-label="Close search results" onClick={() => setResults([])}><X size={1} /></button>}
+    </div>
+  );
 };
 
 export default RequestServicePage;
