@@ -1,0 +1,179 @@
+// src/components/Layout/MechanicLayout.scss
+
+@import '../../assets/styles/variables';
+
+// --- FIX: Define a variable for header height to ensure consistency
+$mechanic-header-height: 80px;
+
+.mechanic-portal {
+  display: grid;
+  grid-template-columns: 260px 1fr;
+  height: 100vh;
+  background-color: $light-color;
+}
+
+.mechanic-sidebar {
+  background-color: $white-color;
+  border-right: 1px solid $border-color;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden; // Prevent sidebar from creating its own scrollbar
+
+  .sidebar-header {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 1.5rem;
+    border-bottom: 1px solid $border-color;
+    flex-shrink: 0;
+    height: $mechanic-header-height; // FIX: consistent header height
+    img { height: 35px; }
+    span { font-size: 1.25rem; font-weight: 600; color: $dark-color; }
+  }
+
+  .sidebar-nav {
+    flex-grow: 1; // take remaining space
+    overflow-y: auto; // scrollable when too many links
+    padding: 1rem;
+  }
+
+  .nav-group {
+    margin-bottom: 1.5rem;
+    .nav-group-title {
+      font-size: 0.8rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      color: $secondary-color;
+      padding: 0 1rem;
+      margin: 0 0 0.5rem;
+    }
+  }
+
+  .sidebar-nav a {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    padding: 0.85rem 1rem;
+    border-radius: $border-radius;
+    text-decoration: none;
+    color: $secondary-color;
+    font-weight: 500;
+    transition: all $transition-speed;
+    
+    svg { transition: all $transition-speed; }
+
+    &:hover {
+      background-color: $light-color;
+      color: $dark-color;
+    }
+
+    &.active {
+      background-color: var(--primary-light);
+      color: $primary-color;
+      font-weight: 600;
+      svg { color: $primary-color; }
+    }
+  }
+  
+  .sidebar-footer {
+    flex-shrink: 0;
+    padding: 1rem;
+    border-top: 1px solid $border-color;
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    
+    a, .logout-button {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      padding: 0.85rem 1rem;
+      border-radius: $border-radius;
+      text-decoration: none;
+      color: $secondary-color;
+      font-weight: 500;
+      transition: all $transition-speed;
+      background: none;
+      border: none;
+      width: 100%;
+      text-align: left;
+      cursor: pointer;
+
+      &:hover {
+        background-color: $light-color;
+        color: $dark-color;
+      }
+    }
+
+    .logout-button:hover {
+        background-color: var(--status-danger-bg);
+        color: $danger-color;
+        font-weight: 600;
+        svg { color: $danger-color; }
+    }
+  }
+}
+
+.mechanic-main {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  overflow: hidden;
+}
+
+.mechanic-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 1.5rem 2rem;
+  background-color: $white-color;
+  border-bottom: 1px solid $border-color;
+  flex-shrink: 0;
+  height: $mechanic-header-height; // FIX: consistent height
+
+  h2 { font-size: 1.5rem; margin: 0; }
+  .header-user { display: flex; align-items: center; gap: 1.5rem; }
+  .welcome-text { font-weight: 500; color: $secondary-color; strong { color: $dark-color; } }
+}
+
+.availability-toggle {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  font-weight: 600;
+  
+  input { display: none; }
+  .slider {
+    position: relative;
+    width: 40px;
+    height: 22px;
+    background: $border-color;
+    border-radius: 22px;
+    cursor: pointer;
+    transition: background-color $transition-speed;
+    &::before {
+      content: '';
+      position: absolute;
+      left: 3px;
+      top: 3px;
+      width: 16px;
+      height: 16px;
+      background: $white-color;
+      border-radius: 50%;
+      transition: transform $transition-speed;
+    }
+  }
+  
+  input:checked + .slider {
+    background-color: $success-color;
+    &::before {
+      transform: translateX(18px);
+    }
+  }
+}
+
+.mechanic-content {
+  flex-grow: 1;
+  padding: 2rem;
+  overflow-y: auto;
+}

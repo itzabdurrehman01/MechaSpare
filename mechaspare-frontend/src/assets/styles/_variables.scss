@@ -1,0 +1,135 @@
+// src/assets/styles/_variables.scss
+
+// --- Color Palette (Internal tokens) ---
+$blue-50: #eff6ff;
+$blue-100: #dbeafe;
+$blue-200: #bfdbfe;
+$blue-300: #93c5fd;
+$blue-400: #60a5fa;
+$blue-500: #3b82f6;
+$blue-600: #2563eb;
+$blue-700: #1d4ed8;
+
+$orange-500: #f97316;
+$orange-600: #ea580c;
+
+$slate-50: #f8fafc;
+$slate-100: #f1f5f9;
+$slate-200: #e2e8f0;
+$slate-300: #cbd5e1;
+$slate-400: #94a3b8;
+$slate-500: #64748b;
+$slate-600: #475569;
+$slate-700: #334155;
+$slate-800: #1e293b;
+$slate-900: #0f172a;
+$slate-950: #020617;
+
+$white: #ffffff;
+$black: #000000;
+
+$success: #10b981;
+$danger: #ef4444;
+$warning: #f59e0b;
+
+// --- CSS Variables System ---
+:root {
+  // Light Mode Defaults
+  --primary: #{$blue-600};
+  --primary-hover: #{$blue-700};
+  --primary-light: #{$blue-50};
+  
+  --accent: #{$orange-500};
+  --accent-hover: #{$orange-600};
+
+  --bg-main: #{$slate-50};
+  --bg-surface: #{$white};
+  --bg-surface-secondary: #{$slate-50};
+  --bg-glass: rgba(255, 255, 255, 0.8);
+  
+  --text-primary: #{$slate-900};
+  --text-secondary: #{$slate-600};
+  --text-tertiary: #{$slate-400};
+  --text-inverse: #{$white};
+
+  --border-light: #{$slate-200};
+  --border-medium: #{$slate-300};
+  
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.05);
+  --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+  --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+  --shadow-glow: 0 0 20px rgba(37, 99, 235, 0.15);
+
+  --radius-sm: 0.375rem;
+  --radius-md: 0.75rem;
+  --radius-lg: 1rem;
+  --radius-full: 9999px;
+  
+  --status-success: #{$success};
+  --status-danger: #{$danger};
+  --status-warning: #{$warning};
+
+  --status-success-bg: #dcfce7;
+  --status-danger-bg: #fee2e2;
+  --status-warning-bg: #fef3c7;
+  
+  --bg-tertiary: #{$slate-100};
+}
+
+[data-theme='dark'] {
+  // Dark Mode Overrides
+  --primary: #{$blue-500};
+  --primary-hover: #{$blue-600};
+  --primary-light: rgba(59, 130, 246, 0.1);
+  --primary-lighter: #{$blue-400};
+  
+  --accent: #{$orange-500};
+
+  --bg-main: #{$slate-950};
+  --bg-surface: #{$slate-900};
+  --bg-surface-secondary: #{$slate-800};
+  --bg-tertiary: #{$slate-800};
+  --bg-glass: rgba(15, 23, 42, 0.7);
+  
+  --text-primary: #{$slate-50};
+  --text-secondary: #{$slate-300};
+  --text-tertiary: #{$slate-500};
+  --text-inverse: #{$white}; // Keep white for buttons
+
+  --border-light: #{$slate-800};
+  --border-medium: #{$slate-700};
+  
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
+  --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.4);
+  --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.4);
+  --shadow-glow: 0 0 25px rgba(59, 130, 246, 0.2);
+
+  --status-success-bg: rgba(16, 185, 129, 0.2);
+  --status-danger-bg: rgba(239, 68, 68, 0.2);
+  --status-warning-bg: rgba(245, 158, 11, 0.2);
+}
+
+// --- SCSS Variables for Compatibility ---
+// Mapping SCSS variables to CSS variables for legacy support
+$primary-color: var(--primary);
+$primary-hover-color: var(--primary-hover);
+$accent-color: var(--accent);
+$text-color: var(--text-primary);
+$secondary-color: var(--text-secondary);
+$light-color: var(--bg-main);
+$white-color: var(--bg-surface);
+$border-color: var(--border-light);
+$border-radius: var(--radius-md);
+$box-shadow: var(--shadow-md);
+$transition-speed: 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+
+// Typography
+$font-family-base: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, 'Open Sans', 'Helvetica Neue', sans-serif;
+$font-size-base: 1rem;
+$font-weight-base: 400;
+
+// Missing Legacy Colors
+$danger-color: var(--status-danger);
+$dark-color: var(--text-primary);
+$success-color: var(--status-success);
+$warning-color: var(--status-warning);

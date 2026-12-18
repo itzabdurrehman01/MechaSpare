@@ -1,0 +1,187 @@
+.animated-button {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  border: none;
+  border-radius: 12px;
+  font-weight: 600;
+  font-family: inherit;
+  cursor: pointer;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  overflow: hidden;
+  text-decoration: none;
+  user-select: none;
+  
+  // Size variants
+  &--small {
+    padding: 0.5rem 1rem;
+    font-size: 0.875rem;
+    min-height: 2rem;
+  }
+  
+  &--medium {
+    padding: 0.75rem 1.5rem;
+    font-size: 1rem;
+    min-height: 2.5rem;
+  }
+  
+  &--large {
+    padding: 1rem 2rem;
+    font-size: 1.125rem;
+    min-height: 3rem;
+  }
+  
+  // Variant styles
+  &--primary {
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    color: white;
+    box-shadow: 0 4px 15px rgba(102, 126, 234, 0.4);
+    
+    &:hover:not(.animated-button--disabled) {
+      background: linear-gradient(135deg, #5a6fd8 0%, #6a4190 100%);
+      box-shadow: 0 6px 20px rgba(102, 126, 234, 0.6);
+    }
+  }
+  
+  &--secondary {
+    background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+    color: white;
+    box-shadow: 0 4px 15px rgba(240, 147, 251, 0.4);
+    
+    &:hover:not(.animated-button--disabled) {
+      background: linear-gradient(135deg, #ee82f9 0%, #f3455a 100%);
+      box-shadow: 0 6px 20px rgba(240, 147, 251, 0.6);
+    }
+  }
+  
+  &--success {
+    background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+    color: white;
+    box-shadow: 0 4px 15px rgba(79, 172, 254, 0.4);
+    
+    &:hover:not(.animated-button--disabled) {
+      background: linear-gradient(135deg, #3d8bfe 0%, #00d4fe 100%);
+      box-shadow: 0 6px 20px rgba(79, 172, 254, 0.6);
+    }
+  }
+  
+  &--outline {
+    background: transparent;
+    color: #667eea;
+    border: 2px solid #667eea;
+    box-shadow: 0 2px 10px rgba(102, 126, 234, 0.2);
+    
+    &:hover:not(.animated-button--disabled) {
+      background: #667eea;
+      color: white;
+      box-shadow: 0 4px 15px rgba(102, 126, 234, 0.4);
+    }
+  }
+  
+  &--ghost {
+    background: rgba(102, 126, 234, 0.1);
+    color: #667eea;
+    border: 1px solid rgba(102, 126, 234, 0.2);
+    
+    &:hover:not(.animated-button--disabled) {
+      background: rgba(102, 126, 234, 0.2);
+      border-color: rgba(102, 126, 234, 0.4);
+    }
+  }
+  
+  // State modifiers
+  &--full-width {
+    width: 100%;
+  }
+  
+  &--disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+    transform: none !important;
+    
+    &:hover {
+      transform: none !important;
+    }
+  }
+  
+  &--loading {
+    cursor: wait;
+  }
+  
+  // Icon styles
+  &__icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.2em;
+  }
+  
+  // Spinner animation
+  &__spinner {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    width: 1.2em;
+    height: 1.2em;
+    border: 2px solid transparent;
+    border-top: 2px solid currentColor;
+    border-radius: 50%;
+  }
+  
+  // Text animation
+  &__text {
+    transition: opacity 0.3s ease;
+    
+    &--loading {
+      opacity: 0;
+    }
+  }
+  
+  // Ripple effect
+  &::before {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 0;
+    height: 0;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.3);
+    transform: translate(-50%, -50%);
+    transition: width 0.6s, height 0.6s;
+  }
+  
+  &:active::before {
+    width: 300px;
+    height: 300px;
+  }
+}
+
+// Dark mode support
+@media (prefers-color-scheme: dark) {
+  .animated-button {
+    &--outline {
+      color: #8b9cff;
+      border-color: #8b9cff;
+      
+      &:hover:not(.animated-button--disabled) {
+        background: #8b9cff;
+        color: #1a1a1a;
+      }
+    }
+    
+    &--ghost {
+      background: rgba(139, 156, 255, 0.1);
+      color: #8b9cff;
+      border-color: rgba(139, 156, 255, 0.2);
+      
+      &:hover:not(.animated-button--disabled) {
+        background: rgba(139, 156, 255, 0.2);
+        border-color: rgba(139, 156, 255, 0.4);
+      }
+    }
+  }
+}

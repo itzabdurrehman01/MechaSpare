@@ -1,0 +1,24 @@
+// src/pages/mechanic/MechanicOnboardingPage.scss
+@import '../../assets/styles/variables';
+
+.mechanic-onboarding-page {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+}
+.onboarding-card {
+  max-width: 600px;
+  text-align: center;
+  background: $white-color;
+  padding: 4rem;
+  border-radius: $border-radius;
+  box-shadow: $box-shadow;
+  
+  svg { margin-bottom: 2rem; }
+  .icon-pending { color: $warning-color; }
+  .icon-approved { color: $success-color; }
+  
+  h2 { font-size: 2rem; margin-bottom: 1rem; }
+  p { font-size: 1.1rem; color: $secondary-color; line-height: 1.7; }
+}

@@ -1,0 +1,57 @@
+// src/components/Cart/FloatingCartButton.scss
+@import '../../assets/styles/variables';
+
+.floating-cart-button-wrapper {
+  position: fixed;
+  bottom: 2rem;
+  right: 2rem;
+  z-index: 1010; // Below the header but above page content
+
+  @media (max-width: 768px) {
+    left: 1rem;
+    right: 1rem;
+    bottom: 1rem;
+  }
+}
+
+.floating-cart-link {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: $primary-color;
+  color: $white-color;
+  padding: 1rem 1.5rem;
+  border-radius: 50px; // Pill shape
+  box-shadow: 0 8px 25px rgba($primary-color, 0.4);
+  text-decoration: none;
+  transition: all $transition-speed;
+
+  &:hover {
+    transform: translateY(-5px) scale(1.03);
+    box-shadow: 0 12px 30px rgba($primary-color, 0.5);
+  }
+}
+
+.cart-info {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+
+  .item-count {
+    font-weight: 600;
+  }
+  .separator {
+    opacity: 0.5;
+  }
+  .subtotal {
+    font-weight: 500;
+  }
+}
+
+.view-cart-action {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-left: 2rem;
+  font-weight: 600;
+}

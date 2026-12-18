@@ -1,0 +1,61 @@
+// src/pages/mechanic/MechanicFormPages.scss
+
+@import '../../assets/styles/variables';
+@import './MechanicDashboardPage.scss'; // Inherit common widget styles
+
+// This shared stylesheet can be used by Profile, Support, etc.
+.mechanic-form-page {
+  .form-grid {
+    display: grid;
+    grid-template-columns: 2fr 1fr;
+    gap: 2rem;
+    align-items: flex-start;
+  }
+
+  // Styles for file inputs
+  .form-group {
+    margin-bottom: 1.5rem;
+
+    label {
+      display: block;
+      font-weight: 500;
+      margin-bottom: 0.5rem;
+    }
+
+    input[type="file"] {
+      display: block;
+      width: 100%;
+      padding: 0.75rem;
+      border: 1px solid $border-color;
+      border-radius: $border-radius;
+      font-size: 0.95rem;
+    }
+    
+    textarea {
+      display: block;
+      width: 100%;
+      padding: 0.75rem;
+      border: 1px solid $border-color;
+      border-radius: $border-radius;
+      font-size: 1rem;
+      font-family: inherit;
+      resize: vertical;
+    }
+  }
+
+  // Styles for the verification status card
+  .status-card {
+    text-align: center;
+
+    .icon-wrapper {
+      width: 60px;
+      height: 60px;
+      margin: 0 auto 1rem;
+    }
+    
+    p {
+      font-weight: 500;
+      color: $secondary-color;
+    }
+  }
+}

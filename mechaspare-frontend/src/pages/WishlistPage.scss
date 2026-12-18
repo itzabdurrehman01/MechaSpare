@@ -1,0 +1,28 @@
+@import '../assets/styles/variables';
+.wishlist-page {
+max-width: 1200px;
+margin: 2rem auto;
+padding: 0 1rem;
+}
+.page-header {
+text-align: center;
+margin-bottom: 3rem;
+h2 { font-size: 2.5rem; font-weight: 600; }
+p { font-size: 1.1rem; color: $secondary-color; }
+}
+.product-grid {
+display: grid;
+grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+gap: 2rem;
+}
+.empty-state {
+text-align: center;
+padding: 4rem 2rem;
+background-color: $light-color;
+border-radius: $border-radius;
+margin-top: 2rem;
+.empty-icon { color: $border-color; margin-bottom: 2rem; }
+h3 { margin-bottom: 1rem; }
+p { color: $secondary-color; margin-bottom: 2rem; }
+a { margin-top: 1rem; }
+}

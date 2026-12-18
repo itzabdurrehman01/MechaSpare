@@ -1,0 +1,76 @@
+// src/components/Cart/MiniCart.js
+import React from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
+import { Link } from 'react-router-dom';
+import { useCartStore } from '../../stores/cartStore';
+import { ShoppingCart, X } from 'lucide-react';
+import Button from '../UI/Button';
+import './MiniCart.scss';
+
+const MiniCart = () => {
+  const { items, isOpen, toggleCart, removeFromCart } = useCartStore();
+  const itemCount = items.reduce((total, item) => total + item.quantity, 0);
+  const subtotal = items.reduce((total, item) => total + (item.price * item.quantity), 0);
+
+  return (
+    <div className="mini-cart">
+      <button className="cart-icon-btn" onClick={toggleCart}>
+        <ShoppingCart />
+        {itemCount > 0 && <span className="cart-item-count">{itemCount}</span>}
+      </button>
+
+      <AnimatePresence>
+        {isOpen && (
+          <>
+            <motion.div 
+              className="cart-overlay" 
+              onClick={toggleCart}
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+            />
+            <motion.div 
+              className="cart-sidebar"
+              initial={{ x: '100%' }}
+              animate={{ x: 0 }}
+              exit={{ x: '100%' }}
+              transition={{ type: 'tween', ease: 'easeOut', duration: 0.3 }}
+            >
+              <div className="sidebar-header">
+                <h3>Shopping Cart</h3>
+                <button onClick={toggleCart}><X /></button>
+              </div>
+              <div className="sidebar-body">
+                {items.length > 0 ? (
+                  items.map(item => (
+                    <div key={item.id} className="cart-item">
+                      <img src={item.image} alt={item.name} />
+                      <div className="item-details">
+                        <span className="name">{item.name}</span>
+                        <span className="price">{item.quantity} x PKR {item.price.toLocaleString()}</span>
+                      </div>
+                      <button className="remove-btn" onClick={() => removeFromCart(item.id)}><X size={18}/></button>
+                    </div>
+                  ))
+                ) : (
+                  <p className="empty-message">Your cart is empty.</p>
+                )}
+              </div>
+              <div className="sidebar-footer">
+                <div className="subtotal">
+                  <span>Subtotal</span>
+                  <strong>PKR {subtotal.toLocaleString()}</strong>
+                </div>
+                <Link to="/cart" onClick={toggleCart}>
+                  <Button fullWidth variant="primary">View Cart & Checkout</Button>
+                </Link>
+              </div>
+            </motion.div>
+          </>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+};
+
+export default MiniCart;

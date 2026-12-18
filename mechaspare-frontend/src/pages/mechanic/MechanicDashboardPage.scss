@@ -1,0 +1,173 @@
+// src/pages/mechanic/MechanicDashboardPage.scss
+
+@import '../../assets/styles/variables';
+
+.mechanic-dashboard-page {
+  .dashboard-header {
+    margin-bottom: 2rem;
+    h2 { font-size: 2.25rem; font-weight: 700; }
+    p { font-size: 1.1rem; color: $secondary-color; }
+  }
+}
+
+// --- KPI STATS CARDS ---
+.dashboard-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 1.5rem;
+  margin-bottom: 2.5rem;
+}
+
+.stat-card {
+  background: $white-color;
+  border: 1px solid $border-color;
+  border-radius: $border-radius;
+  padding: 1.5rem;
+  display: flex;
+  align-items: center;
+  gap: 1.5rem;
+
+  .icon-wrapper {
+    width: 50px;
+    height: 50px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--primary-light);
+    color: $primary-color;
+  }
+
+  h4 {
+    font-size: 0.9rem;
+    font-weight: 500;
+    color: $secondary-color;
+    margin: 0 0 0.25rem;
+  }
+  p {
+    font-size: 1.75rem;
+    font-weight: 700;
+    color: $dark-color;
+    margin: 0;
+  }
+}
+
+// --- MAIN GRID ---
+.dashboard-grid {
+  display: grid;
+  grid-template-columns: 2fr 1fr;
+  gap: 2.5rem;
+  align-items: flex-start;
+
+  @media(max-width: 1024px) {
+    grid-template-columns: 1fr;
+  }
+}
+
+// Generic "Widget" style
+.widget {
+  background: $white-color;
+  border: 1px solid $border-color;
+  border-radius: $border-radius;
+  padding: 2rem;
+  margin-bottom: 2.5rem;
+
+  h3 {
+    font-size: 1.5rem;
+    font-weight: 600;
+    margin: 0 0 1.5rem;
+  }
+}
+
+// --- JOB FEED & CARDS ---
+.job-list {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+  
+  .no-jobs {
+    text-align: center;
+    padding: 3rem;
+    color: $secondary-color;
+  }
+}
+
+.job-card {
+  display: grid;
+  grid-template-columns: 120px 1fr auto;
+  gap: 1.5rem;
+  align-items: center;
+  border: 1px solid $border-color;
+  border-radius: $border-radius;
+  padding: 1rem;
+  transition: box-shadow $transition-speed, transform $transition-speed;
+  cursor: pointer;
+
+  .job-card-map-placeholder {
+    width: 120px;
+    height: 100px;
+    background: $light-color url('https://www.mapquestapi.com/staticmap/v5/map?key=YOUR_KEY_HERE&center=31.5204,74.3587&zoom=13&size=200,200@2x') no-repeat center center/cover;
+    border-radius: 0.5rem;
+  }
+  h4 { font-size: 1.2rem; font-weight: 600; margin: 0 0 0.5rem; }
+  p { display: flex; align-items: center; gap: 0.5rem; margin: 0; color: $secondary-color; }
+
+  .job-offer {
+    margin-top: 0.75rem;
+    span { display: block; font-size: 0.9rem; color: $secondary-color; }
+    strong { font-size: 1.5rem; font-weight: 700; color: $primary-color; }
+  }
+  .job-card-actions {
+    display: none;
+  }
+}
+
+// --- SIDE COLUMN WIDGETS ---
+.active-job {
+  p { margin: 0 0 1rem; }
+  .status-badge {
+    background: var(--status-warning-bg);
+    color: $accent-color;
+    padding: 0.25rem 0.75rem;
+    border-radius: 50px;
+    font-weight: 600;
+  }
+  a { text-decoration: none; display: block; margin-top: 1.5rem; }
+}
+
+.chart-container {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  height: 200px;
+  border-bottom: 2px solid $border-color;
+}
+.chart-bar-wrapper {
+  flex-grow: 1;
+  text-align: center;
+}
+.chart-bar {
+  width: 70%;
+  margin: 0 auto;
+  background: linear-gradient(to top, var(--primary), var(--primary-lighter));
+  border-radius: 5px 5px 0 0;
+  transition: all 0.3s ease;
+  &:hover { background: linear-gradient(to top, var(--primary-hover), var(--primary)); }
+}
+.chart-label {
+  display: block;
+  margin-top: 0.5rem;
+  font-size: 0.8rem;
+  font-weight: 500;
+  color: $secondary-color;
+}
+.verification-banner {
+  margin: 0 0 1.5rem;
+  padding: 0.875rem 1.125rem;
+  border-radius: var(--radius-md, 10px);
+  border: 1px solid;
+  font-weight: 500;
+
+  &--pending { background: #fff8e1; border-color: #ffe08a; color: #7a5b00; }
+  &--rejected { background: #fdecea; border-color: #f5c2bd; color: #8a1f17; }
+}

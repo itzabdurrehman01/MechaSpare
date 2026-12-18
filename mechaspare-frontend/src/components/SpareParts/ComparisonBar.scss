@@ -1,0 +1,99 @@
+@import '../../assets/styles/variables';
+
+.comparison-bar {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  background-color: $white-color;
+  box-shadow: 0 -5px 20px rgba(0, 0, 0, 0.1);
+  padding: 1rem 0;
+  z-index: 1000;
+  border-top: 1px solid $border-color;
+  
+  [data-theme='dark'] & {
+      background-color: var(--background-secondary);
+      border-color: var(--border-color);
+  }
+
+  .comparison-content {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 0 2rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 2rem;
+    
+    @media (max-width: 768px) {
+        flex-direction: column;
+        gap: 1rem;
+        padding: 0 1rem;
+    }
+  }
+
+  .comparison-items {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+  }
+
+  .compare-item-preview {
+    width: 60px;
+    height: 60px;
+    border-radius: $border-radius;
+    overflow: hidden;
+    position: relative;
+    border: 1px solid $border-color;
+    background-color: $light-color;
+
+    img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .remove-btn {
+      position: absolute;
+      top: 0;
+      right: 0;
+      background: rgba(0, 0, 0, 0.5);
+      color: white;
+      border: none;
+      width: 20px;
+      height: 20px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      
+      &:hover {
+          background: $danger-color;
+      }
+    }
+  }
+  
+  .compare-item-placeholder {
+      width: 60px;
+      height: 60px;
+      border-radius: $border-radius;
+      border: 1px dashed $border-color;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.7rem;
+      color: $secondary-color;
+      background-color: $light-color;
+  }
+
+  .comparison-actions {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    
+    .count-text {
+        font-weight: 600;
+        color: $secondary-color;
+    }
+  }
+}

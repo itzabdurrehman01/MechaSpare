@@ -1,0 +1,96 @@
+// src/pages/mechanic/MechanicActiveJobPage.scss
+@import '../../assets/styles/variables';
+
+.mechanic-active-job-page {
+  display: grid;
+  grid-template-columns: 400px 1fr;
+  gap: 2rem;
+  height: 100%;
+}
+
+.job-details-panel {
+  background: $white-color;
+  border-radius: $border-radius;
+  border: 1px solid $border-color;
+  height: 100%;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+
+  .panel-header {
+    padding: 1.5rem;
+    border-bottom: 1px solid $border-color;
+    h3 { margin: 0; font-size: 1.5rem; }
+    .job-id { font-size: 0.9rem; color: $secondary-color; }
+  }
+}
+
+.panel-section {
+  padding: 1.5rem;
+  &:not(:last-child) { border-bottom: 1px solid $border-color; }
+
+  h4 {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 1.1rem;
+    font-weight: 600;
+    margin: 0 0 1rem;
+  }
+  p { margin: 0 0 0.5rem; }
+}
+
+.customer-actions {
+  display: flex;
+  gap: 0.5rem;
+  margin-top: 1rem;
+}
+
+.status-updater {
+  margin-top: auto; // Push this section to the bottom
+  background: $light-color;
+  .status-buttons {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1rem;
+  }
+}
+
+.job-map-panel {
+  position: relative; // For positioning the chat window
+  border-radius: $border-radius;
+  overflow: hidden;
+  height: 100%;
+}
+
+.chat-container-floating {
+  position: absolute;
+  bottom: 0;
+  right: 0;
+  width: 350px;
+  height: 450px;
+  margin: 1.5rem;
+  z-index: 1010;
+}
+
+// Cost Updater Section
+.cost-updater {
+  .cost-item, .cost-total {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0.75rem 0;
+    &:not(:last-child) { border-bottom: 1px solid $light-color; }
+  }
+  input {
+    border: 1px solid $border-color;
+    border-radius: $border-radius;
+    padding: 0.5rem;
+    width: 100px;
+    text-align: right;
+  }
+  .cost-total {
+    font-size: 1.25rem;
+    margin-top: 0.5rem;
+  }
+}

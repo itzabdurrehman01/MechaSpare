@@ -1,0 +1,61 @@
+// src/components/Mechanic/JobOfferModal.scss
+@import '../../assets/styles/variables';
+
+.job-offer-modal {
+  text-align: center;
+}
+
+.job-details {
+  text-align: left;
+  margin-bottom: 2rem;
+  .detail-item {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    font-size: 1rem;
+    color: $text-color;
+    &:not(:last-child) { margin-bottom: 0.75rem; }
+    svg { color: $primary-color; flex-shrink: 0; }
+  }
+}
+
+.offer-summary {
+  background: $light-color;
+  padding: 1.5rem;
+  border-radius: $border-radius;
+  margin-bottom: 2rem;
+  p {
+    margin: 0 0 0.5rem;
+    font-size: 1rem;
+    font-weight: 500;
+    color: $secondary-color;
+  }
+  h2 {
+    margin: 0;
+    font-size: 3rem;
+    font-weight: 700;
+    color: $primary-color;
+  }
+}
+
+.action-buttons {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.counter-offer-form {
+  padding-top: 1.5rem;
+  border-top: 1px solid $border-color;
+  
+  h4 {
+    margin: 0 0 1rem;
+    font-weight: 600;
+  }
+  .action-buttons {
+    flex-direction: row; // Side-by-side buttons
+    .btn {
+      flex-grow: 1;
+    }
+  }
+}

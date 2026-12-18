@@ -1,0 +1,104 @@
+// src/pages/mechanic/MechanicJobsPage.scss
+
+@import '../../assets/styles/variables';
+
+.mechanic-jobs-page {
+  .page-controls {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 2rem;
+    padding-bottom: 1.5rem;
+    border-bottom: 1px solid $border-color;
+  }
+
+  .filters {
+    display: flex;
+    gap: 1rem;
+    input, select {
+      padding: 0.75rem 1rem;
+      border: 1px solid $border-color;
+      border-radius: $border-radius;
+    }
+  }
+
+  .view-toggle {
+    display: flex;
+    background: $light-color;
+    border-radius: $border-radius;
+    padding: 0.25rem;
+    button {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.5rem 1rem;
+      border: none;
+      background: transparent;
+      border-radius: 0.5rem;
+      font-weight: 500;
+      cursor: pointer;
+      &.active {
+        background: $white-color;
+        color: $primary-color;
+        box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+      }
+    }
+  }
+
+  .job-list-container {
+    display: flex;
+    flex-direction: column;
+    gap: 1.5rem;
+  }
+
+  .job-list-item {
+    display: grid;
+    // --- UPDATED GRID ---
+    grid-template-columns: 3fr 1fr; // Make info section larger
+    align-items: center;
+    gap: 1.5rem;
+    background: $white-color;
+    padding: 1.5rem;
+    border-radius: $border-radius;
+    border: 1px solid $border-color;
+    cursor: pointer;
+    transition: all $transition-speed;
+
+    &:hover {
+      border-color: $primary-color;
+      box-shadow: $box-shadow;
+      transform: translateY(-2px);
+    }
+  }
+  
+  .job-info {
+    h3 { display: flex; align-items: center; gap: 0.75rem; font-size: 1.25rem; margin: 0 0 0.5rem; }
+    p { display: flex; align-items: center; gap: 0.5rem; color: $secondary-color; margin: 0; }
+  }
+
+  .job-offer {
+    text-align: right;
+    span { display: block; font-size: 0.9rem; color: $secondary-color; }
+    strong { font-size: 1.75rem; font-weight: 700; color: $primary-color; }
+  }
+
+  // --- REMOVED OLD .job-actions ---
+  
+  .map-view-container {
+      height: 60vh;
+      background: $light-color;
+      border-radius: $border-radius;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: $secondary-color;
+  }
+
+  .no-jobs-found {
+    text-align: center;
+    padding: 4rem;
+    color: $secondary-color;
+    background-color: $white-color;
+    border-radius: $border-radius;
+  }
+}
