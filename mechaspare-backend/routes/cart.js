@@ -30,8 +30,13 @@ router.post('/items', verifyToken, [
 
   const cart = await getOrCreateCart(req.user._id);
   const idx = cart.items.findIndex(i => String(i.part) === String(part._id));
+  const newQty = (idx >= 0 ? cart.items[idx].quantity : 0) + Number(quantity);
+  if (newQty > part.stock) {
+    return res.status(400).json({ message: `Only ${part.stock} of ${part.name} in stock` });
+  }
   if (idx >= 0) {
-    cart.items[idx].quantity += quantity;
+    cart.items[idx].quantity = newQty;
+    cart.items[idx].price = part.price; // keep price current
   } else {
     cart.items.push({ part: part._id, name: part.name, price: part.price, quantity, image: part.images?.[0] });
   }
@@ -48,7 +53,12 @@ router.put('/items/:partId', verifyToken, [
   const cart = await getOrCreateCart(req.user._id);
   const idx = cart.items.findIndex(i => String(i.part) === String(partId));
   if (idx < 0) return res.status(404).json({ message: 'Item not in cart' });
+  const part = await SparePart.findById(partId).select('stock name price');
+  if (part && quantity > part.stock) {
+    return res.status(400).json({ message: `Only ${part.stock} of ${part.name} in stock` });
+  }
   cart.items[idx].quantity = quantity;
+  if (part) cart.items[idx].price = part.price;
   await cart.save();
   res.json({ message: 'Quantity updated', cart });
 }));

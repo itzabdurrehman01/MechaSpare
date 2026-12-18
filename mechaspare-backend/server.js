@@ -25,6 +25,7 @@ const cartRoutes = require('./routes/cart');
 
 // Import error handler
 const { errorHandler } = require('./middleware/errorHandler');
+const { registerSocketHandlers } = require('./socket/socketHandlers');
 
 const app = express();
 const server = http.createServer(app);
@@ -169,141 +170,8 @@ app.use('*', (req, res) => {
 // Error handling middleware (must be last)
 app.use(errorHandler);
 
-// Socket.io connection handling with error handling
-io.on('connection', (socket) => {
-  logger.info(`User connected: ${socket.id}`);
-
-  // Error handling for socket
-  socket.on('error', (error) => {
-    logger.error(`Socket error for ${socket.id}:`, error);
-  });
-
-  // Join user to their personal room
-  socket.on('join-user-room', (userId) => {
-    try {
-      if (!userId) {
-        logger.warn(`Invalid userId for join-user-room: ${userId}`);
-        return;
-      }
-    socket.join(`user-${userId}`);
-    logger.info(`User ${userId} joined their room`);
-    } catch (error) {
-      logger.error(`Error joining user room:`, error);
-    }
-  });
-
-  // Join mechanic to their room
-  socket.on('join-mechanic-room', (mechanicId) => {
-    try {
-      if (!mechanicId) {
-        logger.warn(`Invalid mechanicId for join-mechanic-room: ${mechanicId}`);
-        return;
-      }
-    socket.join(`mechanic-${mechanicId}`);
-    logger.info(`Mechanic ${mechanicId} joined their room`);
-    } catch (error) {
-      logger.error(`Error joining mechanic room:`, error);
-    }
-  });
-
-  // Join service room for real-time updates
-  socket.on('join-service-room', (serviceId) => {
-    try {
-      if (!serviceId) {
-        logger.warn(`Invalid serviceId for join-service-room: ${serviceId}`);
-        return;
-      }
-    socket.join(`service-${serviceId}`);
-    logger.info(`User joined service room: ${serviceId}`);
-    } catch (error) {
-      logger.error(`Error joining service room:`, error);
-    }
-  });
-
-  // Handle service status updates
-  socket.on('service-status-update', (data) => {
-    try {
-      const { serviceId, status, userId, mechanicId } = data || {};
-      
-      if (!serviceId || !status) {
-        logger.warn('Invalid service-status-update data:', data);
-        return;
-      }
-    
-    // Notify all users in the service room
-    io.to(`service-${serviceId}`).emit('service-updated', {
-      serviceId,
-      status,
-      timestamp: new Date()
-    });
-
-    // Notify specific user and mechanic
-    if (userId) {
-      io.to(`user-${userId}`).emit('service-notification', {
-        serviceId,
-        status,
-        message: `Service status updated to: ${status}`
-      });
-    }
-
-    if (mechanicId) {
-      io.to(`mechanic-${mechanicId}`).emit('service-notification', {
-        serviceId,
-        status,
-        message: `Service status updated to: ${status}`
-      });
-      }
-    } catch (error) {
-      logger.error('Error handling service-status-update:', error);
-    }
-  });
-
-  // Handle location updates
-  socket.on('location-update', (data) => {
-    try {
-      const { userId, mechanicId, location, serviceId } = data || {};
-    
-      if (!serviceId || !location) {
-        logger.warn('Invalid location-update data:', data);
-        return;
-      }
-      
-      io.to(`service-${serviceId}`).emit('location-updated', {
-        userId,
-        mechanicId,
-        location,
-        timestamp: new Date()
-      });
-    } catch (error) {
-      logger.error('Error handling location-update:', error);
-    }
-  });
-
-  // Handle chat messages
-  socket.on('chat-message', (data) => {
-    try {
-      const { serviceId, senderId, senderType, message } = data || {};
-      
-      if (!serviceId || !message) {
-        logger.warn('Invalid chat-message data:', data);
-        return;
-      }
-    
-    io.to(`service-${serviceId}`).emit('new-message', {
-      senderId,
-      senderType,
-      message,
-      timestamp: new Date()
-    });
-    } catch (error) {
-      logger.error('Error handling chat-message:', error);
-    }
-  });
-
-  socket.on('disconnect', (reason) => {
-    logger.info(`User disconnected: ${socket.id}, reason: ${reason}`);
-  });
-});
+// Socket.io: JWT auth on connect, then per-room access checks
+registerSocketHandlers(io, logger);
 
 // Handle Socket.io server errors
 io.on('error', (error) => {
@@ -334,7 +202,7 @@ if (redisClient) {
   logger.info('Redis disabled. Set ENABLE_REDIS=true or provide REDIS_URL to enable.');
 }
 
-const PORT = process.env.PORT || 5001;
+const PORT = process.env.PORT || 5000;
 
 server.listen(PORT, () => {
   logger.info(`Server is running on port ${PORT}`);

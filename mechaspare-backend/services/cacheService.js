@@ -324,5 +324,20 @@ class CacheService {
   }
 }
 
-module.exports = new CacheService();
+
+// Turn every method into a quiet no-op so callers work unchanged when the
+// optional backing service isn't configured (it is optional per SETUP_GUIDE).
+const disabledService = (Klass, name) => {
+  const stub = {};
+  Object.getOwnPropertyNames(Klass.prototype)
+    .filter((m) => m !== 'constructor')
+    .forEach((m) => { stub[m] = async () => null; });
+  stub.healthCheck = async () => ({ status: 'disabled', service: name });
+  stub.getStats = async () => ({ status: 'disabled', service: name });
+  stub.enabled = false;
+  return stub;
+};
+
+const redisEnabled = String(process.env.ENABLE_REDIS || '').toLowerCase() === 'true' || !!process.env.REDIS_URL;
+module.exports = redisEnabled ? new CacheService() : disabledService(CacheService, 'redis');
 

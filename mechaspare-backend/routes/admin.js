@@ -6,6 +6,7 @@ const User = require('../models/User');
 const Mechanic = require('../models/Mechanic');
 const ServiceRequest = require('../models/ServiceRequest');
 const SparePart = require('../models/SparePart');
+const Order = require('../models/Order');
 const cacheService = require('../services/cacheService');
 const elasticsearchService = require('../services/elasticsearchService');
 
@@ -21,7 +22,7 @@ router.get('/dashboard/stats', asyncHandler(async (req, res) => {
   // Try to get from cache first
   const cacheKey = 'admin:dashboard:stats';
   const cachedStats = await cacheService.get(cacheKey);
-  
+
   if (cachedStats) {
     return res.json(cachedStats);
   }
@@ -44,9 +45,9 @@ router.get('/dashboard/stats', asyncHandler(async (req, res) => {
     User.countDocuments({ isActive: true }),
     Mechanic.countDocuments({ verificationStatus: 'approved' }),
     ServiceRequest.countDocuments({ status: 'completed' }),
-    SparePart.countDocuments({ 
+    SparePart.countDocuments({
       $expr: { $lte: ['$stock', '$minStock'] },
-      isActive: true 
+      isActive: true
     })
   ]);
 
@@ -64,6 +65,18 @@ router.get('/dashboard/stats', asyncHandler(async (req, res) => {
   ]);
 
   const revenue = revenueStats[0] || { totalRevenue: 0, averageOrderValue: 0, totalTransactions: 0 };
+
+  // Spare-part orders (separate from service payments)
+  const [totalOrders, pendingServices, pendingMechanics, orderRevenueStats] = await Promise.all([
+    Order.countDocuments(),
+    ServiceRequest.countDocuments({ status: { $in: ['pending', 'searching', 'assigned'] } }),
+    Mechanic.countDocuments({ verificationStatus: 'pending' }),
+    Order.aggregate([
+      { $match: { orderStatus: { $ne: 'cancelled' } } },
+      { $group: { _id: null, total: { $sum: '$total' } } }
+    ])
+  ]);
+  const orderRevenue = orderRevenueStats[0]?.total || 0;
 
   // Calculate growth metrics
   const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
@@ -90,10 +103,15 @@ router.get('/dashboard/stats', asyncHandler(async (req, res) => {
       activeUsers,
       verifiedMechanics,
       completedServices,
-      lowStockParts
+      lowStockParts,
+      totalOrders,
+      pendingServices,
+      pendingMechanics
     },
     revenue: {
-      totalRevenue: revenue.totalRevenue,
+      totalRevenue: revenue.totalRevenue + orderRevenue,
+      serviceRevenue: revenue.totalRevenue,
+      orderRevenue,
       averageOrderValue: revenue.averageOrderValue,
       totalTransactions: revenue.totalTransactions
     },
@@ -238,7 +256,7 @@ router.put('/mechanics/:id/verify', [
 router.get('/service-requests', [
   query('page').optional().isInt({ min: 1 }),
   query('limit').optional().isInt({ min: 1, max: 100 }),
-  query('status').optional().isIn(['pending', 'assigned', 'in_progress', 'completed', 'cancelled']),
+  query('status').optional().isIn(['pending', 'searching', 'assigned', 'accepted', 'on_the_way', 'arrived', 'in_progress', 'completed', 'cancelled']),
   query('serviceType').optional().isIn(['emergency', 'maintenance', 'repair', 'diagnostic']),
   query('search').optional().trim().isLength({ min: 1, max: 100 })
 ], validate, asyncHandler(async (req, res) => {
@@ -258,8 +276,7 @@ router.get('/service-requests', [
 
   const serviceRequests = await ServiceRequest.find(query)
     .populate('customer', 'name email phone')
-    .populate('mechanic', 'user')
-    .populate('mechanic.user', 'name email phone')
+    .populate({ path: 'mechanic', select: 'user', populate: { path: 'user', select: 'name email phone' } })
     .sort({ createdAt: -1 })
     .limit(limit * 1)
     .skip((page - 1) * limit);
@@ -275,6 +292,60 @@ router.get('/service-requests', [
       limit: parseInt(limit)
     }
   });
+}));
+
+// @route   GET /api/admin/orders
+// @desc    All spare-part orders, newest first
+// @access  Private (Admin only)
+router.get('/orders', [
+  query('page').optional().isInt({ min: 1 }),
+  query('limit').optional().isInt({ min: 1, max: 100 }),
+  query('status').optional().isIn(['pending', 'processing', 'shipped', 'delivered', 'cancelled'])
+], validate, asyncHandler(async (req, res) => {
+  const { page = 1, limit = 20, status } = req.query;
+  const filter = status ? { orderStatus: status } : {};
+
+  const [orders, total] = await Promise.all([
+    Order.find(filter)
+      .populate('user', 'name email phone')
+      .sort({ createdAt: -1 })
+      .limit(Number(limit))
+      .skip((page - 1) * limit),
+    Order.countDocuments(filter)
+  ]);
+
+  res.json({
+    orders,
+    pagination: { current: parseInt(page), pages: Math.ceil(total / limit), total, limit: parseInt(limit) }
+  });
+}));
+
+// @route   PUT /api/admin/orders/:id/status
+// @desc    Move an order along; cancelling returns its stock
+// @access  Private (Admin only)
+router.put('/orders/:id/status', [
+  body('status').isIn(['pending', 'processing', 'shipped', 'delivered', 'cancelled'])
+], validate, asyncHandler(async (req, res) => {
+  const order = await Order.findById(req.params.id);
+  if (!order) {
+    return res.status(404).json({ message: 'Order not found' });
+  }
+  if (['delivered', 'cancelled'].includes(order.orderStatus)) {
+    return res.status(400).json({ message: `Order is already ${order.orderStatus}` });
+  }
+
+  const { status } = req.body;
+  if (status === 'cancelled') {
+    await Promise.all(order.items.map((i) => SparePart.updateOne({ _id: i.part }, { $inc: { stock: i.quantity } })));
+  }
+  order.orderStatus = status;
+  if (status === 'delivered' && order.paymentStatus === 'pending') {
+    order.paymentStatus = 'paid'; // cash on delivery collected
+  }
+  await order.save();
+  await cacheService.del('admin:dashboard:stats');
+
+  res.json({ message: `Order marked ${status}`, order });
 }));
 
 // @route   GET /api/admin/spare-parts
@@ -432,7 +503,7 @@ router.get('/analytics/users', [
   ]);
 
   // User activity
-  const activeUsers = await User.countDocuments({ 
+  const activeUsers = await User.countDocuments({
     isActive: true,
     updatedAt: { $gte: start }
   });

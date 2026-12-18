@@ -145,8 +145,7 @@ router.get('/service-history', verifyToken, authorize('customer'), asyncHandler(
   const ServiceRequest = require('../models/ServiceRequest');
   
   const services = await ServiceRequest.find({ customer: req.user._id })
-    .populate('mechanic', 'user')
-    .populate('mechanic.user', 'name phone')
+    .populate({ path: 'mechanic', select: 'user', populate: { path: 'user', select: 'name phone' } })
     .sort({ createdAt: -1 })
     .limit(50);
 

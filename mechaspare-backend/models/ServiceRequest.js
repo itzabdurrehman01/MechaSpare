@@ -75,7 +75,11 @@ const serviceRequestSchema = new mongoose.Schema({
     method: { type: String, enum: ['cash', 'card', 'online'], default: 'cash' },
     status: { type: String, enum: ['pending', 'paid', 'refunded'], default: 'pending' },
     transactionId: String,
-    amount: Number
+    amount: Number,
+    paidAt: Date,
+    refundedAt: Date,
+    refundReason: String,
+    refundAmount: Number
   },
   rating: {
     customerRating: { type: Number, min: 1, max: 5 },

@@ -575,5 +575,19 @@ class ElasticsearchService {
   }
 }
 
-module.exports = new ElasticsearchService();
+
+// Turn every method into a quiet no-op so callers work unchanged when the
+// optional backing service isn't configured (it is optional per SETUP_GUIDE).
+const disabledService = (Klass, name) => {
+  const stub = {};
+  Object.getOwnPropertyNames(Klass.prototype)
+    .filter((m) => m !== 'constructor')
+    .forEach((m) => { stub[m] = async () => null; });
+  stub.healthCheck = async () => ({ status: 'disabled', service: name });
+  stub.getStats = async () => ({ status: 'disabled', service: name });
+  stub.enabled = false;
+  return stub;
+};
+
+module.exports = process.env.ELASTICSEARCH_URL ? new ElasticsearchService() : disabledService(ElasticsearchService, 'elasticsearch');
 
