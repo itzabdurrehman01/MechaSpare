@@ -1,0 +1,175 @@
+// src/components/Map/LiveMap.scss
+
+.live-map {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: 260px;
+  background: var(--bg-tertiary);
+  overflow: hidden;
+
+  .live-map__canvas { position: absolute; inset: 0; background: var(--bg-tertiary); }
+
+  .leaflet-control-attribution {
+    background: color-mix(in srgb, var(--bg-surface) 85%, transparent);
+    color: var(--text-secondary);
+    font-size: 10px;
+    a { color: var(--text-primary); }
+  }
+}
+
+// Route line: blue with a contrasting casing so it reads on both themes.
+.live-map__route { stroke: var(--signal); stroke-linecap: round; stroke-linejoin: round; }
+.live-map__route-casing { stroke: var(--bg-surface); stroke-opacity: 0.9; stroke-linecap: round; }
+[data-theme='dark'] .live-map__route { stroke: #6f95ff; }
+
+.live-map__search-area { fill: var(--safety); fill-opacity: 0.08; stroke: var(--safety); stroke-opacity: 0.5; }
+
+// ---- Fixed centre pin (pick mode) ----
+.live-map__pin {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  z-index: 500;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+
+  .live-map__pin-head,
+  .live-map__pin-stick { transition: transform 160ms var(--ease-out); }
+
+  .live-map__pin-head {
+    position: absolute;
+    left: -15px;
+    top: -54px;
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    background: var(--asphalt);
+    border: 7px solid var(--safety);
+    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.35);
+  }
+  .live-map__pin-stick {
+    position: absolute;
+    left: -2px;
+    top: -26px;
+    width: 4px;
+    height: 24px;
+    border-radius: 2px;
+    background: var(--asphalt);
+  }
+  .live-map__pin-shadow {
+    position: absolute;
+    left: -7px;
+    top: -3px;
+    width: 14px;
+    height: 6px;
+    border-radius: 50%;
+    background: rgba(0, 0, 0, 0.3);
+  }
+
+  &.is-lifted {
+    .live-map__pin-head,
+    .live-map__pin-stick { transform: translateY(-12px); }
+  }
+}
+[data-theme='dark'] .live-map__pin .live-map__pin-stick { background: #f3f1ec; }
+
+// ---- Radar while searching ----
+.mk-radar {
+  pointer-events: none;
+
+  span {
+    position: absolute;
+    left: -40px;
+    top: -40px;
+    width: 80px;
+    height: 80px;
+    border-radius: 50%;
+    border: 2px solid var(--safety);
+    animation: map-radar 2.4s var(--ease-out) infinite;
+    opacity: 0;
+  }
+  span:nth-child(2) { animation-delay: 0.8s; }
+  span:nth-child(3) { animation-delay: 1.6s; }
+}
+@keyframes map-radar {
+  0% { transform: scale(0.3); opacity: 0.9; }
+  100% { transform: scale(3.6); opacity: 0; }
+}
+
+// ---- Markers ----
+.mk { background: none; border: 0; }
+
+.mk-customer__dot {
+  display: block;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--signal);
+  border: 5px solid #fff;
+  box-shadow: 0 0 0 6px rgba(31, 94, 255, 0.22), 0 2px 6px rgba(0, 0, 0, 0.3);
+}
+
+.mk-mech {
+  // Glide between live position updates (not while zooming).
+  transition: transform 1.2s linear;
+  .leaflet-zoom-anim & { transition: none; }
+}
+.mk-mech__body {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: var(--asphalt);
+  color: var(--safety);
+  border: 3px solid var(--safety);
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.35);
+}
+.mk-mech__label {
+  position: absolute;
+  left: 50%;
+  top: 38px;
+  transform: translateX(-50%);
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: var(--asphalt);
+  color: #fbfaf7;
+  font: 700 11px/1.4 var(--font-body);
+  white-space: nowrap;
+}
+
+.mk-job__pin {
+  position: relative;
+  display: inline-block;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 5px 9px;
+  border-radius: 8px;
+  background: var(--safety);
+  color: var(--safety-ink);
+  font: 800 12px/1.2 var(--font-body);
+  white-space: nowrap;
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.3);
+
+  &::after {
+    content: '';
+    position: absolute;
+    left: 50%;
+    bottom: -6px;
+    margin-left: -6px;
+    border: 6px solid transparent;
+    border-bottom: 0;
+    border-top-color: var(--safety);
+  }
+}
+
+// Dark theme: invert the light OSM tiles into a dark road map.
+.live-map--dark .leaflet-tile-pane {
+  filter: invert(1) hue-rotate(180deg) brightness(0.92) contrast(0.88) saturate(0.6);
+}
+
+// Leaflet's own stylesheet colours links blue; keep the credit line readable in both themes.
+.live-map .leaflet-control-attribution,
+.live-map .leaflet-control-attribution a { color: var(--text-secondary) !important; }

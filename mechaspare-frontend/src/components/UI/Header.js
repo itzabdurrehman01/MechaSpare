@@ -70,7 +70,7 @@ const Header = () => {
           <button
             type="button"
             onClick={toggleTheme}
-            className="icon-btn"
+            className="icon-btn site-header__theme"
             aria-label={theme === 'light' ? 'Switch to dark theme' : 'Switch to light theme'}
           >
             {theme === 'light' ? <Moon size={19} /> : <Sun size={19} />}
@@ -117,6 +117,9 @@ const Header = () => {
                 <NavLink key={item.to} to={item.to} className="mobile-menu__link">{item.label}</NavLink>
               ))}
               {isAdmin && <NavLink to="/admin" className="mobile-menu__link">Admin</NavLink>}
+              <button type="button" className="mobile-menu__link" onClick={toggleTheme}>
+                {theme === 'light' ? 'Switch to dark theme' : 'Switch to light theme'}
+              </button>
               {isAuthenticated ? (
                 <>
                   <NavLink to="/history" className="mobile-menu__link">My services & orders</NavLink>

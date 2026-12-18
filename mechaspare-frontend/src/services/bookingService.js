@@ -1,0 +1,37 @@
+// src/services/bookingService.js
+// API calls for the offer-based mechanic booking flow.
+
+import api from './apiService';
+
+const msg = (error, fallback) => new Error(error.response?.data?.message || error.message || fallback);
+const call = async (fn, fallback) => {
+  try { return (await fn()).data; } catch (e) { throw msg(e, fallback); }
+};
+
+export const bookingService = {
+  // Places & routes
+  searchPlaces: (q) => call(() => api.get('/locations/search', { params: { q } }), 'Search failed').then((d) => d.results || []),
+  reverse: (lat, lng) => call(() => api.get('/locations/reverse', { params: { lat, lng } }), 'Could not find this address'),
+  route: (from, to) => call(() => api.get('/locations/route', { params: { from: from.join(','), to: to.join(',') } }), 'No route'),
+
+  // Customer
+  getActive: () => call(() => api.get('/services/active'), 'Could not load your request').then((d) => d.serviceRequest),
+  createRequest: (payload) => call(() => api.post('/services/request', payload), 'Could not send your request'),
+  getOffers: (id) => call(() => api.get(`/services/${id}/offers`), 'Could not load offers'),
+  changeOffer: (id, amount) => call(() => api.put(`/services/${id}/offer`, { amount }), 'Could not change your offer'),
+  acceptOffer: (id, offerId) => call(() => api.post(`/services/${id}/offers/${offerId}/accept`), 'Could not accept this offer'),
+  declineOffer: (id, offerId) => call(() => api.post(`/services/${id}/offers/${offerId}/decline`), 'Could not decline this offer'),
+  cancel: (id, reason) => call(() => api.put(`/services/${id}/cancel`, { reason }), 'Could not cancel'),
+  getStatus: (id) => call(() => api.get(`/services/${id}/status`), 'Could not load this job').then((d) => d.serviceRequest),
+
+  // Mechanic
+  availableJobs: (maxDistance = 25) => call(() => api.get('/mechanics/available-jobs', { params: { maxDistance } }), 'Could not load requests').then((d) => d.jobs || []),
+  makeOffer: (jobId, amount) => call(() => api.post(`/mechanics/jobs/${jobId}/bid`, { amount }), 'Could not send your offer'),
+  activeJob: () => call(() => api.get('/mechanics/active-job'), 'Could not load your job').then((d) => d.job),
+  updateLocation: (lat, lng) => call(() => api.put('/mechanics/location', { lat, lng }), 'Could not update location'),
+  setStatus: (jobId, status, extra = {}) => call(() => api.put(`/mechanics/jobs/${jobId}/status`, { status, ...extra }), 'Could not update the job'),
+  setAvailability: (isAvailable) => call(() => api.put('/mechanics/availability', { isAvailable }), 'Could not change availability'),
+  getProfile: () => call(() => api.get('/mechanics/profile'), 'Could not load profile').then((d) => d.mechanic),
+};
+
+export const pkr = (n) => `PKR ${Math.round(Number(n) || 0).toLocaleString('en-PK')}`;
