@@ -38,7 +38,7 @@ router.post('/items', verifyToken, [
     cart.items[idx].quantity = newQty;
     cart.items[idx].price = part.price; // keep price current
   } else {
-    cart.items.push({ part: part._id, name: part.name, price: part.price, quantity, image: part.images?.[0] });
+    cart.items.push({ part: part._id, name: part.name, price: part.price, quantity, image: part.images?.[0]?.url });
   }
   await cart.save();
   res.status(201).json({ message: 'Item added', cart });

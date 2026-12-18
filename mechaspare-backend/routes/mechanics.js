@@ -10,24 +10,35 @@ const { applyStatusChange, distanceKm } = require('../utils/serviceLifecycle');
 const router = express.Router();
 
 // Mechanic profile validation
+const SPECIALTIES = ['Engine', 'Brakes', 'Electrical', 'Transmission', 'Suspension', 'AC', 'General'];
+
+// Profile updates are partial: every field is optional, but whatever is sent must be valid.
 const mechanicProfileValidation = [
   body('licenseNumber')
+    .optional()
     .trim()
     .isLength({ min: 5, max: 20 })
     .withMessage('License number must be between 5 and 20 characters'),
   body('specialties')
+    .optional()
     .isArray({ min: 1 })
     .withMessage('At least one specialty is required'),
   body('specialties.*')
-    .isIn(['Engine', 'Brakes', 'Electrical', 'Transmission', 'Suspension', 'AC', 'General'])
-    .withMessage('Invalid specialty'),
+    .trim()
+    // Accept "engine" or "ENGINE" as well as "Engine".
+    .customSanitizer((v) => SPECIALTIES.find((s) => s.toLowerCase() === String(v).toLowerCase()) || v)
+    .isIn(SPECIALTIES)
+    .withMessage(`Specialties must be from: ${SPECIALTIES.join(', ')}`),
   body('experience')
+    .optional()
     .isInt({ min: 0, max: 50 })
     .withMessage('Experience must be between 0 and 50 years'),
   body('hourlyRate')
+    .optional()
     .isFloat({ min: 0 })
     .withMessage('Hourly rate must be a positive number'),
   body('minPrice')
+    .optional()
     .isFloat({ min: 0 })
     .withMessage('Minimum price must be a positive number'),
   body('maxDistance')
@@ -500,9 +511,26 @@ router.get('/reviews', verifyToken, authorize('mechanic'), asyncHandler(async (r
     return res.status(404).json({ message: 'Mechanic profile not found' });
   }
 
+  // Newest first, flattened into what the reviews page shows.
+  const reviews = [...mechanic.reviews]
+    .sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0))
+    .map((r) => ({
+      _id: r._id,
+      customerName: r.user?.name || 'Customer',
+      customerAvatar: r.user?.avatar,
+      rating: r.rating,
+      comment: r.comment || '',
+      date: r.createdAt,
+      serviceRequest: r.serviceRequest
+    }));
+
   res.json({
-    reviews: mechanic.reviews,
-    rating: mechanic.rating
+    reviews,
+    rating: mechanic.rating,
+    stats: {
+      averageRating: Math.round((mechanic.rating?.average || 0) * 10) / 10,
+      totalReviews: mechanic.rating?.count || reviews.length
+    }
   });
 }));
 

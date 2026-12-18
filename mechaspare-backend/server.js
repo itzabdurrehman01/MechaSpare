@@ -88,12 +88,25 @@ app.use(helmet());
 app.use(compression());
 
 // Rate limiting
+// A single browser session makes many API calls (dashboards, tracking, cart),
+// so the general limit is generous; login/register get a much tighter one.
+const isProduction = process.env.NODE_ENV === 'production';
 const limiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutes
-  max: 100, // limit each IP to 100 requests per windowMs
-  message: 'Too many requests from this IP, please try again later.'
+  max: Number(process.env.RATE_LIMIT_MAX) || (isProduction ? 1000 : 10000),
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { success: false, message: 'Too many requests from this IP, please try again later.' }
+});
+const authLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: Number(process.env.AUTH_RATE_LIMIT_MAX) || (isProduction ? 30 : 1000),
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { success: false, message: 'Too many login attempts, please try again later.' }
 });
 app.use('/api/', limiter);
+app.use(['/api/auth/login', '/api/auth/register', '/api/auth/forgot-password'], authLimiter);
 
 // CORS configuration
 app.use(cors({
