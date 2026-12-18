@@ -1,7 +1,7 @@
 // src/stores/cartStore.js
 import { create } from 'zustand';
 import { cartService } from '../services/cartService';
-import { normalizePart, placeholderImage } from '../services/sparePartsService';
+import { normalizePart, placeholderImage, resolveAssetUrl } from '../services/sparePartsService';
 
 const isAuthenticated = () => !!localStorage.getItem('token');
 
@@ -10,7 +10,7 @@ const isAuthenticated = () => !!localStorage.getItem('token');
 const normalizeItem = (item) => {
   const id = String(item.part?._id || item.part || item.id || item._id);
   const image = item.image && !String(item.image).includes('via.placeholder.com') && !String(item.image).startsWith('{')
-    ? item.image
+    ? resolveAssetUrl(item.image)
     : (item.images ? normalizePart(item).image : placeholderImage(item.name));
   return {
     id,
