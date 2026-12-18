@@ -55,8 +55,25 @@ const seedDatabase = async () => {
       isVerified: true
     });
 
+    const adminUser = new User({
+      name: 'MechaSpare Admin',
+      email: 'admin@example.com',
+      password: 'password123',
+      phone: '+923001234569',
+      role: 'admin',
+      location: {
+        type: 'Point',
+        coordinates: [33.6844, 73.0479], // Islamabad
+        address: 'Blue Area, Islamabad',
+        city: 'Islamabad',
+        province: 'Federal'
+      },
+      isVerified: true
+    });
+
     await customer.save();
     await mechanicUser.save();
+    await adminUser.save();
 
     // Create mechanic profile
     const mechanic = new Mechanic({

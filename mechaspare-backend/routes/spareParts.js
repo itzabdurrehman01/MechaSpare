@@ -56,6 +56,11 @@ router.get('/', [
     .optional()
     .isIn(['Engine', 'Brakes', 'Electrical', 'Transmission', 'Suspension', 'Tyres', 'Body', 'Interior', 'Exterior'])
     .withMessage('Invalid category'),
+  query('company')
+    .optional()
+    .trim()
+    .isLength({ min: 1, max: 50 })
+    .withMessage('Company filter must be between 1 and 50 characters'),
   query('brand')
     .optional()
     .trim()
@@ -88,6 +93,7 @@ router.get('/', [
     limit = 20,
     category,
     brand,
+    company,
     minPrice,
     maxPrice,
     sortBy = 'createdAt',
@@ -99,7 +105,9 @@ router.get('/', [
   const query = { isActive: true };
 
   if (category) query.category = category;
-  if (brand) query.brand = new RegExp(brand, 'i');
+  const escapeRegex = (v) => String(v).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  if (brand) query.brand = new RegExp(escapeRegex(brand), 'i');
+  if (company) query.company = new RegExp(`^${escapeRegex(company)}$`, 'i');
   if (minPrice || maxPrice) {
     query.price = {};
     if (minPrice) query.price.$gte = parseFloat(minPrice);
@@ -113,7 +121,8 @@ router.get('/', [
 
   // Build sort object
   const sort = {};
-  sort[sortBy] = sortOrder === 'asc' ? 1 : -1;
+  // rating is stored as {average, count}; sort on the average.
+  sort[sortBy === 'rating' ? 'rating.average' : sortBy] = sortOrder === 'asc' ? 1 : -1;
 
   // Execute query with pagination
   const spareParts = await SparePart.find(query)
@@ -280,7 +289,7 @@ router.get('/featured', asyncHandler(async (req, res) => {
     isActive: true,
     isFeatured: true
   })
-  .sort({ rating: -1, createdAt: -1 })
+  .sort({ 'rating.average': -1, createdAt: -1 })
   .limit(10)
   .select('-reviews -specifications -compatibility -seo');
 

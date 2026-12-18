@@ -32,8 +32,9 @@ const userValidation = {
       .notEmpty()
       .withMessage('Password is required'),
     body('role')
-      .isIn(['customer', 'mechanic'])
-      .withMessage('Role must be either customer or mechanic')
+      .optional()
+      .isIn(['customer', 'mechanic', 'admin'])
+      .withMessage('Role must be customer, mechanic or admin')
   ]
 };
 

@@ -1,5 +1,5 @@
 const express = require('express');
-const { body } = require('express-validator');
+const { body, query } = require('express-validator');
 const { verifyToken, optionalAuth } = require('../middleware/auth');
 const { validate, asyncHandler } = require('../middleware/errorHandler');
 
@@ -71,38 +71,41 @@ router.post('/geocode-address', [
 // @desc    Find nearby mechanics
 // @access  Public
 router.get('/nearby-mechanics', [
-  body('coordinates')
-    .isArray({ min: 2, max: 2 })
-    .withMessage('Coordinates must be an array of 2 numbers [lat, lng]'),
-  body('maxDistance')
+  query('lat').isFloat({ min: -90, max: 90 }).withMessage('lat must be a valid latitude'),
+  query('lng').isFloat({ min: -180, max: 180 }).withMessage('lng must be a valid longitude'),
+  query('maxDistance')
     .optional()
     .isInt({ min: 1, max: 100 })
     .withMessage('Max distance must be between 1 and 100 km')
 ], validate, optionalAuth, asyncHandler(async (req, res) => {
-  const { coordinates, maxDistance = 50 } = req.body;
+  // Coordinates are stored app-wide as [lat, lng].
+  const coordinates = [Number(req.query.lat), Number(req.query.lng)];
+  const maxDistance = Number(req.query.maxDistance) || 50;
 
   const Mechanic = require('../models/Mechanic');
   const User = require('../models/User');
 
-  // Find available mechanics within the specified distance
-  const mechanics = await Mechanic.find({
-    'availability.isAvailable': true,
-    'verificationStatus': 'approved',
-    'isActive': true,
+  // Locations live on the User document (2dsphere index), not on Mechanic.
+  const nearbyUsers = await User.find({
+    role: 'mechanic',
     location: {
       $near: {
-        $geometry: {
-          type: 'Point',
-          coordinates: coordinates
-        },
-        $maxDistance: maxDistance * 1000 // Convert km to meters
+        $geometry: { type: 'Point', coordinates },
+        $maxDistance: maxDistance * 1000 // km -> m
       }
     }
+  }).select('_id');
+
+  const mechanics = await Mechanic.find({
+    user: { $in: nearbyUsers.map(u => u._id) },
+    'availability.isAvailable': true,
+    verificationStatus: 'approved',
+    isActive: true
   }).populate('user', 'name phone avatar location');
 
   const nearbyMechanics = mechanics.map(mechanic => {
-    const distance = mechanic.user.location ? 
-      calculateDistance(coordinates, mechanic.user.location.coordinates) : 
+    const distance = mechanic.user.location ?
+      calculateDistance(coordinates, mechanic.user.location.coordinates) :
       Infinity;
 
     return {
@@ -121,7 +124,6 @@ router.get('/nearby-mechanics', [
     };
   });
 
-  // Sort by distance
   nearbyMechanics.sort((a, b) => a.distance - b.distance);
 
   res.json({

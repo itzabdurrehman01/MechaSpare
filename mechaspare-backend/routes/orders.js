@@ -60,7 +60,7 @@ router.post('/', verifyToken, [
       name: p.name,
       price: p.price,
       quantity: i.quantity,
-      image: p.images?.[0]
+      image: p.images?.[0]?.url
     };
   });
 
