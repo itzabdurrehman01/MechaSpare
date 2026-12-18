@@ -244,16 +244,25 @@ router.post('/:id([0-9a-fA-F]{24})/reviews', [
     return res.status(400).json({ message: 'You have already reviewed this part' });
   }
 
-  // Add review
+  // A review counts as verified when the reviewer has ordered this part.
+  const Order = require('../models/Order');
+  const bought = await Order.exists({ user: req.user._id, 'items.part': sparePart._id, status: { $ne: 'cancelled' } });
+
   sparePart.reviews.push({
     user: req.user._id,
     rating,
     comment,
+    verifiedPurchase: !!bought,
     createdAt: new Date()
   });
 
-  // Update rating
-  sparePart.updateRating();
+  // Fold the new rating into the running average (keeps ratings imported with the catalogue).
+  const count = sparePart.rating?.count || 0;
+  const avg = sparePart.rating?.average || 0;
+  sparePart.rating = {
+    average: Math.round(((avg * count + Number(rating)) / (count + 1)) * 10) / 10,
+    count: count + 1
+  };
   await sparePart.save();
 
   // Populate the new review

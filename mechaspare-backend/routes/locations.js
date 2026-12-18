@@ -20,6 +20,61 @@ const locationValidation = [
     .withMessage('Address cannot exceed 200 characters')
 ];
 
+const geo = require('../utils/geoProviders');
+
+// @route   GET /api/locations/search?q=
+// @desc    Address / place search (OpenStreetMap), limited to Pakistan
+// @access  Public
+router.get('/search', [
+  query('q').trim().isLength({ min: 3, max: 120 }).withMessage('Type at least 3 characters')
+], validate, asyncHandler(async (req, res) => {
+  try {
+    const results = await geo.searchPlaces(req.query.q);
+    res.json({ results });
+  } catch (error) {
+    res.status(502).json({ message: 'Address search is unavailable right now', results: [] });
+  }
+}));
+
+// @route   GET /api/locations/reverse?lat=&lng=
+// @desc    Address for a map position
+// @access  Public
+router.get('/reverse', [
+  query('lat').isFloat({ min: -90, max: 90 }),
+  query('lng').isFloat({ min: -180, max: 180 })
+], validate, asyncHandler(async (req, res) => {
+  const lat = Number(req.query.lat);
+  const lng = Number(req.query.lng);
+  try {
+    res.json(await geo.reverseGeocode(lat, lng));
+  } catch (error) {
+    // Still usable without a street name.
+    res.json({ address: `${lat.toFixed(5)}, ${lng.toFixed(5)}`, fullAddress: '', city: '', province: '', coordinates: [lat, lng], approximate: true });
+  }
+}));
+
+// @route   GET /api/locations/route?from=lat,lng&to=lat,lng
+// @desc    Driving route for the map; falls back to a straight line
+// @access  Public
+router.get('/route', [
+  query('from').matches(/^-?\d+(\.\d+)?,-?\d+(\.\d+)?$/),
+  query('to').matches(/^-?\d+(\.\d+)?,-?\d+(\.\d+)?$/)
+], validate, asyncHandler(async (req, res) => {
+  const from = req.query.from.split(',').map(Number);
+  const to = req.query.to.split(',').map(Number);
+  try {
+    res.json(await geo.drivingRoute(from, to));
+  } catch (error) {
+    const km = calculateDistance(from, to);
+    res.json({
+      distanceKm: Math.round(km * 10) / 10,
+      durationMin: Math.max(3, Math.round((km / 25) * 60)),
+      path: [from, to],
+      approximate: true
+    });
+  }
+}));
+
 // @route   POST /api/locations/geocode
 // @desc    Convert coordinates to address
 // @access  Public
