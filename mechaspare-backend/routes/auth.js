@@ -267,4 +267,25 @@ router.post('/reset-password', [
   res.json({ message: 'Password reset successfully' });
 }));
 
+// @route   PUT /api/auth/change-password
+// @desc    Change password while signed in
+// @access  Private
+router.put('/change-password', verifyToken, [
+  body('currentPassword').notEmpty().withMessage('Enter your current password'),
+  body('newPassword').isLength({ min: 6 }).withMessage('New password must be at least 6 characters')
+], validate, asyncHandler(async (req, res) => {
+  const user = await User.findById(req.user._id).select('+password');
+  if (!user) return res.status(404).json({ message: 'User not found' });
+
+  const ok = await user.comparePassword(req.body.currentPassword);
+  if (!ok) return res.status(400).json({ message: 'Your current password is not correct' });
+  if (req.body.currentPassword === req.body.newPassword) {
+    return res.status(400).json({ message: 'Choose a password you haven’t used here before' });
+  }
+
+  user.password = req.body.newPassword; // hashed by the pre-save hook
+  await user.save();
+  res.json({ message: 'Password changed' });
+}));
+
 module.exports = router;
