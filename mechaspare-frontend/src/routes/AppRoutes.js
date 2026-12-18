@@ -1,45 +1,48 @@
-import React from 'react';
+import React, { lazy, Suspense } from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import ProtectedRoute from './ProtectedRoute';
 
 // --- CUSTOMER & PUBLIC FACING PAGES ---
 import HomePage from '../pages/HomePage';
-import AuthPage from '../pages/AuthPage';
-import RequestServicePage from '../pages/RequestServicePage';
-import TrackingPage from '../pages/TrackingPage';
-import ServiceHistoryPage from '../pages/ServiceHistoryPage';
-import SettingsPage from '../pages/SettingsPage';
-import SupportPage from '../pages/SupportPage';
-import SparePartsPage from '../pages/SparePartsPage';
-import ProductDetailPage from '../pages/ProductDetailPage';
-import AboutPage from '../pages/AboutPage';
-import CareersPage from '../pages/CareersPage';
-import ContactPage from '../pages/ContactPage';
-import DownloadAppPage from '../pages/DownloadAppPage';
-import PrivacyPolicyPage from '../pages/PrivacyPolicyPage';
-import TermsPage from '../pages/TermsPage';
-import WishlistPage from '../pages/WishlistPage';
-import CartPage from '../pages/CartPage';
-import CheckoutPage from '../pages/CheckoutPage';
-import DiagnosticsPage from '../pages/DiagnosticsPage';
-import NotFoundPage from '../pages/NotFoundPage';
-import AdminDashboard from '../pages/admin/AdminDashboard';
-import { ResetPasswordPage, VerifyEmailPage } from '../pages/AccountActionPages';
+const AuthPage = lazy(() => import('../pages/AuthPage'));
+const RequestServicePage = lazy(() => import('../pages/RequestServicePage'));
+const TrackingPage = lazy(() => import('../pages/TrackingPage'));
+const ServiceHistoryPage = lazy(() => import('../pages/ServiceHistoryPage'));
+const SettingsPage = lazy(() => import('../pages/SettingsPage'));
+const SupportPage = lazy(() => import('../pages/SupportPage'));
+const SparePartsPage = lazy(() => import('../pages/SparePartsPage'));
+const ProductDetailPage = lazy(() => import('../pages/ProductDetailPage'));
+const AboutPage = lazy(() => import('../pages/AboutPage'));
+const CareersPage = lazy(() => import('../pages/CareersPage'));
+const ContactPage = lazy(() => import('../pages/ContactPage'));
+const DownloadAppPage = lazy(() => import('../pages/DownloadAppPage'));
+const PrivacyPolicyPage = lazy(() => import('../pages/PrivacyPolicyPage'));
+const CookiePolicyPage = lazy(() => import('../pages/CookiePolicyPage'));
+const TermsPage = lazy(() => import('../pages/TermsPage'));
+const WishlistPage = lazy(() => import('../pages/WishlistPage'));
+const CartPage = lazy(() => import('../pages/CartPage'));
+const CheckoutPage = lazy(() => import('../pages/CheckoutPage'));
+const DiagnosticsPage = lazy(() => import('../pages/DiagnosticsPage'));
+const NotFoundPage = lazy(() => import('../pages/NotFoundPage'));
+const AdminDashboard = lazy(() => import('../pages/admin/AdminDashboard'));
+const ResetPasswordPage = lazy(() => import('../pages/AccountActionPages').then((m) => ({ default: m.ResetPasswordPage })));
+const VerifyEmailPage = lazy(() => import('../pages/AccountActionPages').then((m) => ({ default: m.VerifyEmailPage })));
 
 // --- MECHANIC PORTAL PAGES ---
-import MechanicLayout from '../components/Layout/MechanicLayout';
-import MechanicDashboardPage from '../pages/mechanic/MechanicDashboardPage';
-import MechanicJobsPage from '../pages/mechanic/MechanicJobsPage';
-import MechanicActiveJobPage from '../pages/mechanic/MechanicActiveJobPage';
-import MechanicEarningsPage from '../pages/mechanic/MechanicEarningsPage';
-import MechanicPayoutsPage from '../pages/mechanic/MechanicPayoutsPage';
-import MechanicProfilePage from '../pages/mechanic/MechanicProfilePage';
-import MechanicReviewsPage from '../pages/mechanic/MechanicReviewsPage';
-import MechanicSupportPage from '../pages/mechanic/MechanicSupportPage';
-import MechanicOnboardingPage from '../pages/mechanic/MechanicOnboardingPage';
+const MechanicLayout = lazy(() => import('../components/Layout/MechanicLayout'));
+const MechanicDashboardPage = lazy(() => import('../pages/mechanic/MechanicDashboardPage'));
+const MechanicJobsPage = lazy(() => import('../pages/mechanic/MechanicJobsPage'));
+const MechanicActiveJobPage = lazy(() => import('../pages/mechanic/MechanicActiveJobPage'));
+const MechanicEarningsPage = lazy(() => import('../pages/mechanic/MechanicEarningsPage'));
+const MechanicPayoutsPage = lazy(() => import('../pages/mechanic/MechanicPayoutsPage'));
+const MechanicProfilePage = lazy(() => import('../pages/mechanic/MechanicProfilePage'));
+const MechanicReviewsPage = lazy(() => import('../pages/mechanic/MechanicReviewsPage'));
+const MechanicSupportPage = lazy(() => import('../pages/mechanic/MechanicSupportPage'));
+const MechanicOnboardingPage = lazy(() => import('../pages/mechanic/MechanicOnboardingPage'));
 
 const AppRoutes = () => {
   return (
+    <Suspense fallback={<div className="route-loading" role="status">Loading…</div>}>
     <Routes>
       {/* 
         ================================================================
@@ -83,7 +86,7 @@ const AppRoutes = () => {
         <Route path="/download-app" element={<DownloadAppPage />} />
         <Route path="/privacy" element={<PrivacyPolicyPage />} />
         <Route path="/terms" element={<TermsPage />} />
-        <Route path="/cookie-policy" element={<PrivacyPolicyPage />} />
+        <Route path="/cookie-policy" element={<CookiePolicyPage />} />
         <Route path="/smart-diagnostics" element={<DiagnosticsPage />} />
         <Route path="/spare-parts" element={<SparePartsPage />} />
         <Route path="/spare-parts/:partId" element={<ProductDetailPage />} />
@@ -112,6 +115,7 @@ const AppRoutes = () => {
       {/* Fallback 404 Route */}
       <Route path="*" element={<NotFoundPage />} />
     </Routes>
+    </Suspense>
   );
 };
 

@@ -2,99 +2,92 @@
 
 import React from 'react';
 import { Search, Mic } from 'lucide-react';
-import Button from '../UI/Button';
 import './FiltersSidebar.scss';
 
-// Mock data for filters
-const companies = ['Honda', 'Toyota', 'Suzuki'];
-const categories = ['Engine', 'Electrical', 'Suspension', 'Body Parts', 'Tyres'];
+// Must match the categories the API accepts (SparePart model enum).
+const categories = ['Engine', 'Brakes', 'Electrical', 'Transmission', 'Suspension', 'Tyres', 'Body', 'Interior', 'Exterior'];
+const companies = ['Honda', 'Toyota', 'Suzuki', 'Kia', 'Hyundai', 'Daihatsu'];
 
-const FiltersSidebar = ({ filters, onFilterChange }) => {
-  const handleInputChange = (e) => {
-    onFilterChange({ ...filters, [e.target.name]: e.target.value });
-  };
+const FiltersSidebar = ({ filters, onFilterChange, className = '' }) => {
+  const set = (name, value) => onFilterChange({ ...filters, [name]: value });
+  const handleInputChange = (e) => set(e.target.name, e.target.value);
+  const hasFilters = Object.values(filters).some((v) => v !== '' && v !== undefined && v !== null);
 
   const startVoiceSearch = () => {
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!SpeechRecognition) {
-      alert("Voice search is not supported in this browser.");
-      return;
-    }
-    
+    if (!SpeechRecognition) return;
     const recognition = new SpeechRecognition();
     recognition.lang = 'en-US';
-    recognition.onresult = (event) => {
-      const transcript = event.results[0][0].transcript;
-      onFilterChange({ ...filters, searchQuery: transcript });
-    };
-    recognition.onerror = (event) => {
-        console.error("Voice search error", event);
-    }
+    recognition.onresult = (event) => set('searchQuery', event.results[0][0].transcript);
     recognition.start();
   };
+  const voiceSupported = typeof window !== 'undefined' && (window.SpeechRecognition || window.webkitSpeechRecognition);
 
   return (
-    <aside className="filters-sidebar">
-      <div className="filter-group">
-        <div className="input-group search-group">
-          <Search className="search-icon" />
-          <input 
-            type="text" 
-            name="searchQuery"
-            placeholder="Search by part name..." 
-            value={filters.searchQuery || ''}
-            onChange={handleInputChange}
-          />
-          <Mic 
-            className="mic-icon" 
-            onClick={startVoiceSearch} 
-            size={18} 
-            style={{ cursor: 'pointer', marginLeft: '5px' }} 
-            title="Voice Search"
-          />
-        </div>
-      </div>
-      
-      <div className="filter-group">
-        <h4>Category</h4>
-        <select name="category" value={filters.category || ''} onChange={handleInputChange}>
-          <option value="">All Categories</option>
-          {categories.map(cat => <option key={cat} value={cat}>{cat}</option>)}
-        </select>
-      </div>
+    <aside className={`filters ${className}`} aria-label="Filter parts">
+      <label className="filters__search">
+        <Search size={18} aria-hidden="true" />
+        <input
+          type="search"
+          name="searchQuery"
+          placeholder="Search parts"
+          aria-label="Search parts"
+          value={filters.searchQuery || ''}
+          onChange={handleInputChange}
+        />
+        {voiceSupported && (
+          <button type="button" className="filters__mic" onClick={startVoiceSearch} aria-label="Search by voice">
+            <Mic size={17} />
+          </button>
+        )}
+      </label>
 
-      <div className="filter-group">
-        <h4>Vehicle Company</h4>
-        <select name="company" value={filters.company || ''} onChange={handleInputChange}>
-          <option value="">All Companies</option>
-          {companies.map(comp => <option key={comp} value={comp}>{comp}</option>)}
-        </select>
-      </div>
-      
-      <div className="filter-group">
-        <h4>Price Range</h4>
-        <div className="price-inputs">
-          <input 
-            type="number" 
-            name="minPrice"
-            placeholder="Min" 
-            value={filters.minPrice || ''}
-            onChange={handleInputChange}
-          />
-          <span>-</span>
-          <input 
-            type="number" 
-            name="maxPrice"
-            placeholder="Max" 
-            value={filters.maxPrice || ''}
-            onChange={handleInputChange}
-          />
+      <fieldset className="filters__group">
+        <legend>Category</legend>
+        <div className="filters__chips">
+          <button
+            type="button"
+            className={`chip ${!filters.category ? 'is-on' : ''}`}
+            onClick={() => set('category', '')}
+          >
+            All
+          </button>
+          {categories.map((cat) => (
+            <button
+              type="button"
+              key={cat}
+              className={`chip ${filters.category === cat ? 'is-on' : ''}`}
+              aria-pressed={filters.category === cat}
+              onClick={() => set('category', filters.category === cat ? '' : cat)}
+            >
+              {cat}
+            </button>
+          ))}
         </div>
-      </div>
+      </fieldset>
 
-      <Button variant="secondary" fullWidth onClick={() => onFilterChange({})}>
-        Clear All Filters
-      </Button>
+      <fieldset className="filters__group">
+        <legend>Fits</legend>
+        <select name="company" value={filters.company || ''} onChange={handleInputChange} aria-label="Vehicle make">
+          <option value="">Any make</option>
+          {companies.map((c) => <option key={c} value={c}>{c}</option>)}
+        </select>
+      </fieldset>
+
+      <fieldset className="filters__group">
+        <legend>Price (PKR)</legend>
+        <div className="filters__price">
+          <input type="number" min="0" name="minPrice" placeholder="Min" aria-label="Minimum price" value={filters.minPrice || ''} onChange={handleInputChange} />
+          <span aria-hidden="true">to</span>
+          <input type="number" min="0" name="maxPrice" placeholder="Max" aria-label="Maximum price" value={filters.maxPrice || ''} onChange={handleInputChange} />
+        </div>
+      </fieldset>
+
+      {hasFilters && (
+        <button type="button" className="filters__clear" onClick={() => onFilterChange({})}>
+          Clear filters
+        </button>
+      )}
     </aside>
   );
 };

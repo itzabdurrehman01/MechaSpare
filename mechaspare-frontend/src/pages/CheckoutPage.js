@@ -10,12 +10,15 @@ import InputField from '../components/UI/InputField';
 import { Lock } from 'lucide-react';
 import './CheckoutPage.scss';
 
+const PROVINCES = ['Punjab', 'Sindh', 'Khyber Pakhtunkhwa', 'Balochistan', 'Islamabad Capital Territory', 'Gilgit-Baltistan', 'Azad Jammu & Kashmir'];
+
 const CheckoutPage = () => {
     const { items, clearCart } = useCartStore();
     const navigate = useNavigate();
     const { showToast } = useToast();
     const [isLoading, setIsLoading] = useState(false);
     const [formData, setFormData] = useState({
+        province: '',
         fullName: '',
         address: '',
         city: '',
@@ -35,7 +38,7 @@ const CheckoutPage = () => {
         e.preventDefault();
         
         // Validation
-        if (!formData.fullName || !formData.address || !formData.city || !formData.phone) {
+        if (!formData.fullName || !formData.address || !formData.city || !formData.province || !formData.phone) {
             showToast('Please fill in all shipping information', 'error');
             return;
         }
@@ -58,7 +61,7 @@ const CheckoutPage = () => {
                 fullName: formData.fullName,
                 addressLine1: formData.address,
                 city: formData.city,
-                province: formData.province || 'Punjab', // Default province
+                province: formData.province,
                 phone: formData.phone
             };
 
@@ -115,6 +118,20 @@ const CheckoutPage = () => {
                             onChange={handleInputChange}
                             required 
                         />
+                        <div className="input-field-group">
+                            <label htmlFor="province" className="checkout-select-label">Province *</label>
+                            <select
+                                id="province"
+                                name="province"
+                                className="checkout-select"
+                                value={formData.province}
+                                onChange={handleInputChange}
+                                required
+                            >
+                                <option value="">Select province</option>
+                                {PROVINCES.map((p) => <option key={p} value={p}>{p}</option>)}
+                            </select>
+                        </div>
                         <InputField 
                             label="Phone Number" 
                             name="phone" 

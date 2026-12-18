@@ -1,0 +1,153 @@
+// src/components/Home/Wheel3D.scss
+
+.wheel3d {
+  --size: min(460px, 78vw);
+  position: relative;
+  width: var(--size);
+  aspect-ratio: 1;
+  perspective: 1100px;
+  touch-action: pan-y;
+  user-select: none;
+}
+
+.wheel3d__shadow {
+  position: absolute;
+  left: 12%;
+  right: 12%;
+  bottom: -7%;
+  height: 12%;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(0, 0, 0, 0.55), transparent);
+}
+
+.wheel3d__body {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+  will-change: transform;
+}
+
+// ---- Tyre ----
+.wheel3d__tyre {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  // Only the outer band is rubber; the middle is see-through.
+  background: radial-gradient(circle closest-side, transparent 0 70%, #0b0d0f 70.5% 100%);
+  backface-visibility: visible;
+
+  &--wall {
+    background:
+      radial-gradient(circle closest-side, transparent 0 70%, #2a2f35 70.5% 72%, #15181b 72.4% 95%, #23282e 95.4% 100%);
+  }
+}
+
+// ---- Brake disc + caliper ----
+.wheel3d__disc {
+  position: absolute;
+  inset: 21%;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle closest-side, #3a4048 0 36%, transparent 36.5%),
+    repeating-conic-gradient(from 6deg, #aab2bb 0 7deg, #8e97a1 7deg 14deg);
+  box-shadow: inset 0 0 0 3px #6f7882;
+}
+.wheel3d__disc-holes {
+  position: absolute;
+  inset: 18%;
+  border-radius: 50%;
+  background: repeating-conic-gradient(from 0deg, rgba(20, 23, 26, 0.55) 0 3deg, transparent 3deg 22.5deg);
+  -webkit-mask: radial-gradient(circle closest-side, transparent 0 62%, #000 63% 88%, transparent 89%);
+  mask: radial-gradient(circle closest-side, transparent 0 62%, #000 63% 88%, transparent 89%);
+}
+
+.wheel3d__caliper {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 24%;
+  height: 11%;
+  margin-top: -5.5%;
+  transform-origin: 0 50%;
+  border-radius: 999px 14px 14px 999px;
+  background: linear-gradient(180deg, #ffd23f, var(--safety, #f2b705) 55%, #c99400);
+  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.35);
+  display: grid;
+  place-items: center;
+
+  span {
+    font-family: var(--font-display);
+    font-weight: 800;
+    font-size: clamp(0.55rem, 1.6vw, 0.8rem);
+    color: #1c2127;
+    letter-spacing: 0.04em;
+  }
+}
+
+// ---- Rim ----
+.wheel3d__rim {
+  position: absolute;
+  inset: 14.5%;
+  border-radius: 50%;
+}
+
+.wheel3d__spin {
+  position: absolute;
+  inset: 0;
+
+  &.is-spinning { animation: wheel3d-spin 16s linear infinite; }
+}
+
+@keyframes wheel3d-spin { to { transform: rotate(360deg); } }
+
+.wheel3d__lip {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: conic-gradient(from 30deg, #eef1f4, #8f98a2, #f8f9fa, #7d8690, #dfe3e7, #9aa3ad, #eef1f4);
+  -webkit-mask: radial-gradient(circle closest-side, transparent 0 86%, #000 86.6%);
+  mask: radial-gradient(circle closest-side, transparent 0 86%, #000 86.6%);
+  box-shadow: 0 0 0 2px #5c646d;
+}
+
+.wheel3d__spoke {
+  position: absolute;
+  left: 50%;
+  top: 6%;
+  width: 12%;
+  height: 44%;
+  margin-left: -6%;
+  transform-origin: 50% 100%;
+  background: linear-gradient(90deg, #6f7882, #eef1f4 42%, #c3c9cf 58%, #5f6770);
+  clip-path: polygon(22% 0, 78% 0, 60% 100%, 40% 100%);
+}
+
+.wheel3d__hub {
+  position: absolute;
+  inset: 34%;
+  border-radius: 50%;
+  background: radial-gradient(circle at 40% 35%, #f4f6f8, #9aa3ad 70%, #6b737c);
+  box-shadow: 0 0 0 3px #4b525a, 0 4px 10px rgba(0, 0, 0, 0.4);
+
+  i {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 11%;
+    height: 11%;
+    margin: -5.5% 0 0 -5.5%;
+    border-radius: 50%;
+    background: #3a4048;
+    box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.35);
+    transform-origin: 50% 50%;
+  }
+
+  // Centre cap with a yellow ring
+  b {
+    position: absolute;
+    inset: 30%;
+    border-radius: 50%;
+    background: #1c2127;
+    box-shadow: 0 0 0 3px var(--safety, #f2b705);
+  }
+}

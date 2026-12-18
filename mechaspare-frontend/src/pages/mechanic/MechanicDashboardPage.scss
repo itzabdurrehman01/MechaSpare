@@ -171,3 +171,100 @@
   &--pending { background: #fff8e1; border-color: #ffe08a; color: #7a5b00; }
   &--rejected { background: #fdecea; border-color: #f5c2bd; color: #8a1f17; }
 }
+
+// ---- Redesign: layout for the lower half of the dashboard ----
+.dashboard-topbar {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 1rem;
+}
+
+.dashboard-content-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(260px, 1fr);
+  gap: 1.5rem;
+  margin-top: 1.75rem;
+  align-items: start;
+
+  @media (max-width: 960px) { grid-template-columns: 1fr; }
+}
+
+.jobs-column,
+.active-job-widget,
+.earnings-goal-widget {
+  padding: 1.25rem;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border-light);
+  background: var(--bg-surface);
+
+  h3 { margin-bottom: 0.9rem; font-size: 1.1rem; }
+}
+
+.sidebar-column { display: grid; gap: 1.5rem; }
+
+.section-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  h3 { margin-bottom: 0.9rem; }
+  .view-all { font-weight: 600; font-size: 0.9rem; }
+}
+
+.no-data,
+.no-active-job p {
+  padding: 1.5rem 1rem;
+  border-radius: var(--radius-md);
+  border: 1px dashed var(--border-medium);
+  color: var(--text-tertiary);
+  text-align: center;
+}
+
+.job-card-header {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.5rem;
+
+  .issue-badge { font-weight: 600; color: var(--text-primary); }
+  .price-tag { font-family: var(--font-display); font-weight: 800; white-space: nowrap; }
+}
+
+.job-card-body {
+  display: grid;
+  gap: 0.25rem;
+  margin-bottom: 0.75rem;
+  color: var(--text-secondary);
+  font-size: 0.9rem;
+  p { display: flex; align-items: center; gap: 0.35rem; }
+}
+
+.active-job-card {
+  display: grid;
+  gap: 0.75rem;
+  .active-job-header { display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
+  .status { color: var(--text-secondary); text-transform: capitalize; font-size: 0.9rem; }
+  .active-job-details { color: var(--text-secondary); font-size: 0.92rem; }
+}
+
+.goal-progress {
+  .progress-bar {
+    height: 10px;
+    border-radius: 5px;
+    background: var(--bg-tertiary);
+    overflow: hidden;
+  }
+  .progress-fill {
+    height: 100%;
+    border-radius: 5px;
+    background: var(--safety);
+    transition: width var(--transition-slower);
+  }
+  .goal-labels {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 0.5rem;
+    font-size: 0.88rem;
+    color: var(--text-secondary);
+  }
+}

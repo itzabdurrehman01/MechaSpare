@@ -263,8 +263,8 @@ const MechanicDashboardPage = () => {
                                 <div className="progress-fill" style={{ width: `${progress}%` }}></div>
                             </div>
                             <div className="goal-labels">
-                                <span>PKR {stats.todayEarnings}</span>
-                                <span>Goal: {todayGoal}</span>
+                                <span>PKR {Number(stats.todayEarnings).toLocaleString()} earned</span>
+                                <span>Goal PKR {Number(todayGoal).toLocaleString()}</span>
                             </div>
                         </div>
                     </div>

@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import useGeolocation from '../hooks/useGeolocation';
+import useAuth from '../hooks/useAuth';
 import { mechanicService } from '../services/mechanicService';
 import { locationService } from '../services/locationService';
 import { useToast } from '../contexts/ToastContext';
@@ -28,20 +29,27 @@ const RequestServicePage = () => {
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [modalMechanic, setModalMechanic] = useState(null);
 
-    const memoizedGetCurrentLocation = useCallback(() => { getCurrentLocation(); }, [getCurrentLocation]);
+    const { user } = useAuth();
 
     useEffect(() => {
-        memoizedGetCurrentLocation();
-    }, [memoizedGetCurrentLocation]);
+        getCurrentLocation();
+    }, [getCurrentLocation]);
 
     useEffect(() => {
         if (location.loaded && location.coordinates.lat && location.coordinates.lng) {
             setRequestLocation(location.coordinates);
         }
         if (location.error) {
-            showToast("Could not get your location. Please enable location services.", 'error');
+            // Don't block the page: start from the saved address (or Islamabad)
+            // and let the user search for where they are.
+            const saved = user?.location?.coordinates;
+            const fallback = Array.isArray(saved) && saved.length === 2
+                ? { lat: Number(saved[0]), lng: Number(saved[1]) }
+                : { lat: 33.6844, lng: 73.0479 };
+            setRequestLocation((current) => current || fallback);
+            showToast("We couldn't detect your location. Search for your address or move the map to where you are.", 'info');
         }
-    }, [location, showToast]);
+    }, [location, showToast, user]);
 
     // Polling for bids
     useEffect(() => {

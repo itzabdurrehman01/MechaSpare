@@ -7,7 +7,7 @@ const DownloadAppPage = () => {
 return (
 <div className="service-history-page">
 <div className="page-header">
-<h2>Get the MechaLink App</h2>
+<h2>Get the MechaSpare App</h2>
 <p>Enjoy our full range of features on the go. Available for iOS and Android.</p>
 </div>
 <div className="empty-state">

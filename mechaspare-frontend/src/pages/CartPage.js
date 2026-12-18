@@ -6,11 +6,17 @@ import { useCartStore } from '../stores/cartStore';
 import Button from '../components/UI/Button';
 import { Trash2, ShoppingCart } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
+import { useToast } from '../contexts/ToastContext';
 import './CartPage.scss';
 
 const CartPage = () => {
-    const { items, removeFromCart, updateQuantity, clearCart } = useCartStore();
+    const { items, removeFromCart: removeItem, updateQuantity: setQuantity, clearCart } = useCartStore();
     const navigate = useNavigate();
+    const { showToast } = useToast();
+
+    // Store actions throw with the server's message (e.g. not enough stock).
+    const removeFromCart = (id) => removeItem(id).catch((e) => showToast(e.message, 'error'));
+    const updateQuantity = (id, qty) => setQuantity(id, qty).catch((e) => showToast(e.message, 'error'));
     
     const subtotal = items.reduce((total, item) => total + (item.price * item.quantity), 0);
     const shipping = subtotal > 0 ? 500 : 0;

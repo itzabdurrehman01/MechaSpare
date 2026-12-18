@@ -13,6 +13,7 @@ const MechanicProfilePage = () => {
     const [updating, setUpdating] = useState(false);
     const [profile, setProfile] = useState({
         name: '',
+        licenseNumber: '',
         specialties: '',
         experience: 0,
         hourlyRate: 0,
@@ -26,6 +27,8 @@ const MechanicProfilePage = () => {
                 const data = await mechanicService.getProfile();
                 setProfile({
                     name: data.user?.name || '',
+                    // New mechanics get a placeholder licence until they enter their own.
+                    licenseNumber: data.licenseNumber?.startsWith('PENDING-') ? '' : (data.licenseNumber || ''),
                     specialties: data.specialties?.join(', ') || '',
                     experience: data.experience || 0,
                     hourlyRate: data.hourlyRate || 0,
@@ -54,6 +57,9 @@ const MechanicProfilePage = () => {
                 hourlyRate: Number(profile.hourlyRate),
                 minPrice: Number(profile.minPrice)
             };
+            if (profile.licenseNumber.trim()) {
+                updateData.licenseNumber = profile.licenseNumber.trim();
+            }
             
             await mechanicService.updateProfile(updateData);
             showToast("Profile updated successfully", "success");
@@ -79,10 +85,16 @@ const MechanicProfilePage = () => {
                             disabled
                         />
                         <InputField 
+                            label="License Number" 
+                            value={profile.licenseNumber}
+                            onChange={(e) => setProfile({...profile, licenseNumber: e.target.value})}
+                            placeholder="Enter your mechanic license number"
+                        />
+                        <InputField 
                             label="Specialties (comma-separated)" 
                             value={profile.specialties}
                             onChange={(e) => setProfile({...profile, specialties: e.target.value})}
-                            placeholder="e.g. Engine, Brakes, Electrical"
+                            placeholder="Engine, Brakes, Electrical, Transmission, Suspension, AC, General"
                         />
                         <InputField 
                             label="Experience (Years)" 

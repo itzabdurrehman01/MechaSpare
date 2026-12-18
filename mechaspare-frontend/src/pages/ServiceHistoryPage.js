@@ -3,16 +3,25 @@
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { mechanicService } from '../services/mechanicService';
+import { orderService } from '../services/orderService';
 import SkeletonLoader from '../components/UI/SkeletonLoader';
 import Button from '../components/UI/Button';
 import { formatDate } from '../utils/helpers'; // A helper for clean dates
 import './ServiceHistoryPage.scss';
-import { Wrench } from 'lucide-react';
+import { Wrench, Package } from 'lucide-react';
 
 const ServiceHistoryPage = () => {
     const [history, setHistory] = useState([]);
     const [isLoading, setIsLoading] = useState(true);
     const [error, setError] = useState(null);
+    const [orders, setOrders] = useState([]);
+    const [ordersState, setOrdersState] = useState('loading');
+
+    useEffect(() => {
+        orderService.getOrders()
+            .then((list) => { setOrders(list); setOrdersState('ready'); })
+            .catch(() => setOrdersState('error'));
+    }, []);
 
     useEffect(() => {
         const loadHistory = async () => {
@@ -93,10 +102,49 @@ const ServiceHistoryPage = () => {
     return (
         <div className="service-history-page">
             <div className="page-header">
-                <h2>Service History</h2>
-                <p>A record of all your past service requests with MechaLink.</p>
+                <h1>Your services and orders</h1>
+                <p>Mechanic call-outs and spare-part orders you've made with MechaSpare.</p>
             </div>
+            <h2 className="history-section-title">Mechanic services</h2>
             {renderContent()}
+
+            <h2 className="history-section-title">Parts orders</h2>
+            {ordersState === 'loading' && <SkeletonLoader type="row" count={2} />}
+            {ordersState === 'error' && <div className="error-state">Couldn't load your orders. Refresh the page to try again.</div>}
+            {ordersState === 'ready' && orders.length === 0 && (
+                <div className="empty-state">
+                    <Package size={56} className="empty-icon" />
+                    <h3>No orders yet</h3>
+                    <p>Parts you buy will show up here with their delivery status.</p>
+                    <Link to="/spare-parts"><Button>Shop spare parts</Button></Link>
+                </div>
+            )}
+            {ordersState === 'ready' && orders.length > 0 && (
+                <div className="history-table-container">
+                    <table className="history-table">
+                        <thead>
+                            <tr>
+                                <th>Date</th>
+                                <th>Items</th>
+                                <th>Total</th>
+                                <th>Payment</th>
+                                <th>Status</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {orders.map((o) => (
+                                <tr key={o._id}>
+                                    <td>{formatDate(o.createdAt)}</td>
+                                    <td>{(o.items || []).map((i) => `${i.name} x${i.quantity}`).join(', ')}</td>
+                                    <td>PKR {Number(o.total || 0).toLocaleString('en-PK')}</td>
+                                    <td>{o.paymentStatus || o.payment?.status || 'pending'}</td>
+                                    <td>{renderStatusBadge(o.status || 'pending')}</td>
+                                </tr>
+                            ))}
+                        </tbody>
+                    </table>
+                </div>
+            )}
         </div>
     );
 };

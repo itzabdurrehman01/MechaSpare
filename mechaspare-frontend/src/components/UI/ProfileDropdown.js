@@ -58,7 +58,7 @@ const ProfileDropdown = () => {
           >
             <ul>
               <li>
-                <Link to="/profile" onClick={handleLinkClick}>
+                <Link to="/settings" onClick={handleLinkClick}>
                   <User size={16} /> My Profile
                 </Link>
               </li>

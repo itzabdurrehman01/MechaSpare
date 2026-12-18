@@ -13,7 +13,7 @@ import { useWishlistStore } from '../stores/wishlistStore';
 
 const ProductDetailPage = () => {
   const { partId } = useParams();
-  const [part, setPart] = useState(null);
+  const [part, setPart] = useState(undefined);
   const [mainImage, setMainImage] = useState('');
 
   // --- THIS IS THE FIX ---
@@ -37,8 +37,11 @@ const ProductDetailPage = () => {
   }, [partId]);
 
   // The check for the part happens AFTER all hooks have been called.
-  if (!part) {
-    return <div>Loading...</div>; // Return early if data is not ready
+  if (part === undefined) {
+    return <div className="product-detail-page"><p>Loading...</p></div>;
+  }
+  if (part === null) {
+    return <div className="product-detail-page"><h2>Part not found</h2><p>This part may have been removed.</p></div>;
   }
 
   // This logic now safely runs after the hooks and the early return.
@@ -55,11 +58,21 @@ const ProductDetailPage = () => {
     }
   };
 
-  const handleAddToCart = () => {
-    // Ensure cart items use `id` key
-    addToCart({ ...part, id: partIdForCompare });
-    showToast(`${part.name} added to cart!`, 'success');
-    toggleCart();
+  const inStock = part.stock > 0;
+  // specifications may be a {key: value} object or [{label, value}]; compatibility is [{make, model, year}].
+  const specifications = Array.isArray(part.specifications)
+    ? part.specifications.map((s) => [s.label || s.name, s.value])
+    : Object.entries(part.specifications || {});
+  const compatibility = Array.isArray(part.compatibility) ? part.compatibility : [];
+
+  const handleAddToCart = async () => {
+    try {
+      await addToCart({ ...part, id: partIdForCompare });
+      showToast(`${part.name} added to cart!`, 'success');
+      toggleCart();
+    } catch (error) {
+      showToast(error.message || 'Could not add to cart', 'error');
+    }
   };
 
   return (
@@ -99,14 +112,14 @@ const ProductDetailPage = () => {
             <p>{part.description}</p>
           </div>
           <div className="action-buttons">
-            <Button variant="primary" size="large" onClick={handleAddToCart}>Add to Cart</Button>
+            <Button variant="primary" size="large" onClick={handleAddToCart} disabled={!inStock}>{inStock ? 'Add to Cart' : 'Out of Stock'}</Button>
             <Button variant="outline" size="large" onClick={handleToggleWishlist}>
               <Heart className={isWishlisted ? 'wishlisted' : ''} />
               {isWishlisted ? 'Saved' : 'Add to Wishlist'}
             </Button>
           </div>
           <div className="info-box">
-            <div className="info-item"><CheckCircle size={18} /><span><strong>In Stock</strong> - {part.stock} items left</span></div>
+            <div className="info-item"><CheckCircle size={18} /><span>{inStock ? <><strong>In Stock</strong> - {part.stock} items left</> : <strong>Currently out of stock</strong>}</span></div>
             <div className="info-item"><Truck size={18} /><span><strong>Fast Delivery</strong> - 1-3 business days</span></div>
             <div className="info-item"><Package size={18} /><span><strong>Genuine Part</strong> - OEM Certified</span></div>
           </div>
@@ -116,13 +129,17 @@ const ProductDetailPage = () => {
         <div className="details-section">
           <h3>Specifications</h3>
           <ul>
-            {part.specifications.map(spec => <li key={spec.label}><strong>{spec.label}:</strong> {spec.value}</li>)}
+            {specifications.length === 0 && <li>No specifications listed.</li>}
+            {specifications.map(([label, value]) => <li key={label}><strong>{label}:</strong> {String(value)}</li>)}
           </ul>
         </div>
         <div className="details-section">
           <h3>Vehicle Compatibility</h3>
           <ul>
-            {part.compatibility.map(vehicle => <li key={vehicle}>{vehicle}</li>)}
+            {compatibility.length === 0 && <li>Universal fit / not specified.</li>}
+            {compatibility.map((v, i) => (
+              <li key={v._id || i}>{typeof v === 'string' ? v : [v.make, v.model, v.year && `(${v.year})`].filter(Boolean).join(' ')}</li>
+            ))}
           </ul>
         </div>
       </div>
