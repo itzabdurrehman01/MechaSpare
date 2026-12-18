@@ -138,7 +138,7 @@ router.get('/', [
 // @route   GET /api/spare-parts/:id
 // @desc    Get single spare part by ID
 // @access  Public
-router.get('/:id', asyncHandler(async (req, res) => {
+router.get('/:id([0-9a-fA-F]{24})', asyncHandler(async (req, res) => {
   const sparePart = await SparePart.findById(req.params.id)
     .populate('reviews.user', 'name avatar');
 
@@ -169,7 +169,7 @@ router.post('/', sparePartValidation, validate, verifyToken, authorize('admin'),
 // @route   PUT /api/spare-parts/:id
 // @desc    Update spare part
 // @access  Private (Admin only)
-router.put('/:id', sparePartValidation, validate, verifyToken, authorize('admin'), asyncHandler(async (req, res) => {
+router.put('/:id([0-9a-fA-F]{24})', sparePartValidation, validate, verifyToken, authorize('admin'), asyncHandler(async (req, res) => {
   const sparePart = await SparePart.findByIdAndUpdate(
     req.params.id,
     req.body,
@@ -189,7 +189,7 @@ router.put('/:id', sparePartValidation, validate, verifyToken, authorize('admin'
 // @route   DELETE /api/spare-parts/:id
 // @desc    Delete spare part
 // @access  Private (Admin only)
-router.delete('/:id', verifyToken, authorize('admin'), asyncHandler(async (req, res) => {
+router.delete('/:id([0-9a-fA-F]{24})', verifyToken, authorize('admin'), asyncHandler(async (req, res) => {
   const sparePart = await SparePart.findByIdAndUpdate(
     req.params.id,
     { isActive: false },
@@ -209,7 +209,7 @@ router.delete('/:id', verifyToken, authorize('admin'), asyncHandler(async (req, 
 // @route   POST /api/spare-parts/:id/reviews
 // @desc    Add review to spare part
 // @access  Private (Customer only)
-router.post('/:id/reviews', [
+router.post('/:id([0-9a-fA-F]{24})/reviews', [
   body('rating')
     .isInt({ min: 1, max: 5 })
     .withMessage('Rating must be between 1 and 5'),

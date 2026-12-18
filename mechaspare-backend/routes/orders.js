@@ -4,6 +4,7 @@ const { verifyToken } = require('../middleware/auth');
 const { validate, asyncHandler } = require('../middleware/errorHandler');
 const Order = require('../models/Order');
 const SparePart = require('../models/SparePart');
+const Cart = require('../models/Cart');
 
 const router = express.Router();
 
@@ -28,9 +29,32 @@ router.post('/', verifyToken, [
   const parts = await SparePart.find({ _id: { $in: partIds }, isActive: true });
   const partMap = new Map(parts.map(p => [String(p._id), p]));
 
+  for (const i of items) {
+    const p = partMap.get(String(i.part));
+    if (!p) {
+      return res.status(400).json({ message: 'One or more items are invalid or unavailable' });
+    }
+    if (p.stock < i.quantity) {
+      return res.status(400).json({ message: `Only ${p.stock} of ${p.name} left in stock` });
+    }
+  }
+
+  // Reserve stock atomically so two orders can't oversell the same part.
+  const reserved = [];
+  for (const i of items) {
+    const ok = await SparePart.updateOne(
+      { _id: i.part, stock: { $gte: i.quantity } },
+      { $inc: { stock: -i.quantity } }
+    );
+    if (ok.modifiedCount !== 1) {
+      await Promise.all(reserved.map((r) => SparePart.updateOne({ _id: r.part }, { $inc: { stock: r.quantity } })));
+      return res.status(409).json({ message: 'Stock changed while ordering. Please review your cart.' });
+    }
+    reserved.push(i);
+  }
+
   const orderItems = items.map(i => {
     const p = partMap.get(String(i.part));
-    if (!p) throw new Error('One or more items are invalid or unavailable');
     return {
       part: p._id,
       name: p.name,
@@ -41,7 +65,7 @@ router.post('/', verifyToken, [
   });
 
   const subtotal = orderItems.reduce((sum, i) => sum + i.price * i.quantity, 0);
-  const shippingFee = 0;
+  const shippingFee = subtotal > 0 ? 500 : 0; // flat delivery fee, same as shown at checkout
   const discount = 0;
   const total = subtotal + shippingFee - discount;
 
@@ -55,6 +79,8 @@ router.post('/', verifyToken, [
     shippingAddress,
     notes
   });
+
+  await Cart.updateOne({ user: req.user._id }, { $set: { items: [] } });
 
   res.status(201).json({ message: 'Order created', order });
 }));

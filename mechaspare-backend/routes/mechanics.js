@@ -5,6 +5,7 @@ const { validate, asyncHandler } = require('../middleware/errorHandler');
 const Mechanic = require('../models/Mechanic');
 const User = require('../models/User');
 const ServiceRequest = require('../models/ServiceRequest');
+const { applyStatusChange, distanceKm } = require('../utils/serviceLifecycle');
 
 const router = express.Router();
 
@@ -41,7 +42,7 @@ const mechanicProfileValidation = [
 router.get('/profile', verifyToken, authorize('mechanic'), asyncHandler(async (req, res) => {
   const mechanic = await Mechanic.findOne({ user: req.user._id })
     .populate('user', 'name email phone avatar location');
-  
+
   if (!mechanic) {
     return res.status(404).json({ message: 'Mechanic profile not found' });
   }
@@ -53,13 +54,22 @@ router.get('/profile', verifyToken, authorize('mechanic'), asyncHandler(async (r
 // @desc    Update mechanic profile
 // @access  Private (Mechanic only)
 router.put('/profile', mechanicProfileValidation, validate, verifyToken, authorize('mechanic'), asyncHandler(async (req, res) => {
-  const updateData = { ...req.body };
-  
+  // Verification, ratings, earnings and job counters are admin/server controlled.
+  const allowed = ['licenseNumber', 'specialties', 'experience', 'hourlyRate', 'minPrice', 'maxDistance', 'vehicle', 'documents'];
+  const updateData = {};
+  allowed.forEach((key) => {
+    if (req.body[key] !== undefined) updateData[key] = req.body[key];
+  });
+
   const mechanic = await Mechanic.findOneAndUpdate(
     { user: req.user._id },
     updateData,
     { new: true, runValidators: true }
   );
+
+  if (!mechanic) {
+    return res.status(404).json({ message: 'Mechanic profile not found' });
+  }
 
   res.json({
     message: 'Profile updated successfully',
@@ -88,7 +98,7 @@ router.put('/availability', [
     .withMessage('Working days must be an array')
 ], validate, verifyToken, authorize('mechanic'), asyncHandler(async (req, res) => {
   const { isAvailable, workingHours, workingDays } = req.body;
-  
+
   const updateData = {};
   if (typeof isAvailable === 'boolean') updateData['availability.isAvailable'] = isAvailable;
   if (workingHours) updateData['availability.workingHours'] = workingHours;
@@ -99,6 +109,10 @@ router.put('/availability', [
     updateData,
     { new: true, runValidators: true }
   );
+
+  if (!mechanic) {
+    return res.status(404).json({ message: 'Mechanic profile not found' });
+  }
 
   res.json({
     message: 'Availability updated successfully',
@@ -118,7 +132,7 @@ router.put('/bank-details', [
 
   const mechanic = await Mechanic.findOneAndUpdate(
     { user: req.user._id },
-    { 
+    {
       'bankDetails.bankName': bankName,
       'bankDetails.accountNumber': accountNumber,
       'bankDetails.accountTitle': accountTitle,
@@ -157,23 +171,27 @@ router.get('/available-jobs', verifyToken, authorize('mechanic'), asyncHandler(a
           type: 'Point',
           coordinates: mechanic.user.location.coordinates
         },
-        $maxDistance: maxDistance * 1000 // meters
+        $maxDistance: Number(maxDistance) * 1000 // meters
       }
     }
-  }).populate('customer', 'name phone location');
+  }).populate('customer', 'name');
 
   // Calculate distance for each job
   const jobsWithDistance = jobs.map(job => {
-    const distance = calculateDistance(
-      mechanic.user.location.coordinates,
-      job.location.coordinates
-    );
-    
+    const distance = distanceKm(mechanic.user.location.coordinates, job.location.coordinates);
+    const alreadyBid = job.bids.find((b) => String(b.mechanic) === String(mechanic._id));
+
     return {
       _id: job._id,
-      issue: job.vehicle.issue || 'General Service', // Fallback
-      vehicleType: job.vehicle.type,
-      location: job.location.address || 'Unknown Location', // Fallback
+      issue: job.issue || 'General Service',
+      serviceType: job.serviceType,
+      isEmergency: job.isEmergency,
+      vehicle: `${job.vehicle.make} ${job.vehicle.model}${job.vehicle.year ? ` (${job.vehicle.year})` : ''}`,
+      vehicleType: job.vehicle.make,
+      customerName: job.customer?.name,
+      coordinates: job.location.coordinates,
+      myBid: alreadyBid ? alreadyBid.price : null,
+      location: job.location.address || 'Unknown Location',
       distance: Math.round(distance * 10) / 10, // Round to 1 decimal
       customerOffer: job.pricing.customerOffer,
       createdAt: job.createdAt
@@ -193,9 +211,12 @@ router.post('/jobs/:jobId/bid', [
 ], validate, verifyToken, authorize('mechanic'), asyncHandler(async (req, res) => {
   const { amount } = req.body;
   const mechanic = await Mechanic.findOne({ user: req.user._id });
-  
+
   if (!mechanic) {
     return res.status(404).json({ message: 'Mechanic profile not found' });
+  }
+  if (mechanic.verificationStatus !== 'approved' || !mechanic.isActive) {
+    return res.status(403).json({ message: 'Your profile must be approved by an admin before you can bid' });
   }
 
   // Find the job - must be pending and not yet assigned
@@ -227,74 +248,16 @@ router.post('/jobs/:jobId/bid', [
   await job.save();
 
   // Populate details for response
-  await job.populate('customer', 'name phone location');
+  await job.populate('customer', 'name');
+
+  const io = req.app.get('io');
+  if (io) {
+    io.to(`user-${job.customer._id}`).emit('new-bid', { serviceRequestId: job._id, mechanicId: mechanic._id, price: amount });
+  }
 
   res.json({
     message: amount <= job.pricing.customerOffer ? 'Job accepted successfully' : 'Counter offer sent successfully',
     job
-  });
-}));
-
-// Helper function to calculate distance (Haversine formula approximation or simple geometric for small distances)
-// Ideally this should be in a utility file, but for now putting it here or relying on what's available.
-// Since we used $near, we technically trust Mongo, but we need to return the distance value.
-// Mongo's geoNear aggregation gives distance, but find() with $near doesn't return it directly in the doc.
-// So we calculate it manually for display.
-function calculateDistance(coords1, coords2) {
-  const [lon1, lat1] = coords1;
-  const [lon2, lat2] = coords2;
-  const R = 6371; // Radius of the earth in km
-  const dLat = deg2rad(lat2 - lat1);
-  const dLon = deg2rad(lon2 - lon1);
-  const a = 
-    Math.sin(dLat/2) * Math.sin(dLat/2) +
-    Math.cos(deg2rad(lat1)) * Math.cos(deg2rad(lat2)) * 
-    Math.sin(dLon/2) * Math.sin(dLon/2); 
-  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a)); 
-  const d = R * c; // Distance in km
-  return d;
-}
-
-function deg2rad(deg) {
-  return deg * (Math.PI/180);
-}
-
-// @route   GET /api/mechanics/reviews
-// @desc    Get mechanic reviews
-// @access  Private (Mechanic)
-router.get('/reviews', verifyToken, authorize('mechanic'), asyncHandler(async (req, res) => {
-  const mechanic = await Mechanic.findOne({ user: req.user._id });
-  if (!mechanic) {
-    return res.status(404).json({ message: 'Mechanic profile not found' });
-  }
-
-  const reviews = await ServiceRequest.find({
-    mechanic: mechanic._id,
-    status: 'completed',
-    'review.rating': { $exists: true }
-  })
-  .select('review customer createdAt')
-  .populate('customer', 'name')
-  .sort({ createdAt: -1 });
-
-  // Calculate stats
-  const totalReviews = reviews.length;
-  const averageRating = totalReviews > 0
-    ? (reviews.reduce((acc, curr) => acc + curr.review.rating, 0) / totalReviews).toFixed(1)
-    : 0;
-
-  res.json({
-    reviews: reviews.map(r => ({
-      _id: r._id,
-      customerName: r.customer?.name || 'Unknown Customer',
-      rating: r.review.rating,
-      comment: r.review.comment,
-      date: r.createdAt
-    })),
-    stats: {
-      totalReviews,
-      averageRating
-    }
   });
 }));
 
@@ -303,7 +266,7 @@ router.get('/reviews', verifyToken, authorize('mechanic'), asyncHandler(async (r
 // @access  Private (Mechanic only)
 router.get('/jobs', verifyToken, authorize('mechanic'), asyncHandler(async (req, res) => {
   const { status, page = 1, limit = 10 } = req.query;
-  
+
   const mechanic = await Mechanic.findOne({ user: req.user._id });
   if (!mechanic) {
     return res.status(404).json({ message: 'Mechanic profile not found' });
@@ -356,6 +319,7 @@ router.get('/jobs/:jobId', verifyToken, authorize('mechanic'), asyncHandler(asyn
 // @access  Private (Mechanic only)
 router.put('/jobs/:jobId/accept', [
   body('finalPrice')
+    .optional()
     .isFloat({ min: 0 })
     .withMessage('Final price must be a positive number')
 ], validate, verifyToken, authorize('mechanic'), asyncHandler(async (req, res) => {
@@ -374,10 +338,19 @@ router.put('/jobs/:jobId/accept', [
     return res.status(404).json({ message: 'Job not found or already processed' });
   }
 
+  // Accepting means accepting the price the customer booked at. To change it,
+  // the mechanic sends a counter-offer instead.
   job.status = 'accepted';
-  job.pricing.finalPrice = req.body.finalPrice;
-  job.pricing.mechanicPrice = req.body.finalPrice;
+  if (job.pricing.finalPrice == null) {
+    job.pricing.finalPrice = req.body.finalPrice ?? job.pricing.mechanicPrice ?? job.pricing.customerOffer;
+  }
+  job.pricing.mechanicPrice = job.pricing.finalPrice;
   await job.save();
+
+  const io = req.app.get('io');
+  if (io) {
+    io.to(`user-${job.customer}`).emit('service-status-updated', { serviceRequestId: job._id, status: 'accepted', timestamp: new Date() });
+  }
 
   res.json({
     message: 'Job accepted successfully',
@@ -408,11 +381,14 @@ router.put('/jobs/:jobId/counter-offer', [
     return res.status(404).json({ message: 'Job not found or not in assigned state' });
   }
 
+  // Status stays 'assigned' until the customer accepts via /services/:id/accept-offer.
   job.pricing.mechanicPrice = req.body.amount;
-  // We don't change status to accepted, but maybe we should mark it as 'negotiating' or keep it 'assigned'
-  // and let the customer accept. For now, we'll keep it 'assigned'.
-  
   await job.save();
+
+  const io = req.app.get('io');
+  if (io) {
+    io.to(`user-${job.customer}`).emit('counter-offer', { serviceRequestId: job._id, price: req.body.amount });
+  }
 
   res.json({
     message: 'Counter offer sent successfully',
@@ -452,36 +428,18 @@ router.put('/jobs/:jobId/status', [
   }
 
   const { status, notes, finalPrice } = req.body;
-  
-  // Update status and timestamps
-  job.status = status;
-  if (notes) job.notes = notes;
-  if (finalPrice !== undefined) {
-    job.pricing.finalPrice = finalPrice;
-    job.pricing.mechanicPrice = finalPrice; // Sync them? Usually yes if final.
-  }
-  
-  if (status === 'arrived' && !job.actualArrival) {
-    job.actualArrival = new Date();
-  }
-  
-  if (status === 'completed') {
-    job.completionTime = new Date();
-    if (job.actualArrival) {
-      job.duration = Math.round((job.completionTime - job.actualArrival) / (1000 * 60)); // minutes
-    }
-    
-    // Update mechanic stats
-    mechanic.totalJobs += 1;
-    mechanic.completedJobs += 1;
-    if (job.pricing.finalPrice) {
-      mechanic.earnings.total += job.pricing.finalPrice;
-      mechanic.earnings.pending += job.pricing.finalPrice;
-    }
-    await mechanic.save();
-  }
 
+  // Enforces the step order and credits earnings once, on completion.
+  const error = await applyStatusChange(job, status, { finalPrice, notes });
+  if (error) {
+    return res.status(400).json({ message: error });
+  }
   await job.save();
+
+  const io = req.app.get('io');
+  if (io) {
+    io.to(`user-${job.customer}`).emit('service-status-updated', { serviceRequestId: job._id, status, timestamp: new Date() });
+  }
 
   res.json({
     message: 'Job status updated successfully',
@@ -537,7 +495,7 @@ router.get('/earnings', verifyToken, authorize('mechanic'), asyncHandler(async (
 router.get('/reviews', verifyToken, authorize('mechanic'), asyncHandler(async (req, res) => {
   const mechanic = await Mechanic.findOne({ user: req.user._id })
     .populate('reviews.user', 'name avatar');
-  
+
   if (!mechanic) {
     return res.status(404).json({ message: 'Mechanic profile not found' });
   }

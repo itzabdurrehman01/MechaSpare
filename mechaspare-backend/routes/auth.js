@@ -60,7 +60,7 @@ router.post('/register', registerValidation, validate, asyncHandler(async (req, 
   // Send verification email (dev: log only if no SMTP configured)
   if (process.env.EMAIL_USER && process.env.EMAIL_PASS) {
     try {
-      const transporter = nodemailer.createTransporter({
+      const transporter = nodemailer.createTransport({
         host: process.env.EMAIL_HOST || 'smtp.gmail.com',
         port: Number(process.env.EMAIL_PORT) || 587,
         secure: false,
@@ -124,9 +124,9 @@ router.post('/login', loginValidation, validate, asyncHandler(async (req, res) =
     return unauthorized(res, 'Invalid email or password');
   }
 
-  // Check if role matches
-  if (user.role !== role) {
-    return unauthorized(res, `Invalid credentials. Please login as ${user.role}`);
+  // Customers and mechanics must pick the matching tab; admins can sign in from either.
+  if (role && user.role !== role && user.role !== 'admin') {
+    return unauthorized(res, `This account is registered as a ${user.role}. Please switch to the ${user.role} tab.`);
   }
 
   // Check if account is active
@@ -166,7 +166,7 @@ router.post('/login', loginValidation, validate, asyncHandler(async (req, res) =
 // @access  Private
 router.get('/me', verifyToken, asyncHandler(async (req, res) => {
   const user = await User.findById(req.user._id);
-  
+
   // If user is a mechanic, include mechanic profile
   let mechanicProfile = null;
   if (user.role === 'mechanic') {
@@ -224,25 +224,30 @@ router.post('/verify-email', [
 router.post('/forgot-password', [
   body('email').isEmail().withMessage('Valid email required')
 ], validate, asyncHandler(async (req, res) => {
-  const { email } = req.body;
+  const email = String(req.body.email).toLowerCase().trim();
   const user = await User.findOne({ email });
   if (!user) return res.json({ message: 'If that email exists, a reset link was sent' });
   user.resetPasswordToken = crypto.randomBytes(24).toString('hex');
   user.resetPasswordExpire = new Date(Date.now() + 60 * 60 * 1000);
   await user.save();
   if (process.env.EMAIL_USER && process.env.EMAIL_PASS) {
-    const transporter = nodemailer.createTransporter({
+    const transporter = nodemailer.createTransport({
       host: process.env.EMAIL_HOST || 'smtp.gmail.com',
       port: Number(process.env.EMAIL_PORT) || 587,
       secure: false,
       auth: { user: process.env.EMAIL_USER, pass: process.env.EMAIL_PASS }
     });
     const resetUrl = `${process.env.FRONTEND_URL || 'http://localhost:3000'}/reset-password?token=${user.resetPasswordToken}`;
-    await transporter.sendMail({
-      to: user.email,
-      subject: 'Reset your MechaSpare password',
-      html: `<p>Hello ${user.name},</p><p>Reset your password by clicking <a href="${resetUrl}">here</a>. Link expires in 1 hour.</p>`
-    });
+    try {
+      await transporter.sendMail({
+        to: user.email,
+        subject: 'Reset your MechaSpare password',
+        html: `<p>Hello ${user.name},</p><p>Reset your password by clicking <a href="${resetUrl}">here</a>. Link expires in 1 hour.</p>`
+      });
+    } catch (emailError) {
+      // Same response either way, so the endpoint doesn't reveal which emails exist.
+      console.error('Password reset email failed:', emailError.message);
+    }
   }
   res.json({ message: 'If that email exists, a reset link was sent' });
 }));

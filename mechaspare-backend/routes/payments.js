@@ -10,6 +10,7 @@ const router = express.Router();
 // Payment validation
 const paymentValidation = [
   body('amount')
+    .optional()
     .isFloat({ min: 0 })
     .withMessage('Amount must be a positive number'),
   body('method')
@@ -25,13 +26,14 @@ const paymentValidation = [
 // @access  Private (Customer only)
 router.post('/create-payment-intent', [
   body('amount')
+    .optional()
     .isFloat({ min: 0 })
     .withMessage('Amount must be a positive number'),
   body('serviceRequestId')
     .isMongoId()
     .withMessage('Invalid service request ID')
 ], validate, verifyToken, authorize('customer'), asyncHandler(async (req, res) => {
-  const { amount, serviceRequestId } = req.body;
+  const { serviceRequestId } = req.body;
 
   const serviceRequest = await ServiceRequest.findOne({
     _id: serviceRequestId,
@@ -42,6 +44,12 @@ router.post('/create-payment-intent', [
   if (!serviceRequest) {
     return res.status(404).json({ message: 'Service request not found' });
   }
+  if (serviceRequest.payment.status === 'paid') {
+    return res.status(400).json({ message: 'Payment already processed' });
+  }
+
+  // Charge the agreed price, never an amount supplied by the client.
+  const amount = serviceRequest.pricing.finalPrice ?? serviceRequest.pricing.customerOffer;
 
   // For now, we'll simulate Stripe payment intent creation
   // In production, you would integrate with Stripe or another payment processor
@@ -63,19 +71,26 @@ router.post('/create-payment-intent', [
 // @desc    Confirm payment for a service
 // @access  Private (Customer only)
 router.post('/confirm-payment', paymentValidation, validate, verifyToken, authorize('customer'), asyncHandler(async (req, res) => {
-  const { amount, method, serviceRequestId, transactionId } = req.body;
+  const { method, serviceRequestId, transactionId } = req.body;
 
+  // Payment is only taken for finished work.
   const serviceRequest = await ServiceRequest.findOne({
     _id: serviceRequestId,
-    customer: req.user._id
+    customer: req.user._id,
+    status: 'completed'
   }).populate('mechanic');
 
   if (!serviceRequest) {
-    return res.status(404).json({ message: 'Service request not found' });
+    return res.status(404).json({ message: 'Completed service request not found' });
   }
 
   if (serviceRequest.payment.status === 'paid') {
     return res.status(400).json({ message: 'Payment already processed' });
+  }
+
+  const amount = serviceRequest.pricing.finalPrice ?? serviceRequest.pricing.customerOffer;
+  if (req.body.amount !== undefined && Number(req.body.amount) !== Number(amount)) {
+    return res.status(400).json({ message: `Payment amount must be ${amount}` });
   }
 
   // Update payment information
@@ -92,7 +107,7 @@ router.post('/confirm-payment', paymentValidation, validate, verifyToken, author
   // Update mechanic earnings
   if (serviceRequest.mechanic) {
     const mechanic = serviceRequest.mechanic;
-    mechanic.earnings.pending -= amount;
+    mechanic.earnings.pending = Math.max(0, mechanic.earnings.pending - amount);
     mechanic.earnings.paid += amount;
     await mechanic.save();
   }
@@ -124,8 +139,7 @@ router.get('/history', verifyToken, asyncHandler(async (req, res) => {
     'payment.status': 'paid'
   })
   .populate('customer', 'name')
-  .populate('mechanic', 'user')
-  .populate('mechanic.user', 'name')
+  .populate({ path: 'mechanic', select: 'user rating specialties', populate: { path: 'user', select: 'name' } })
   .sort({ 'payment.paidAt': -1 })
   .limit(limit * 1)
   .skip((page - 1) * limit)
@@ -169,7 +183,10 @@ router.post('/refund', [
     return res.status(400).json({ message: 'No payment to refund' });
   }
 
-  const refundAmount = amount || serviceRequest.payment.amount;
+  const refundAmount = amount !== undefined ? Number(amount) : serviceRequest.payment.amount;
+  if (!(refundAmount > 0) || refundAmount > serviceRequest.payment.amount) {
+    return res.status(400).json({ message: `Refund amount must be between 0 and ${serviceRequest.payment.amount}` });
+  }
 
   // Update payment status
   serviceRequest.payment.status = 'refunded';
@@ -183,8 +200,8 @@ router.post('/refund', [
   if (serviceRequest.mechanic) {
     const mechanic = await Mechanic.findById(serviceRequest.mechanic);
     if (mechanic) {
-      mechanic.earnings.paid -= refundAmount;
-      mechanic.earnings.total -= refundAmount;
+      mechanic.earnings.paid = Math.max(0, mechanic.earnings.paid - refundAmount);
+      mechanic.earnings.total = Math.max(0, mechanic.earnings.total - refundAmount);
       await mechanic.save();
     }
   }

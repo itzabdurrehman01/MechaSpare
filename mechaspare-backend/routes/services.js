@@ -5,6 +5,12 @@ const { validate, asyncHandler } = require('../middleware/errorHandler');
 const ServiceRequest = require('../models/ServiceRequest');
 const Mechanic = require('../models/Mechanic');
 const User = require('../models/User');
+const {
+  getServiceAccess,
+  findMechanicIdForUser,
+  applyStatusChange,
+  distanceKm
+} = require('../utils/serviceLifecycle');
 
 const router = express.Router();
 
@@ -43,17 +49,53 @@ const serviceRequestValidation = [
 // @desc    Create a new service request
 // @access  Private (Customer only)
 router.post('/request', serviceRequestValidation, validate, verifyToken, authorize('customer'), asyncHandler(async (req, res) => {
+  const { serviceType, vehicle, issue, details, location, pricing, scheduleDate, images, isEmergency } = req.body;
+  const customerOffer = Number(pricing.customerOffer);
+
+  // Only client-owned fields are accepted; status, bids, payment and rating are server-controlled.
   const serviceData = {
-    ...req.body,
     customer: req.user._id,
-    status: req.body.mechanic ? 'assigned' : 'pending'
+    serviceType,
+    vehicle: {
+      make: vehicle.make,
+      model: vehicle.model,
+      year: vehicle.year,
+      color: vehicle.color,
+      plateNumber: vehicle.plateNumber
+    },
+    issue,
+    details,
+    location: {
+      type: 'Point',
+      coordinates: location.coordinates.map(Number),
+      address: location.address,
+      city: location.city,
+      province: location.province
+    },
+    pricing: { customerOffer },
+    scheduleDate: scheduleDate || req.body.schedule || undefined,
+    images: Array.isArray(images) ? images : undefined,
+    isEmergency: serviceType === 'emergency' || !!isEmergency,
+    status: 'pending'
   };
 
+  // Booking a specific mechanic straight away (from the nearby-mechanics list).
   if (req.body.mechanic) {
-    serviceData.pricing = {
-      ...serviceData.pricing,
-      mechanicPrice: serviceData.pricing.finalPrice
-    };
+    const mechanic = await Mechanic.findOne({
+      _id: req.body.mechanic,
+      verificationStatus: 'approved',
+      isActive: true
+    });
+    if (!mechanic) {
+      return res.status(400).json({ message: 'Selected mechanic is not available' });
+    }
+    // Price is the customer's offer if it meets the mechanic's minimum, otherwise the
+    // mechanic's counter-offer (same rule as /nearby-mechanics). Never a client-chosen number.
+    const agreedPrice = customerOffer >= mechanic.minPrice ? customerOffer : mechanic.minPrice + 100;
+    serviceData.mechanic = mechanic._id;
+    serviceData.status = 'assigned';
+    serviceData.pricing.mechanicPrice = agreedPrice;
+    serviceData.pricing.finalPrice = agreedPrice;
   }
 
   const serviceRequest = new ServiceRequest(serviceData);
@@ -64,8 +106,7 @@ router.post('/request', serviceRequestValidation, validate, verifyToken, authori
   
   // If mechanic is assigned, populate mechanic data and notify
   if (serviceRequest.mechanic) {
-    await serviceRequest.populate('mechanic', 'user');
-    await serviceRequest.populate('mechanic.user', 'name phone');
+    await serviceRequest.populate({ path: 'mechanic', select: 'user', populate: { path: 'user', select: 'name phone' } });
 
     // Notify mechanic via Socket.io
     const io = req.app.get('io');
@@ -124,7 +165,7 @@ router.post('/nearby-mechanics', [
   // Filter mechanics based on customer offer and add pricing logic
   const availableMechanics = mechanics.map(mechanic => {
     const distance = mechanic.user.location ? 
-      calculateDistance(location.coordinates, mechanic.user.location.coordinates) : 
+      distanceKm(location.coordinates, mechanic.user.location.coordinates) : 
       Infinity;
 
     let status = 'counter-offer';
@@ -214,21 +255,30 @@ router.post('/:serviceId/assign-mechanic', [
     return res.status(404).json({ message: 'Service request not found or already processed' });
   }
 
-  const mechanic = await Mechanic.findById(mechanicId);
+  const mechanic = await Mechanic.findOne({ _id: mechanicId, verificationStatus: 'approved', isActive: true });
   if (!mechanic) {
-    return res.status(404).json({ message: 'Mechanic not found' });
+    return res.status(404).json({ message: 'Mechanic not found or not available' });
   }
 
-  // Update service request
-  serviceRequest.mechanic = mechanicId;
+  // If the mechanic bid on this job, the agreed price is their bid; otherwise the
+  // customer's price must at least meet the mechanic's minimum.
+  const bid = serviceRequest.bids.find((b) => String(b.mechanic) === String(mechanic._id));
+  const agreedPrice = bid ? bid.price : Number(finalPrice);
+  if (!bid && agreedPrice < mechanic.minPrice) {
+    return res.status(400).json({ message: `Price must be at least ${mechanic.minPrice}` });
+  }
+
+  serviceRequest.bids.forEach((b) => {
+    b.status = String(b.mechanic) === String(mechanic._id) ? 'accepted' : 'rejected';
+  });
+  serviceRequest.mechanic = mechanic._id;
   serviceRequest.status = 'assigned';
-  serviceRequest.pricing.finalPrice = finalPrice;
-  serviceRequest.pricing.mechanicPrice = finalPrice;
+  serviceRequest.pricing.finalPrice = agreedPrice;
+  serviceRequest.pricing.mechanicPrice = agreedPrice;
   await serviceRequest.save();
 
   // Populate mechanic data
-  await serviceRequest.populate('mechanic', 'user');
-  await serviceRequest.populate('mechanic.user', 'name phone');
+  await serviceRequest.populate({ path: 'mechanic', select: 'user', populate: { path: 'user', select: 'name phone' } });
 
   // Notify mechanic via Socket.io
   const io = req.app.get('io');
@@ -248,8 +298,7 @@ router.post('/:serviceId/assign-mechanic', [
 router.get('/:serviceId/status', verifyToken, asyncHandler(async (req, res) => {
   const serviceRequest = await ServiceRequest.findById(req.params.serviceId)
     .populate('customer', 'name phone')
-    .populate('mechanic', 'user')
-    .populate('mechanic.user', 'name phone')
+    .populate({ path: 'mechanic', select: 'user rating specialties', populate: { path: 'user', select: 'name phone location' } })
     .populate({
       path: 'bids.mechanic',
       populate: {
@@ -262,11 +311,11 @@ router.get('/:serviceId/status', verifyToken, asyncHandler(async (req, res) => {
     return res.status(404).json({ message: 'Service request not found' });
   }
 
-  // Check if user has access to this service request
-  const isCustomer = req.user.role === 'customer' && serviceRequest.customer._id.toString() === req.user._id;
-  const isMechanic = req.user.role === 'mechanic' && serviceRequest.mechanic && serviceRequest.mechanic.user._id.toString() === req.user._id;
+  // ObjectIds must be compared as strings; `===` against an ObjectId is always false.
+  const mechanicId = await findMechanicIdForUser(req.user);
+  const access = getServiceAccess(req.user, serviceRequest, mechanicId);
 
-  if (!isCustomer && !isMechanic) {
+  if (!access.isAdmin && !access.isCustomer && !access.isAssignedMechanic && !access.isBidder) {
     return res.status(403).json({ message: 'Access denied' });
   }
 
@@ -289,22 +338,28 @@ router.put('/:serviceId/cancel', [
     return res.status(404).json({ message: 'Service request not found' });
   }
 
-  // Check if user has permission to cancel
-  const isCustomer = req.user.role === 'customer' && serviceRequest.customer.toString() === req.user._id;
-  const isMechanic = req.user.role === 'mechanic' && serviceRequest.mechanic && serviceRequest.mechanic.toString() === req.user._id;
+  const mechanicId = await findMechanicIdForUser(req.user);
+  const access = getServiceAccess(req.user, serviceRequest, mechanicId);
 
-  if (!isCustomer && !isMechanic) {
+  if (!access.isAdmin && !access.isCustomer && !access.isAssignedMechanic) {
     return res.status(403).json({ message: 'Access denied' });
   }
 
-  // Check if cancellation is allowed
-  if (['completed', 'cancelled'].includes(serviceRequest.status)) {
+  // Work already under way can't be cancelled from the app.
+  if (['in_progress', 'completed', 'cancelled'].includes(serviceRequest.status)) {
     return res.status(400).json({ message: 'Service request cannot be cancelled' });
   }
 
   serviceRequest.status = 'cancelled';
   serviceRequest.cancellationReason = req.body.reason || 'No reason provided';
   await serviceRequest.save();
+
+  const io = req.app.get('io');
+  if (io) {
+    const payload = { serviceRequestId: serviceRequest._id, status: 'cancelled', timestamp: new Date() };
+    io.to(`user-${serviceRequest.customer}`).emit('service-status-updated', payload);
+    if (serviceRequest.mechanic) io.to(`mechanic-${serviceRequest.mechanic}`).emit('service-status-updated', payload);
+  }
 
   res.json({
     message: 'Service request cancelled successfully',
@@ -325,73 +380,22 @@ router.put('/:serviceId/update-status', [
     .withMessage('Final price must be a positive number')
 ], validate, verifyToken, authorize('mechanic'), asyncHandler(async (req, res) => {
   const { status, finalPrice } = req.body;
-  const serviceRequest = await ServiceRequest.findOne({
-    _id: req.params.serviceId,
-    mechanic: { $exists: true } // Ensure mechanic is assigned
-  }).populate('mechanic');
 
+  const mechanicId = await findMechanicIdForUser(req.user);
+  if (!mechanicId) {
+    return res.status(404).json({ message: 'Mechanic profile not found' });
+  }
+
+  // Only the assigned mechanic can move the job along.
+  const serviceRequest = await ServiceRequest.findOne({ _id: req.params.serviceId, mechanic: mechanicId });
   if (!serviceRequest) {
     return res.status(404).json({ message: 'Service request not found' });
   }
 
-  // Verify mechanic owns this request
-  if (serviceRequest.mechanic._id.toString() !== req.mechanic._id.toString() && 
-      serviceRequest.mechanic.user.toString() !== req.user._id.toString()) {
-     // Check if req.mechanic is set (it might not be if verifyToken only sets req.user)
-     // Usually authorize('mechanic') should ensure we have mechanic context, 
-     // but let's be safe and check user ID against mechanic's user ID
-     const Mechanic = require('../models/Mechanic');
-     const mechanic = await Mechanic.findOne({ user: req.user._id });
-     if (!mechanic || serviceRequest.mechanic._id.toString() !== mechanic._id.toString()) {
-        return res.status(403).json({ message: 'Access denied' });
-     }
+  const error = await applyStatusChange(serviceRequest, status, { finalPrice });
+  if (error) {
+    return res.status(400).json({ message: error });
   }
-
-  // Validate status transition
-  const validTransitions = {
-    'assigned': ['on_the_way'],
-    'on_the_way': ['arrived'],
-    'arrived': ['in_progress'],
-    'in_progress': ['completed']
-  };
-
-  const currentStatus = serviceRequest.status;
-  // Allow re-sending same status or valid transition
-  if (currentStatus !== status && (!validTransitions[currentStatus] || !validTransitions[currentStatus].includes(status))) {
-    return res.status(400).json({ 
-      message: `Invalid status transition from ${currentStatus} to ${status}` 
-    });
-  }
-
-  serviceRequest.status = status;
-  
-  if (status === 'completed') {
-    serviceRequest.completionTime = new Date();
-    // Calculate duration
-    if (serviceRequest.actualArrival) {
-      const duration = (serviceRequest.completionTime - serviceRequest.actualArrival) / 1000 / 60; // minutes
-      serviceRequest.duration = Math.round(duration);
-    }
-
-    // Update final price if provided
-    if (finalPrice) {
-      serviceRequest.pricing.finalPrice = finalPrice;
-      serviceRequest.pricing.mechanicPrice = finalPrice;
-    }
-
-    // Update mechanic pending earnings
-    // We need to fetch mechanic again to ensure we have the document methods/fields if not fully populated
-    const Mechanic = require('../models/Mechanic');
-    const mechanic = await Mechanic.findById(serviceRequest.mechanic._id);
-    if (mechanic && serviceRequest.pricing.finalPrice) {
-      mechanic.earnings.pending += serviceRequest.pricing.finalPrice;
-      mechanic.completedJobs += 1;
-      await mechanic.save();
-    }
-  } else if (status === 'arrived') {
-    serviceRequest.actualArrival = new Date();
-  }
-
   await serviceRequest.save();
 
   // Notify customer via Socket.io
@@ -446,6 +450,9 @@ router.post('/:serviceId/rate', [
 
   // Update mechanic rating
   const mechanic = serviceRequest.mechanic;
+  if (!mechanic) {
+    return res.json({ message: 'Service rated successfully', rating: { rating, comment } });
+  }
   mechanic.reviews.push({
     user: req.user._id,
     rating,
@@ -463,17 +470,5 @@ router.post('/:serviceId/rate', [
     }
   });
 }));
-
-// Helper function to calculate distance between two coordinates
-function calculateDistance(coord1, coord2) {
-  const R = 6371; // Earth's radius in kilometers
-  const dLat = (coord2[0] - coord1[0]) * Math.PI / 180;
-  const dLon = (coord2[1] - coord1[1]) * Math.PI / 180;
-  const a = Math.sin(dLat/2) * Math.sin(dLat/2) +
-    Math.cos(coord1[0] * Math.PI / 180) * Math.cos(coord2[0] * Math.PI / 180) *
-    Math.sin(dLon/2) * Math.sin(dLon/2);
-  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
-  return R * c;
-}
 
 module.exports = router;
