@@ -4,6 +4,7 @@ import StarRating from '../../components/UI/StarRating';
 import { mechanicService } from '../../services/mechanicService';
 import LoadingSpinner from '../../components/UI/LoadingSpinner';
 import { useToast } from '../../contexts/ToastContext';
+import './MechanicFormPages.scss';
 
 const MechanicReviewsPage = () => {
     const [reviews, setReviews] = useState([]);
@@ -31,22 +32,22 @@ const MechanicReviewsPage = () => {
     if (loading) return <LoadingSpinner />;
 
     return (
-        <div>
+        <div className="mechanic-form-page">
             <div className="dashboard-stats">
                 <div className="stat-card">
-                    <h4>Overall Rating</h4>
+                    <h4>Your rating</h4>
                     <p>{stats.averageRating} ★</p>
                 </div>
                 <div className="stat-card">
-                    <h4>Total Reviews</h4>
+                    <h4>Reviews</h4>
                     <p>{stats.totalReviews}</p>
                 </div>
             </div>
             <div className="widget">
-                <h3>All Customer Reviews</h3>
+                <h3>What customers said</h3>
                 <div className="review-list">
                     {reviews.length === 0 ? (
-                        <p>No reviews yet.</p>
+                        <p className="no-data">No reviews yet. Customers can rate you after each job.</p>
                     ) : (
                         reviews.map((review) => (
                             <div className="review-item" key={review._id}>

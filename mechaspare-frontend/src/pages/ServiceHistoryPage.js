@@ -1,152 +1,121 @@
-// src/pages/ServiceHistoryPage.js
+// src/pages/ServiceHistoryPage.js — your mechanic jobs and parts orders
 
-import React, { useState, useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { mechanicService } from '../services/mechanicService';
-import { orderService } from '../services/orderService';
-import SkeletonLoader from '../components/UI/SkeletonLoader';
+import { Wrench, Package, ChevronRight, Star } from 'lucide-react';
 import Button from '../components/UI/Button';
-import { formatDate } from '../utils/helpers'; // A helper for clean dates
+import SkeletonLoader from '../components/UI/SkeletonLoader';
+import { accountService } from '../services/accountService';
+import { orderService } from '../services/orderService';
 import './ServiceHistoryPage.scss';
-import { Wrench, Package } from 'lucide-react';
+
+const pkr = (n) => `PKR ${Math.round(Number(n) || 0).toLocaleString('en-PK')}`;
+const date = (d) => new Date(d).toLocaleDateString('en-PK', { day: 'numeric', month: 'short', year: 'numeric' });
+const label = (s) => String(s || '').replace(/_/g, ' ');
+const LIVE = ['pending', 'assigned', 'accepted', 'on_the_way', 'arrived', 'in_progress'];
 
 const ServiceHistoryPage = () => {
-    const [history, setHistory] = useState([]);
-    const [isLoading, setIsLoading] = useState(true);
-    const [error, setError] = useState(null);
-    const [orders, setOrders] = useState([]);
-    const [ordersState, setOrdersState] = useState('loading');
+  const [tab, setTab] = useState('jobs');
+  const [jobs, setJobs] = useState(null);
+  const [orders, setOrders] = useState(null);
+  const [error, setError] = useState('');
 
-    useEffect(() => {
-        orderService.getOrders()
-            .then((list) => { setOrders(list); setOrdersState('ready'); })
-            .catch(() => setOrdersState('error'));
-    }, []);
+  useEffect(() => {
+    accountService.serviceHistory().then(setJobs).catch((e) => { setJobs([]); setError(e.message); });
+    orderService.getOrders().then(setOrders).catch(() => setOrders([]));
+  }, []);
 
-    useEffect(() => {
-        const loadHistory = async () => {
-            try {
-                // Fetch data from our service
-                const data = await mechanicService.getServiceHistory();
-                setHistory(data);
-            } catch (err) {
-                console.error("Failed to fetch service history:", err);
-                setError("We couldn't load your service history. Please try again later.");
-            } finally {
-                // Ensure loading is turned off whether it succeeds or fails
-                setIsLoading(false);
-            }
-        };
-
-        loadHistory();
-    }, []); // Empty dependency array means this runs once on mount
-
-    // Renders the status badge with a color corresponding to the status
-    const renderStatusBadge = (status) => {
-        const statusClass = `status-${status.toLowerCase()}`;
-        return <span className={`status-badge ${statusClass}`}>{status}</span>;
-    };
-
-    // Main render logic starts here
-    const renderContent = () => {
-        if (isLoading) {
-            // Show a skeleton loader for a professional loading state
-            return <SkeletonLoader type="row" count={3} />;
-        }
-
-        if (error) {
-            // Show a clear error message if the API call fails
-            return <div className="error-state">{error}</div>;
-        }
-
-        if (history.length === 0) {
-            return (
-                <div className="empty-state">
-                    <Wrench size={80} className="empty-icon" />
-                    <h3>No Service History</h3>
-                    <p>You haven't requested any services yet. When you do, they will appear here.</p>
-                    <Link to="/request-service"><Button size="large">Request a Service</Button></Link>
-                </div>
-            );
-        }
-
-        // If all checks pass, render the history table
-        return (
-            <div className="history-table-container">
-                <table className="history-table">
-                    <thead>
-                        <tr>
-                            <th>Date</th>
-                            <th>Service</th>
-                            <th>Mechanic</th>
-                            <th>Cost</th>
-                            <th>Status</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {history.map(item => (
-                            <tr key={item.id}>
-                                <td>{formatDate(item.date)}</td>
-                                <td>{item.service}</td>
-                                <td>{item.mechanicName || 'N/A'}</td>
-                                <td>{item.cost}</td>
-                                <td>{renderStatusBadge(item.status)}</td>
-                            </tr>
-                        ))}
-                    </tbody>
-                </table>
-            </div>
-        );
-    };
-
-    return (
-        <div className="service-history-page">
-            <div className="page-header">
-                <h1>Your services and orders</h1>
-                <p>Mechanic call-outs and spare-part orders you've made with MechaSpare.</p>
-            </div>
-            <h2 className="history-section-title">Mechanic services</h2>
-            {renderContent()}
-
-            <h2 className="history-section-title">Parts orders</h2>
-            {ordersState === 'loading' && <SkeletonLoader type="row" count={2} />}
-            {ordersState === 'error' && <div className="error-state">Couldn't load your orders. Refresh the page to try again.</div>}
-            {ordersState === 'ready' && orders.length === 0 && (
-                <div className="empty-state">
-                    <Package size={56} className="empty-icon" />
-                    <h3>No orders yet</h3>
-                    <p>Parts you buy will show up here with their delivery status.</p>
-                    <Link to="/spare-parts"><Button>Shop spare parts</Button></Link>
-                </div>
-            )}
-            {ordersState === 'ready' && orders.length > 0 && (
-                <div className="history-table-container">
-                    <table className="history-table">
-                        <thead>
-                            <tr>
-                                <th>Date</th>
-                                <th>Items</th>
-                                <th>Total</th>
-                                <th>Payment</th>
-                                <th>Status</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {orders.map((o) => (
-                                <tr key={o._id}>
-                                    <td>{formatDate(o.createdAt)}</td>
-                                    <td>{(o.items || []).map((i) => `${i.name} x${i.quantity}`).join(', ')}</td>
-                                    <td>PKR {Number(o.total || 0).toLocaleString('en-PK')}</td>
-                                    <td>{o.paymentStatus || o.payment?.status || 'pending'}</td>
-                                    <td>{renderStatusBadge(o.status || 'pending')}</td>
-                                </tr>
-                            ))}
-                        </tbody>
-                    </table>
-                </div>
-            )}
+  const renderJobs = () => {
+    if (jobs === null) return <SkeletonLoader type="row" count={3} />;
+    if (jobs.length === 0) {
+      return (
+        <div className="empty-state">
+          <Wrench className="empty-icon" />
+          <h3>No mechanic jobs yet</h3>
+          <p>When you book a mechanic, the job and its receipt show up here.</p>
+          <Link to="/request-service"><Button size="large">Get a mechanic</Button></Link>
         </div>
+      );
+    }
+    return (
+      <ul className="hist-list">
+        {jobs.map((j) => {
+          const live = LIVE.includes(j.status);
+          const unpaid = j.status === 'completed' && j.payment?.status !== 'paid';
+          const to = j.status === 'pending' ? '/request-service' : `/track/${j._id}`;
+          return (
+            <li key={j._id}>
+              <Link to={to} className={`hist-item ${live || unpaid ? 'is-live' : ''}`}>
+                <span className="hist-item__icon"><Wrench size={20} /></span>
+                <div className="hist-item__main">
+                  <strong>{j.issue}</strong>
+                  <span>{j.vehicle?.make} {j.vehicle?.model}, {date(j.createdAt)}{j.mechanic?.user?.name ? `, ${j.mechanic.user.name}` : ''}</span>
+                  {j.rating?.customerRating && <span className="hist-item__rated"><Star size={13} /> You rated {j.rating.customerRating}</span>}
+                </div>
+                <div className="hist-item__end">
+                  <strong>{pkr(j.pricing?.finalPrice ?? j.pricing?.customerOffer)}</strong>
+                  <span className={`status-badge status-${unpaid ? 'pending' : j.status}`}>{unpaid ? 'to pay' : label(j.status)}</span>
+                </div>
+                <ChevronRight size={18} className="hist-item__chev" />
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
     );
+  };
+
+  const renderOrders = () => {
+    if (orders === null) return <SkeletonLoader type="row" count={2} />;
+    if (orders.length === 0) {
+      return (
+        <div className="empty-state">
+          <Package className="empty-icon" />
+          <h3>No orders yet</h3>
+          <p>Parts you buy show up here with their delivery status.</p>
+          <Link to="/spare-parts"><Button size="large">Shop spare parts</Button></Link>
+        </div>
+      );
+    }
+    return (
+      <ul className="hist-list">
+        {orders.map((o) => (
+          <li key={o._id}>
+            <div className="hist-item">
+              <span className="hist-item__icon"><Package size={20} /></span>
+              <div className="hist-item__main">
+                <strong>{(o.items || []).map((i) => `${i.name}${i.quantity > 1 ? ` x${i.quantity}` : ''}`).join(', ')}</strong>
+                <span>Order {String(o._id).slice(-6).toUpperCase()}, {date(o.createdAt)}, {o.shippingAddress?.city}</span>
+              </div>
+              <div className="hist-item__end">
+                <strong>{pkr(o.total)}</strong>
+                <span className={`status-badge status-${o.status || 'pending'}`}>{label(o.status || 'pending')}</span>
+              </div>
+            </div>
+          </li>
+        ))}
+      </ul>
+    );
+  };
+
+  return (
+    <div className="history">
+      <header className="page-head">
+        <h1>Your services and orders</h1>
+        <p>Mechanic jobs and spare-part orders you’ve made with MechaSpare.</p>
+      </header>
+      <div className="tabs history__tabs" role="tablist">
+        <button type="button" role="tab" aria-selected={tab === 'jobs'} className={tab === 'jobs' ? 'is-on' : ''} onClick={() => setTab('jobs')}>
+          Mechanic jobs{jobs ? ` (${jobs.length})` : ''}
+        </button>
+        <button type="button" role="tab" aria-selected={tab === 'orders'} className={tab === 'orders' ? 'is-on' : ''} onClick={() => setTab('orders')}>
+          Parts orders{orders ? ` (${orders.length})` : ''}
+        </button>
+      </div>
+      {error && tab === 'jobs' && <p className="error-state">{error}</p>}
+      {tab === 'jobs' ? renderJobs() : renderOrders()}
+    </div>
+  );
 };
 
 export default ServiceHistoryPage;

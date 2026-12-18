@@ -96,6 +96,14 @@ export const AuthProvider = ({ children }) => {
     login,
     register,
     logout,
+    // Merge server-confirmed profile changes into the signed-in user.
+    updateUser: (changes) => {
+      setUser((u) => {
+        const next = { ...u, ...changes };
+        localStorage.setItem('user', JSON.stringify(next));
+        return next;
+      });
+    },
   };
 
   return (

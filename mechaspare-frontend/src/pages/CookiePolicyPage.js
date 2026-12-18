@@ -2,6 +2,7 @@
 
 import React from 'react';
 import { Link } from 'react-router-dom';
+import LegalNav from '../components/Layout/LegalNav';
 import './LegalPages.scss';
 
 const CookiePolicyPage = () => (
@@ -11,7 +12,9 @@ const CookiePolicyPage = () => (
       <p>How MechaSpare stores small pieces of data in your browser.</p>
     </div>
 
-    <div className="legal-content">
+    <LegalNav />
+
+            <div className="legal-content">
       <section>
         <h2>What we store</h2>
         <p>MechaSpare keeps a few items in your browser's local storage so the site works as you'd expect:</p>

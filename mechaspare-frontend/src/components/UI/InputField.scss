@@ -1,179 +1,76 @@
-// Input Field Component Styles
+// src/components/UI/InputField.scss
 .input-field {
+  display: grid;
+  gap: 0.4rem;
+  margin-bottom: 1rem;
+}
+
+.input-field__label {
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+.input-field__required { margin-left: 0.2rem; color: var(--status-danger); }
+
+.input-field__container {
+  position: relative;
   display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-  width: 100%;
-  
-  &__label {
-    font-size: 0.875rem;
-    font-weight: 600;
-    color: var(--text-primary);
-    display: flex;
-    align-items: center;
-    gap: 0.25rem;
-  }
-  
-  &__required {
-    color: var(--danger-color);
-    font-weight: 700;
-  }
-  
-  &__container {
-    position: relative;
-    display: flex;
-    align-items: center;
-    background: var(--background-primary);
-    border: 2px solid var(--border-color);
-    border-radius: 0.5rem;
-    transition: all 0.2s ease;
-    overflow: hidden;
-    
-    &:hover:not(.input-field__container--disabled) {
-      border-color: var(--primary-color);
-    }
-    
-    &--focused {
-      border-color: var(--primary-color);
-      box-shadow: 0 0 0 3px rgba(var(--primary-rgb), 0.1);
-    }
-    
-    &--error {
-      border-color: var(--danger-color);
-      
-      &:hover {
-        border-color: var(--danger-dark);
-      }
-      
-      &.input-field__container--focused {
-        box-shadow: 0 0 0 3px rgba(var(--danger-rgb), 0.1);
-      }
-    }
-    
-    &--success {
-      border-color: var(--success-color);
-      
-      &:hover {
-        border-color: var(--success-dark);
-      }
-      
-      &.input-field__container--focused {
-        box-shadow: 0 0 0 3px rgba(var(--success-rgb), 0.1);
-      }
-    }
-    
-    &--disabled {
-      background: var(--background-secondary);
-      border-color: var(--border-light);
-      cursor: not-allowed;
-      opacity: 0.6;
-    }
-  }
-  
-  &__input {
-    flex: 1;
-    padding: 0.75rem 1rem;
-    border: none;
-    outline: none;
-    background: transparent;
-    font-size: 1rem;
-    color: var(--text-primary);
-    width: 100%;
-    
-    &::placeholder {
-      color: var(--text-secondary);
-      transition: color 0.2s ease;
-    }
-    
-    &:focus::placeholder {
-      color: var(--text-tertiary);
-    }
-    
-    &:disabled {
-      cursor: not-allowed;
-      color: var(--text-secondary);
-    }
-  }
-  
-  &__icon {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    color: var(--text-secondary);
-    transition: color 0.2s ease;
-    
-    &--left {
-      padding-left: 1rem;
-    }
-    
-    &--right {
-      padding-right: 1rem;
-    }
-  }
-  
-  &__password-toggle {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 0.5rem;
-    background: none;
-    border: none;
-    color: var(--text-secondary);
-    cursor: pointer;
-    transition: color 0.2s ease;
-    
-    &:hover {
-      color: var(--text-primary);
-    }
-  }
-  
-  &__status {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 0.5rem;
-    
-    &--error {
-      color: var(--danger-color);
-    }
-    
-    &--success {
-      color: var(--success-color);
-    }
-  }
-  
-  &__message {
-    display: flex;
-    flex-direction: column;
-    gap: 0.25rem;
-  }
-  
-  &__error {
-    font-size: 0.75rem;
-    color: var(--danger-color);
-    font-weight: 500;
-    display: flex;
-    align-items: center;
-    gap: 0.25rem;
-  }
-  
-  &__helper {
-    font-size: 0.75rem;
-    color: var(--text-secondary);
-    font-weight: 400;
-  }
+  align-items: center;
+  min-height: 48px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-medium);
+  background: var(--input-bg);
+  transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
+
+  &--focused { border-color: var(--signal); box-shadow: var(--shadow-glow); }
+  &--error { border-color: var(--status-danger); }
+  &--success { border-color: var(--status-success); }
 }
 
-// Focus styles for accessibility
-.input-field__input:focus {
-  outline: none;
+.input-field__input {
+  flex: 1;
+  min-width: 0;
+  height: 46px;
+  padding: 0 0.9rem;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--text-primary);
+  font: inherit;
+  &::placeholder { color: var(--text-tertiary); }
+  &:disabled { color: var(--text-tertiary); cursor: not-allowed; }
 }
 
-// Responsive adjustments
-@media (max-width: 768px) {
-  .input-field {
-    &__input {
-      font-size: 16px; // Prevents zoom on iOS
-    }
-  }
+.input-field__icon {
+  display: grid;
+  place-items: center;
+  color: var(--text-tertiary);
+  &--left { padding-left: 0.85rem; }
+  &--right { padding-right: 0.85rem; }
 }
+
+.input-field__password-toggle {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  margin-right: 0.15rem;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--text-tertiary);
+  cursor: pointer;
+  &:hover { color: var(--text-primary); }
+}
+
+.input-field__status {
+  display: grid;
+  place-items: center;
+  padding-right: 0.75rem;
+  &--error { color: var(--status-danger); }
+  &--success { color: var(--status-success); }
+}
+
+.input-field__message { font-size: 0.84rem; }
+.input-field__error { color: var(--status-danger); }
+.input-field__helper { color: var(--text-tertiary); }

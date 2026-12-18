@@ -1,5 +1,6 @@
 // src/pages/mechanic/MechanicPayoutsPage.js
 import React, { useState, useEffect } from 'react';
+import { supportService } from '../../services/supportService';
 import Button from '../../components/UI/Button';
 import InputField from '../../components/UI/InputField';
 import { Banknote, Landmark } from 'lucide-react';
@@ -78,9 +79,20 @@ const MechanicPayoutsPage = () => {
         }
     };
 
-    const handleWithdraw = () => {
-        showToast("Withdraw request sent!", "success");
-        // In real app, call withdraw endpoint
+    // Files a billing ticket so the team can transfer the balance to the saved account.
+    const handleWithdraw = async () => {
+        if (!balance) { showToast('There’s nothing to pay out yet.', 'info'); return; }
+        if (!bankDetails.accountNumber) { showToast('Add your bank account first.', 'error'); return; }
+        try {
+            const t = await supportService.send({
+                category: 'billing',
+                subject: `Payout request: PKR ${balance.toLocaleString()}`,
+                message: `Please pay out PKR ${balance.toLocaleString()} to ${bankDetails.bankName}, account ${bankDetails.accountNumber} (${bankDetails.accountTitle}).`,
+            });
+            showToast(`Payout requested. Reference ${t.ticketNumber}.`, 'success');
+        } catch (e) {
+            showToast(e.message, 'error');
+        }
     };
 
     if (loading) return <LoadingSpinner />;
@@ -89,14 +101,14 @@ const MechanicPayoutsPage = () => {
         <div className="mechanic-payouts-page">
             <div className="payouts-grid">
                 <div className="widget balance-widget">
-                    <h4>Available Balance</h4>
+                    <h4>Waiting to be paid out</h4>
                     <p className="balance-amount">PKR {balance.toLocaleString()}</p>
                     <Button variant="primary" size="large" fullWidth onClick={handleWithdraw}>
-                        <Banknote /> Withdraw Funds
+                        <Banknote /> Request payout
                     </Button>
                 </div>
                 <div className="widget bank-details-widget">
-                    <h4><Landmark /> Bank Account</h4>
+                    <h4><Landmark /> Bank account for payouts</h4>
                     <form onSubmit={handleBankUpdate}>
                         <InputField 
                             label="Bank Name" 
@@ -121,15 +133,15 @@ const MechanicPayoutsPage = () => {
                             value={bankDetails.branchCode}
                             onChange={(e) => setBankDetails({...bankDetails, branchCode: e.target.value})}
                         />
-                        <Button disabled={updating}>{updating ? 'Updating...' : 'Update Account'}</Button>
+                        <Button disabled={updating}>{updating ? 'Saving…' : 'Save bank account'}</Button>
                     </form>
                 </div>
             </div>
 
             <div className="widget transaction-history-widget">
-                <h3>Transaction History</h3>
+                <h3>Payout history</h3>
                 <div className="transaction-list">
-                    {transactions.length === 0 ? <p>No transactions yet.</p> : transactions.map(t => (
+                    {transactions.length === 0 ? <p className="no-data">No payouts yet.</p> : transactions.map(t => (
                         <div key={t.id} className="transaction-item">
                             <div className="transaction-details">
                                 <strong>{t.type}</strong>

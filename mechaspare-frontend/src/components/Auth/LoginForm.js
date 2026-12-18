@@ -66,18 +66,18 @@ const LoginForm = () => {
 
   return (
     <form onSubmit={handleSubmit} className="auth-form">
-      <h3>Welcome Back!</h3>
+      <h2 className="auth-form__title">Welcome back</h2>
       <div className="role-selector">
-        <p>I want to log in as a:</p>
+        <p>Log in as</p>
         <div className="role-options">
-          <button type="button" className={role === 'customer' ? 'active' : ''} onClick={() => setRole('customer')}><User size={18} /> Customer</button>
-          <button type="button" className={role === 'mechanic' ? 'active' : ''} onClick={() => setRole('mechanic')}><Wrench size={18} /> Mechanic</button>
+          <button type="button" className={role === 'customer' ? 'active' : ''} aria-pressed={role === 'customer'} onClick={() => setRole('customer')}><User size={18} /> Customer</button>
+          <button type="button" className={role === 'mechanic' ? 'active' : ''} aria-pressed={role === 'mechanic'} onClick={() => setRole('mechanic')}><Wrench size={18} /> Mechanic</button>
         </div>
       </div>
-      <InputField label="Email" name="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
-      <InputField label="Password" type="password" name="password" value={password} onChange={(e) => setPassword(e.target.value)} required />
+      <InputField label="Email" type="email" autoComplete="email" name="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
+      <InputField label="Password" type="password" autoComplete="current-password" name="password" value={password} onChange={(e) => setPassword(e.target.value)} required />
       <Button type="submit" variant="primary" fullWidth disabled={isLoading}>
-        {isLoading ? 'Logging in...' : 'Login'}
+        {isLoading ? 'Logging in…' : 'Log in'}
       </Button>
     </form>
   );

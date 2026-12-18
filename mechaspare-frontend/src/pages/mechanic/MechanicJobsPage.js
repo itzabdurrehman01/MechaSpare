@@ -12,6 +12,7 @@ import useMechanicLocation from '../../hooks/useMechanicLocation';
 import { bookingService, pkr } from '../../services/bookingService';
 import { useRealtime } from '../../services/realtime';
 import { useToast } from '../../contexts/ToastContext';
+import { useMechanicStore } from '../../stores/mechanicStore';
 import './MechanicJobsPage.scss';
 
 const ago = (date) => {
@@ -108,8 +109,7 @@ const JobCard = ({ job, selected, onSelect, onOffer, busy }) => {
 const MechanicJobsPage = () => {
   const navigate = useNavigate();
   const { showToast } = useToast();
-  const [profile, setProfile] = useState(null);
-  const [online, setOnline] = useState(false);
+  const { profile, online, setOnline, load: loadProfile } = useMechanicStore();
   const [radius, setRadius] = useState(25);
   const [jobs, setJobs] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -126,9 +126,7 @@ const MechanicJobsPage = () => {
   const { position, denied } = useMechanicLocation(online, { minSeconds: 45, minMetres: 100, fallback });
 
   useEffect(() => {
-    bookingService.getProfile()
-      .then((p) => { setProfile(p); setOnline(!!p?.availability?.isAvailable); })
-      .catch(() => {});
+    loadProfile();
     bookingService.activeJob().then(setActiveJob).catch(() => {});
   }, []);
 
@@ -191,8 +189,7 @@ const MechanicJobsPage = () => {
   const toggleOnline = async () => {
     const next = !online;
     try {
-      await bookingService.setAvailability(next);
-      setOnline(next);
+      await setOnline(next);
       showToast(next ? "You're online. New requests nearby will appear here." : "You're offline. You won't get new requests.", 'info');
     } catch (e) {
       showToast(e.message, 'error');

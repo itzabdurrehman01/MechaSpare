@@ -1,94 +1,23 @@
-// src/pages/mechanic/MechanicPayoutsPage.scss
+@import './MechanicEarningsPage.scss';
 
-@import '../../assets/styles/variables';
-@import './MechanicDashboardPage.scss'; // Inherit common widget styles
+.mechanic-payouts-page { display: grid; gap: 1.25rem; .widget + .widget { margin-top: 0; } }
 
-// Main layout for the page
-.mechanic-payouts-page {
-  .payouts-grid {
-    display: grid;
-    grid-template-columns: 1fr 2fr;
-    gap: 2rem;
-    align-items: flex-start;
-    margin-bottom: 2rem;
+.payouts-grid {
+  display: grid;
+  grid-template-columns: minmax(260px, 0.9fr) minmax(0, 1.3fr);
+  gap: 1.25rem;
+  align-items: start;
+  @media (max-width: 900px) { grid-template-columns: 1fr; }
 
-    @media (max-width: 900px) {
-      grid-template-columns: 1fr;
-    }
-  }
+  h4 { display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.8rem; font-size: 1rem; svg { width: 20px; } }
 }
 
-// Specific styles for the balance widget
 .balance-widget {
-  text-align: center;
-
-  h4 {
-    font-size: 1.1rem;
-    color: $secondary-color;
-  }
-  .balance-amount {
-    font-size: 3.5rem;
-    font-weight: 700;
-    color: $primary-color;
-    margin: 1rem 0 2rem;
-    line-height: 1;
-  }
-  // Make the button icon bigger
-  .btn svg {
-    margin-right: 0.5rem;
-  }
+  background: var(--asphalt) !important;
+  border-color: var(--asphalt) !important;
+  color: #f3f1ec;
+  h4 { color: rgba(243, 241, 236, 0.75); font-family: var(--font-body); font-stretch: normal; font-weight: 600; }
+  .balance-amount { margin: 0.25rem 0 1.25rem; font-family: var(--font-display); font-weight: 800; font-size: clamp(2rem, 4vw, 2.6rem); color: var(--safety); }
 }
 
-// Specific styles for the bank details widget
-.bank-details-widget {
-  form {
-    margin-top: 1rem;
-  }
-}
-
-// Styles for the transaction history list
-.transaction-list {
-  display: flex;
-  flex-direction: column;
-  gap: 1rem;
-}
-
-.transaction-item {
-  display: flex;
-  align-items: center;
-  gap: 1rem;
-  padding: 1.25rem;
-  background: $light-color;
-  border-radius: $border-radius;
-  border: 1px solid $border-color;
-
-  .icon-wrapper.small {
-    width: 40px;
-    height: 40px;
-  }
-
-  .transaction-details {
-    flex-grow: 1;
-    strong {
-      display: block;
-      font-weight: 600;
-      color: $dark-color;
-    }
-    span {
-      font-size: 0.9rem;
-      color: $secondary-color;
-    }
-  }
-
-  .transaction-amount {
-    font-weight: 700;
-    font-size: 1.1rem;
-    
-    &.credit {
-      color: $success-color;
-    }
-    &.debit {
-      color: $danger-color;
-    }
-  }
-}
+.transaction-amount.credit { color: var(--status-success); }

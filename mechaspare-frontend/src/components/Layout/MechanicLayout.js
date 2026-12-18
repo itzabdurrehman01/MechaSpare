@@ -1,112 +1,118 @@
 // src/components/Layout/MechanicLayout.js
 
-import React from 'react';
-import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { LayoutDashboard, Briefcase, BarChart2, Banknote, User, Star, LifeBuoy, Power } from 'lucide-react';
+import React, { useEffect } from 'react';
+import { NavLink, Outlet, useLocation, useNavigate, Link } from 'react-router-dom';
+import { LayoutDashboard, Radar, BarChart2, Wallet, User, Star, LifeBuoy, LogOut, Sun, Moon } from 'lucide-react';
 import useAuth from '../../hooks/useAuth';
+import { useMechanicStore } from '../../stores/mechanicStore';
+import { useThemeStore } from '../../stores/themeStore';
+import { useToast } from '../../contexts/ToastContext';
 import logo from '../../assets/images/logo.PNG';
 import './MechanicLayout.scss';
 
-const sidebarLinkGroups = [
-    {
-        title: 'WORKSPACE',
-        links: [
-            { path: '/mechanic/dashboard', icon: <LayoutDashboard size={20} />, name: 'Dashboard' },
-            { path: '/mechanic/jobs', icon: <Briefcase size={20} />, name: 'Job Opportunities' },
-        ]
-    },
-    {
-        title: 'BUSINESS',
-        links: [
-            { path: '/mechanic/earnings', icon: <BarChart2 size={20} />, name: 'Earnings' },
-            { path: '/mechanic/payouts', icon: <Banknote size={20} />, name: 'Wallet & Payouts' },
-        ]
-    },
-    {
-        title: 'PROFILE',
-        links: [
-            { path: '/mechanic/profile', icon: <User size={20} />, name: 'My Profile' },
-            { path: '/mechanic/reviews', icon: <Star size={20} />, name: 'My Reviews' },
-        ]
-    }
+const GROUPS = [
+  { title: 'Work', links: [
+    { to: '/mechanic/dashboard', icon: LayoutDashboard, label: 'Overview' },
+    { to: '/mechanic/jobs', icon: Radar, label: 'Requests near you' },
+  ] },
+  { title: 'Money', links: [
+    { to: '/mechanic/earnings', icon: BarChart2, label: 'Earnings' },
+    { to: '/mechanic/payouts', icon: Wallet, label: 'Payouts' },
+  ] },
+  { title: 'You', links: [
+    { to: '/mechanic/profile', icon: User, label: 'Profile' },
+    { to: '/mechanic/reviews', icon: Star, label: 'Reviews' },
+    { to: '/mechanic/support', icon: LifeBuoy, label: 'Support' },
+  ] },
 ];
+const MOBILE = ['/mechanic/dashboard', '/mechanic/jobs', '/mechanic/earnings', '/mechanic/profile'];
 
-const pageTitles = {
-    '/mechanic/dashboard': 'Dashboard',
-    '/mechanic/jobs': 'Job Opportunities',
-    '/mechanic/earnings': 'Earnings & Analytics',
-    '/mechanic/payouts': 'Wallet & Payouts',
-    '/mechanic/profile': 'Manage Your Profile',
-    '/mechanic/reviews': 'Customer Ratings & Reviews',
-    '/mechanic/support': 'Support Center',
+const TITLES = {
+  '/mechanic/dashboard': 'Overview',
+  '/mechanic/jobs': 'Requests near you',
+  '/mechanic/earnings': 'Earnings',
+  '/mechanic/payouts': 'Payouts',
+  '/mechanic/profile': 'Profile',
+  '/mechanic/reviews': 'Reviews',
+  '/mechanic/support': 'Support',
+  '/mechanic/onboarding': 'Getting started',
 };
 
 const MechanicLayout = () => {
-    const { user, logout } = useAuth();
-    const location = useLocation();
-    const navigate = useNavigate();
-    
-    const currentPageTitle = pageTitles[location.pathname] || 'Mechanic Portal';
+  const { user, logout } = useAuth();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const { showToast } = useToast();
+  const { online, loaded, load, setOnline } = useMechanicStore();
+  const { theme, toggleTheme } = useThemeStore();
 
-    const handleLogout = () => {
-        logout();
-        navigate('/');
-    };
+  useEffect(() => { load(); }, [load]);
 
-    return (
-        <div className="mechanic-portal">
-            <aside className="mechanic-sidebar">
-                <div className="sidebar-header">
-                    <img src={logo} alt="MechaSpare Logo" />
-                    <span>Mechanic Portal</span>
-                </div>
-                <nav className="sidebar-nav">
-                    {sidebarLinkGroups.map(group => (
-                        <div key={group.title} className="nav-group">
-                            <h4 className="nav-group-title">{group.title}</h4>
-                            {group.links.map(link => (
-                                <NavLink key={link.path} to={link.path} end>
-                                    {link.icon}
-                                    <span>{link.name}</span>
-                                </NavLink>
-                            ))}
-                        </div>
-                    ))}
-                </nav>
+  const title = TITLES[location.pathname] || (location.pathname.startsWith('/mechanic/job/') ? 'Current job' : 'Mechanic portal');
 
-                {/* --- THIS IS THE FIX --- */}
-                {/* This is the permanent footer section in the sidebar */}
-                <div className="sidebar-footer">
-                    <NavLink to="/mechanic/support">
-                        <LifeBuoy size={20} />
-                        <span>Support</span>
-                    </NavLink>
-                    <button onClick={handleLogout} className="logout-button">
-                        <Power size={20} />
-                        <span>Logout</span>
-                    </button>
-                </div>
-            </aside>
-            <div className="mechanic-main">
-                <header className="mechanic-header">
-                    <div className="header-info">
-                        <h2>{currentPageTitle}</h2>
-                    </div>
-                    <div className="header-user">
-                        <label className="availability-toggle">
-                            <input type="checkbox" defaultChecked />
-                            <span className="slider"></span>
-                            <span className="label">Online</span>
-                        </label>
-                        <span className="welcome-text">Welcome, <strong>{user?.name?.split(' ')[0]}</strong></span>
-                    </div>
-                </header>
-                <main className="mechanic-content">
-                    <Outlet />
-                </main>
+  const toggleOnline = async () => {
+    try {
+      await setOnline(!online);
+      showToast(!online ? "You're online. Nearby requests will reach you." : "You're offline. You won't get new requests.", 'info');
+    } catch (e) {
+      showToast(e.message, 'error');
+    }
+  };
+
+  const allLinks = GROUPS.flatMap((g) => g.links);
+
+  return (
+    <div className="portal">
+      <aside className="portal__side">
+        <Link to="/mechanic/dashboard" className="portal__brand">
+          <img src={logo} alt="" width="32" height="32" />
+          <span>MechaSpare</span>
+          <em>Mechanic</em>
+        </Link>
+        <nav className="portal__nav" aria-label="Mechanic portal">
+          {GROUPS.map((g) => (
+            <div key={g.title} className="portal__group">
+              <p>{g.title}</p>
+              {g.links.map(({ to, icon: Icon, label }) => (
+                <NavLink key={to} to={to} end><Icon size={19} /> <span>{label}</span></NavLink>
+              ))}
             </div>
+          ))}
+        </nav>
+        <div className="portal__foot">
+          <button type="button" onClick={toggleTheme}>{theme === 'light' ? <Moon size={18} /> : <Sun size={18} />} <span>{theme === 'light' ? 'Dark theme' : 'Light theme'}</span></button>
+          <button type="button" onClick={() => { logout(); navigate('/'); }}><LogOut size={18} /> <span>Log out</span></button>
         </div>
-    );
+      </aside>
+
+      <div className="portal__main">
+        <header className="portal__top">
+          <h1>{title}</h1>
+          <div className="portal__top-right">
+            <button
+              type="button"
+              className={`portal__online ${online ? 'is-on' : ''}`}
+              onClick={toggleOnline}
+              disabled={!loaded}
+              aria-pressed={online}
+            >
+              <span className="portal__dot" /> {online ? 'Online' : 'Offline'}
+            </button>
+            <span className="portal__avatar" title={user?.name}>{user?.name?.charAt(0) || 'M'}</span>
+          </div>
+        </header>
+        <main className="portal__content">
+          <Outlet />
+        </main>
+      </div>
+
+      <nav className="portal__tabbar" aria-label="Mechanic portal">
+        {allLinks.filter((l) => MOBILE.includes(l.to)).map(({ to, icon: Icon, label }) => (
+          <NavLink key={to} to={to} end><Icon size={20} /><span>{label.split(' ')[0]}</span></NavLink>
+        ))}
+      </nav>
+    </div>
+  );
 };
 
 export default MechanicLayout;

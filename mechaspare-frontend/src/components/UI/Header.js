@@ -10,6 +10,7 @@ import { useCartStore } from "../../stores/cartStore";
 import ProfileDropdown from "./ProfileDropdown";
 import logo from "../../assets/images/logo.PNG";
 import MiniCart from '../Cart/MiniCart';
+import ScrollProgress from '../Motion/ScrollProgress';
 import "./Header.scss";
 
 // The two things people come for are always visible, signed in or not.
@@ -141,6 +142,7 @@ const Header = () => {
         )}
       </AnimatePresence>
 
+      <ScrollProgress />
       <MiniCart />
     </header>
   );

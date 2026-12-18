@@ -84,14 +84,15 @@ const RegisterForm = () => {
 
   return (
     <form onSubmit={handleSubmit} className="auth-form">
-      <h3>Create Your Account</h3>
+      <h2 className="auth-form__title">Create your account</h2>
        {/* --- NEW ROLE SELECTOR --- */}
       <div className="role-selector">
-        <p>I want to sign up as a:</p>
+        <p>Sign up as</p>
         <div className="role-options">
           <button 
             type="button" 
             className={role === 'customer' ? 'active' : ''} 
+            aria-pressed={role === 'customer'}
             onClick={() => setRole('customer')}
           >
             <User size={18} /> Customer
@@ -99,6 +100,7 @@ const RegisterForm = () => {
           <button 
             type="button" 
             className={role === 'mechanic' ? 'active' : ''} 
+            aria-pressed={role === 'mechanic'}
             onClick={() => setRole('mechanic')}
           >
             <Wrench size={18} /> Mechanic
@@ -106,12 +108,12 @@ const RegisterForm = () => {
         </div>
       </div>
 
-      <InputField label="Full Name" name="name" value={name} onChange={(e) => setName(e.target.value)} required />
-      <InputField label="Email" name="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
-      <InputField label="Password (min. 6 characters)" name="password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} required />
-      <InputField label="Phone (PK format e.g. 03XXXXXXXXX)" name="phone" value={phone} onChange={(e) => setPhone(e.target.value)} required />
+      <InputField label="Full name" autoComplete="name" name="name" value={name} onChange={(e) => setName(e.target.value)} required />
+      <InputField label="Email" type="email" autoComplete="email" name="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
+      <InputField label="Password" helperText="At least 6 characters" autoComplete="new-password" name="password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} required />
+      <InputField label="Mobile number" type="tel" autoComplete="tel" placeholder="03001234567" name="phone" value={phone} onChange={(e) => setPhone(e.target.value)} required />
       <Button type="submit" variant="primary" fullWidth disabled={isLoading}>
-        {isLoading ? 'Creating Account...' : 'Sign Up'}
+        {isLoading ? 'Creating account…' : 'Create account'}
       </Button>
     </form>
   );

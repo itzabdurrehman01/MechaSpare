@@ -8,6 +8,7 @@ import { orderService } from '../services/orderService';
 import Button from '../components/UI/Button';
 import InputField from '../components/UI/InputField';
 import { Lock } from 'lucide-react';
+import './CartPage.scss';
 import './CheckoutPage.scss';
 
 const PROVINCES = ['Punjab', 'Sindh', 'Khyber Pakhtunkhwa', 'Balochistan', 'Islamabad Capital Territory', 'Gilgit-Baltistan', 'Azad Jammu & Kashmir'];
@@ -90,15 +91,16 @@ const CheckoutPage = () => {
 
     return (
         <div className="checkout-page">
-            <div className="page-header">
-                <h2>Checkout</h2>
-            </div>
+            <header className="page-head">
+                <h1>Checkout</h1>
+                <p>Where should we deliver your parts?</p>
+            </header>
             <div className="checkout-layout">
                 <form className="checkout-form" onSubmit={handlePlaceOrder}>
                     <section>
-                        <h3>Shipping Information</h3>
+                        <h2>Delivery address</h2>
                         <InputField 
-                            label="Full Name" 
+                            label="Full name" 
                             name="fullName" 
                             value={formData.fullName}
                             onChange={handleInputChange}
@@ -118,13 +120,12 @@ const CheckoutPage = () => {
                             onChange={handleInputChange}
                             required 
                         />
-                        <div className="input-field-group">
-                            <label htmlFor="province" className="checkout-select-label">Province *</label>
+                        <div className="form-group">
+                            <label htmlFor="province">Province <span className="input-field__required">*</span></label>
                             <select
                                 id="province"
                                 name="province"
-                                className="checkout-select"
-                                value={formData.province}
+                                                                value={formData.province}
                                 onChange={handleInputChange}
                                 required
                             >
@@ -133,7 +134,7 @@ const CheckoutPage = () => {
                             </select>
                         </div>
                         <InputField 
-                            label="Phone Number" 
+                            label="Mobile number" 
                             name="phone" 
                             type="tel" 
                             value={formData.phone}
@@ -142,7 +143,7 @@ const CheckoutPage = () => {
                         />
                     </section>
                      <section>
-                        <h3>Payment</h3>
+                        <h2>Payment</h2>
                         <div className="payment-option payment-option--selected">
                             <strong>Cash on delivery</strong>
                             <span>Pay PKR {total.toLocaleString()} in cash when your parts arrive. No card details needed.</span>
@@ -151,7 +152,7 @@ const CheckoutPage = () => {
                     </section>
                 </form>
                 <div className="order-summary">
-                    <h3>Your Order</h3>
+                    <h2>Your order</h2>
                     <div className="summary-items">
                         {items.map((item, index) => (
                             <div key={item.id || item._id || index} className="summary-item">

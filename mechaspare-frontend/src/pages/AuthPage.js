@@ -1,139 +1,72 @@
-// src/pages/AuthPage.js - Enhanced with Animations
+// src/pages/AuthPage.js
 
-import React, { useState, useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useLocation } from 'react-router-dom';
-import { motion } from 'framer-motion';
+import { MapPin, HandCoins, Navigation, Wrench } from 'lucide-react';
 import LoginForm from '../components/Auth/LoginForm';
 import RegisterForm from '../components/Auth/RegisterForm';
 import ForgotPasswordForm from '../components/Auth/ForgotPasswordForm';
-import { Sparkles, Shield, Zap, Users } from 'lucide-react';
 import './AuthPage.scss';
+
+const POINTS = [
+  { icon: MapPin, title: 'Help where you are', text: 'Drop a pin and nearby mechanics see your request straight away.' },
+  { icon: HandCoins, title: 'You set the price', text: 'Name your offer, compare counter-offers, and pick who comes.' },
+  { icon: Navigation, title: 'Track them live', text: 'Watch your mechanic on the map until they reach your car.' },
+  { icon: Wrench, title: 'Mechanics earn on their terms', text: 'Go online when you want, choose your jobs and set your prices.' },
+];
 
 const AuthPage = () => {
   const location = useLocation();
-  const [isLoginView, setIsLoginView] = useState(!location.state?.isRegister);
-  const [showForgotPassword, setShowForgotPassword] = useState(false);
+  const [mode, setMode] = useState(location.state?.isRegister ? 'register' : 'login');
 
   useEffect(() => {
-    setIsLoginView(!location.state?.isRegister);
+    setMode(location.state?.isRegister ? 'register' : 'login');
   }, [location.state]);
 
-  const containerVariants = {
-    hidden: { opacity: 0 },
-    visible: {
-      opacity: 1,
-      transition: {
-        staggerChildren: 0.1,
-        delayChildren: 0.2
-      }
-    }
-  };
-
-  const itemVariants = {
-    hidden: { opacity: 0, x: -20 },
-    visible: {
-      opacity: 1,
-      x: 0,
-      transition: {
-        duration: 0.5,
-        ease: "easeOut"
-      }
-    }
-  };
-
-  const features = [
-    { icon: Zap, text: "Lightning Fast" },
-    { icon: Shield, text: "Secure & Safe" },
-    { icon: Users, text: "Trusted by Thousands" }
-  ];
-
-  const renderContent = () => {
-    if (showForgotPassword) {
-      return <ForgotPasswordForm onBackToLogin={() => setShowForgotPassword(false)} />;
-    }
-    return isLoginView ? <LoginForm /> : <RegisterForm />;
-  };
-
   return (
-    <div className="auth-page-container">
-      <div className="auth-panel">
-        <motion.div 
-          className="auth-form-container"
-          variants={containerVariants}
-          initial="hidden"
-          animate="visible"
-        >
-          {renderContent()}
-          {!showForgotPassword && (
-            <motion.div 
-              className="auth-toggle"
-              variants={itemVariants}
-            >
-              {isLoginView ? (
-                <p>
-                  Don't have an account?{' '}
-                  <span onClick={() => setIsLoginView(false)}>Sign Up</span>
-                </p>
-              ) : (
-                <p>
-                  Already have an account?{' '}
-                  <span onClick={() => setIsLoginView(true)}>Login</span>
-                </p>
-              )}
-              {isLoginView && (
-                <p>
-                  <span onClick={() => setShowForgotPassword(true)}>Forgot Password?</span>
-                </p>
-              )}
-            </motion.div>
-          )}
-        </motion.div>
+    <div className="auth">
+      <section className="auth__form-side">
+        {mode !== 'forgot' && (
+          <div className="tabs auth__tabs" role="tablist" aria-label="Account">
+            <button type="button" role="tab" aria-selected={mode === 'login'} className={mode === 'login' ? 'is-on' : ''} onClick={() => setMode('login')}>Log in</button>
+            <button type="button" role="tab" aria-selected={mode === 'register'} className={mode === 'register' ? 'is-on' : ''} onClick={() => setMode('register')}>Sign up</button>
+          </div>
+        )}
 
-        <motion.div 
-          className="auth-illustration-panel"
-          initial={{ opacity: 0, x: 50 }}
-          animate={{ opacity: 1, x: 0 }}
-          transition={{ duration: 0.6, delay: 0.2 }}
-        >
-          <div className="illustration-overlay"></div>
-          <motion.div 
-            className="illustration-content"
-            variants={containerVariants}
-            initial="hidden"
-            animate="visible"
-          >
-            <motion.div variants={itemVariants} className="illustration-badge">
-              <Sparkles size={20} />
-              <span>Join MechaSpare Today</span>
-            </motion.div>
-            
-            <motion.h2 variants={itemVariants}>
-              Fast. Reliable. Always There.
-            </motion.h2>
-            
-            <motion.p variants={itemVariants}>
-              Join thousands of drivers who trust MechaSpare to get them back on the road.
-            </motion.p>
+        <div className="auth__form" key={mode}>
+          {mode === 'forgot' && <ForgotPasswordForm onBackToLogin={() => setMode('login')} />}
+          {mode === 'login' && <LoginForm />}
+          {mode === 'register' && <RegisterForm />}
+        </div>
 
-            <motion.div 
-              className="illustration-features"
-              variants={containerVariants}
-            >
-              {features.map((feature, index) => (
-                <motion.div
-                  key={index}
-                  className="feature-item"
-                  variants={itemVariants}
-                  whileHover={{ scale: 1.05 }}
-                >
-                  <feature.icon size={24} />
-                  <span>{feature.text}</span>
-                </motion.div>
-              ))}
-            </motion.div>
-          </motion.div>
-        </motion.div>
-      </div>
+        {mode === 'login' && (
+          <p className="auth__alt">
+            <button type="button" className="auth__link" onClick={() => setMode('forgot')}>Forgot your password?</button>
+          </p>
+        )}
+        {mode === 'login' && (
+          <p className="auth__alt">New to MechaSpare? <button type="button" className="auth__link" onClick={() => setMode('register')}>Create an account</button></p>
+        )}
+        {mode === 'register' && (
+          <p className="auth__alt">Already have an account? <button type="button" className="auth__link" onClick={() => setMode('login')}>Log in</button></p>
+        )}
+      </section>
+
+      <aside className="auth__story" aria-label="How MechaSpare works">
+        <h2>Roadside help, priced by you.</h2>
+        <ul>
+          {POINTS.map(({ icon: Icon, title, text }) => (
+            <li key={title}>
+              <span className="auth__icon"><Icon size={20} /></span>
+              <div>
+                <strong>{title}</strong>
+                <p>{text}</p>
+              </div>
+            </li>
+          ))}
+        </ul>
+        <div className="hazard-band" role="presentation" />
+      </aside>
     </div>
   );
 };

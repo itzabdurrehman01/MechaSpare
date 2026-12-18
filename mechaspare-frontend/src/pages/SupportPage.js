@@ -1,21 +1,64 @@
+// src/pages/SupportPage.js
 import React from 'react';
+import { Link } from 'react-router-dom';
+import ContactForm from '../components/Support/ContactForm';
+import { SITE } from '../config/site';
+import './InfoPages.scss';
 
-const SupportPage = () => {
-    return (
-        <div className="support-page">
-            <h2>Support & FAQ</h2>
-            <div className="need-help-card">
-                <h4>How do I request a service?</h4>
-                <p>Navigate to the 'Request Service' page, use your GPS to set your location, select your vehicle and issue, and submit the form. We'll connect you with a nearby mechanic.</p>
-                
-                <h4>How is pricing determined?</h4>
-                <p>You will receive an upfront price estimate before confirming the service. The final cost may vary slightly based on parts and labor, but will be communicated clearly.</p>
+const FAQ = [
+  {
+    group: 'Getting a mechanic',
+    items: [
+      ['How do I request a mechanic?', <>Open <Link to="/request-service">Get a mechanic</Link>, move the map so the pin is on your car, pick what’s wrong and enter your price. Nearby mechanics who are online see the request straight away.</>],
+      ['How is the price decided?', 'You name the price you want to pay. Mechanics either accept it or offer their own price. You choose the offer you like, and that becomes the agreed price. If parts are needed, the mechanic adds their cost before you pay.'],
+      ['What if nobody replies?', 'Raise your offer from the request screen. Mechanics see the new price immediately. Requests stay open for two hours.'],
+      ['Can I cancel?', 'Yes, until the mechanic starts working on your car. Once work has started, talk to your mechanic or contact us.'],
+    ],
+  },
+  {
+    group: 'Paying and safety',
+    items: [
+      ['When and how do I pay?', 'Only when the job is done. Pay the mechanic in cash, or by bank transfer and enter the reference in the app.'],
+      ['Are mechanics checked?', 'Every mechanic is approved by our team before they can see requests. You can see each mechanic’s rating and completed jobs before you accept an offer.'],
+      ['Something went wrong with a job', 'Send us a message below with the job details. We’ll look into it and, where it’s fair, arrange a refund.'],
+    ],
+  },
+  {
+    group: 'Spare parts',
+    items: [
+      ['How long does delivery take?', 'Usually 1–3 days in major cities. Delivery is PKR 500 and you pay cash on delivery.'],
+      ['How do I know a part fits?', 'Use “Does it fit your car?” on the part’s page, or check the list of compatible cars underneath.'],
+      ['Can I return a part?', 'Yes, within 7 days if it doesn’t fit and hasn’t been installed.'],
+    ],
+  },
+];
 
-                <h4>Contact Us</h4>
-                <p>For urgent issues, please call us at +92-XXX-XXXXXXX. For other inquiries, email support@MechaSpare.pk.</p>
-            </div>
+const SupportPage = () => (
+  <div className="support">
+    <header className="page-head">
+      <h1>Help centre</h1>
+      <p>Answers to common questions. Can’t find yours? Message us at the bottom of the page or call {SITE.supportPhone}.</p>
+    </header>
+
+    {FAQ.map(({ group, items }) => (
+      <section key={group} className="faq-group">
+        <h2>{group}</h2>
+        <div className="faq">
+          {items.map(([q, a]) => (
+            <details key={q}>
+              <summary>{q}</summary>
+              <div>{a}</div>
+            </details>
+          ))}
         </div>
-    );
-}; 
+      </section>
+    ))}
+
+    <section className="panel" style={{ marginTop: '2.5rem', maxWidth: 720 }}>
+      <h2>Still need help?</h2>
+      <ContactForm compact />
+    </section>
+  </div>
+);
 
 export default SupportPage;

@@ -1,24 +1,18 @@
+// src/pages/mechanic/MechanicSupportPage.js
 import React from 'react';
-import Button from '../../components/UI/Button';
-import InputField from '../../components/UI/InputField';
-// --- IMPORT THE NEW SCSS FILE ---
+import { Phone } from 'lucide-react';
+import ContactForm from '../../components/Support/ContactForm';
+import { SITE } from '../../config/site';
 import './MechanicFormPages.scss';
 
 const MechanicSupportPage = () => (
-    <div className="mechanic-form-page">
-        <div className="widget">
-            <h3>Contact Support</h3>
-            <p>If you have any issues with a job, payment, or the app, please describe your issue below and our team will get back to you within 24 hours.</p>
-            <form>
-                <InputField label="Subject" name="subject" required />
-                <div className="form-group">
-                    <label>Describe your issue</label>
-                    <textarea rows="6" required></textarea>
-                </div>
-                <Button variant="primary">Submit Ticket</Button>
-            </form>
-        </div>
+  <div className="mechanic-form-page">
+    <div className="widget">
+      <h3>Message support</h3>
+      <p className="mform__lead">Problem with a job, a customer or a payout? Tell us what happened and include the job details. For anything urgent, call <a href={SITE.supportPhoneHref}><Phone size={14} /> {SITE.supportPhone}</a>.</p>
+      <ContactForm defaultCategory="service" compact />
     </div>
+  </div>
 );
 
 export default MechanicSupportPage;

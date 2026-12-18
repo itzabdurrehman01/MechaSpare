@@ -1,6 +1,7 @@
 // src/pages/PrivacyPolicyPage.js
 
 import React from 'react';
+import LegalNav from '../components/Layout/LegalNav';
 import './LegalPages.scss'; // A new, shared stylesheet for all legal pages
 
 const PrivacyPolicyPage = () => {
@@ -8,8 +9,10 @@ const PrivacyPolicyPage = () => {
         <div className="legal-page">
             <div className="page-header">
                 <h1>Privacy Policy</h1>
-                <p>Last Updated: September 5, 2025</p>
+                <p>Last updated 18 December 2026</p>
             </div>
+
+            <LegalNav />
 
             <div className="legal-content">
                 <p>Welcome to MechaSpare ("we," "our," "us"). We are committed to protecting your privacy. This Privacy Policy explains how we collect, use, disclose, and safeguard your information when you use our website and services (collectively, the "Services"). Please read this policy carefully. If you do not agree with the terms of this privacy policy, please do not access the site.</p>
@@ -20,7 +23,7 @@ const PrivacyPolicyPage = () => {
                     <ul>
                         <li><strong>Personal Data:</strong> Personally identifiable information, such as your name, shipping address, email address, and telephone number, and demographic information, such as your age, gender, hometown, and interests, that you voluntarily give to us when you register with the Site or when you choose to participate in various activities related to the Site, such as online chat and message boards.</li>
                         <li><strong>Location Data:</strong> We collect precise location data from your mobile device when you use our on-demand mechanic service. This is essential to connect you with nearby mechanics and track service progress. You can disable this at any time through your device's settings, but doing so will limit the functionality of our core services.</li>
-                        <li><strong>Financial Data:</strong> Financial information, such as data related to your payment method (e.g., valid credit card number, card brand, expiration date) that we may collect when you purchase, order, return, exchange, or request information about our services from the Site. We store only very limited, if any, financial information that we collect. Otherwise, all financial information is stored by our payment processor.</li>
+                        <li><strong>Payment details:</strong> We don't collect or store card numbers. Mechanic jobs are paid in cash or by online transfer, where we only keep the transfer reference you give us. Parts orders are cash on delivery.</li>
                     </ul>
                 </section>
 

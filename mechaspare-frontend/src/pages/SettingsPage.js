@@ -1,73 +1,205 @@
-// src/pages/ProfilePage.js
-import React, { useState } from 'react';
-import useAuth from '../hooks/useAuth';
+// src/pages/SettingsPage.js
+
+import React, { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { User, Lock, Car, Palette, LifeBuoy, Trash2, Sun, Moon, Plus } from 'lucide-react';
 import Button from '../components/UI/Button';
-import InputField from '../components/UI/InputField';
-import { User, Lock, Car, Wrench, FileText } from 'lucide-react';
-import { Bell, Sun, Moon } from 'lucide-react'; // <-- Import new icons
+import useAuth from '../hooks/useAuth';
+import { useThemeStore } from '../stores/themeStore';
+import { useGarageStore } from '../stores/garageStore';
+import { accountService } from '../services/accountService';
+import { supportService } from '../services/supportService';
+import { useToast } from '../contexts/ToastContext';
 import './SettingsPage.scss';
 
+const SECTIONS = [
+  { id: 'profile', label: 'Your details', icon: User },
+  { id: 'vehicles', label: 'Saved cars', icon: Car },
+  { id: 'security', label: 'Password', icon: Lock },
+  { id: 'appearance', label: 'Appearance', icon: Palette },
+  { id: 'support', label: 'Support messages', icon: LifeBuoy },
+  { id: 'account', label: 'Close account', icon: Trash2 },
+];
+const MAKES = ['Suzuki', 'Toyota', 'Honda', 'Kia', 'Hyundai', 'Daihatsu', 'Changan', 'MG', 'Nissan', 'Other'];
+
+const Profile = () => {
+  const { user, updateUser } = useAuth();
+  const { showToast } = useToast();
+  const [form, setForm] = useState({ name: user?.name || '', phone: user?.phone || '' });
+  const [saving, setSaving] = useState(false);
+  const save = async (e) => {
+    e.preventDefault();
+    setSaving(true);
+    try {
+      const u = await accountService.updateProfile({ name: form.name.trim(), phone: form.phone.trim() });
+      updateUser({ name: u.name, phone: u.phone });
+      showToast('Your details are saved', 'success');
+    } catch (err) {
+      showToast(err.message, 'error');
+    } finally {
+      setSaving(false);
+    }
+  };
+  return (
+    <form onSubmit={save}>
+      <h2>Your details</h2>
+      <div className="form-group"><label htmlFor="s-name">Full name</label><input id="s-name" autoComplete="name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required /></div>
+      <div className="form-group"><label htmlFor="s-email">Email</label><input id="s-email" value={user?.email || ''} disabled /><small className="settings__hint">Contact support to change your email.</small></div>
+      <div className="form-group"><label htmlFor="s-phone">Mobile number</label><input id="s-phone" type="tel" autoComplete="tel" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} required /></div>
+      <Button type="submit" loading={saving}>Save details</Button>
+    </form>
+  );
+};
+
+const Vehicles = () => {
+  const { vehicles, addVehicle, removeVehicle } = useGarageStore();
+  const [form, setForm] = useState({ make: 'Suzuki', model: '', year: '', plate: '' });
+  const add = (e) => {
+    e.preventDefault();
+    if (!form.model.trim() || !/^\d{4}$/.test(form.year)) return;
+    addVehicle({ ...form, model: form.model.trim(), plate: form.plate.trim().toUpperCase() });
+    setForm({ make: form.make, model: '', year: '', plate: '' });
+  };
+  return (
+    <div>
+      <h2>Saved cars</h2>
+      <p className="settings__lead">Saved cars appear as one-tap choices when you request a mechanic. They’re kept on this device.</p>
+      {vehicles.length > 0 && (
+        <ul className="settings__cars">
+          {vehicles.map((v) => (
+            <li key={v.id}>
+              <Car size={20} />
+              <div><strong>{v.make} {v.model}</strong><span>{v.year}{v.plate ? `, ${v.plate}` : ''}</span></div>
+              <button type="button" onClick={() => removeVehicle(v.id)} aria-label={`Remove ${v.make} ${v.model}`}><Trash2 size={17} /></button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <form className="settings__car-form" onSubmit={add}>
+        <select aria-label="Make" value={form.make} onChange={(e) => setForm({ ...form, make: e.target.value })}>{MAKES.map((m) => <option key={m}>{m}</option>)}</select>
+        <input aria-label="Model" placeholder="Model" value={form.model} onChange={(e) => setForm({ ...form, model: e.target.value })} required />
+        <input aria-label="Year" placeholder="Year" inputMode="numeric" maxLength={4} value={form.year} onChange={(e) => setForm({ ...form, year: e.target.value.replace(/\D/g, '') })} required />
+        <input aria-label="Number plate (optional)" placeholder="Plate (optional)" value={form.plate} onChange={(e) => setForm({ ...form, plate: e.target.value })} />
+        <Button type="submit" variant="secondary" leftIcon={<Plus size={16} />}>Add car</Button>
+      </form>
+    </div>
+  );
+};
+
+const Security = () => {
+  const { showToast } = useToast();
+  const [form, setForm] = useState({ current: '', next: '', confirm: '' });
+  const [saving, setSaving] = useState(false);
+  const save = async (e) => {
+    e.preventDefault();
+    if (form.next !== form.confirm) { showToast('The new passwords don’t match', 'error'); return; }
+    setSaving(true);
+    try {
+      await accountService.changePassword(form.current, form.next);
+      setForm({ current: '', next: '', confirm: '' });
+      showToast('Password changed', 'success');
+    } catch (err) {
+      showToast(err.message, 'error');
+    } finally {
+      setSaving(false);
+    }
+  };
+  return (
+    <form onSubmit={save}>
+      <h2>Change password</h2>
+      <div className="form-group"><label htmlFor="p-cur">Current password</label><input id="p-cur" type="password" autoComplete="current-password" value={form.current} onChange={(e) => setForm({ ...form, current: e.target.value })} required /></div>
+      <div className="form-group"><label htmlFor="p-new">New password</label><input id="p-new" type="password" autoComplete="new-password" minLength={6} value={form.next} onChange={(e) => setForm({ ...form, next: e.target.value })} required /><small className="settings__hint">At least 6 characters.</small></div>
+      <div className="form-group"><label htmlFor="p-con">Repeat new password</label><input id="p-con" type="password" autoComplete="new-password" value={form.confirm} onChange={(e) => setForm({ ...form, confirm: e.target.value })} required /></div>
+      <Button type="submit" loading={saving}>Change password</Button>
+    </form>
+  );
+};
+
+const Appearance = () => {
+  const { theme, toggleTheme } = useThemeStore();
+  return (
+    <div>
+      <h2>Appearance</h2>
+      <div className="settings__themes" role="radiogroup" aria-label="Theme">
+        {[['light', 'Light', Sun], ['dark', 'Dark', Moon]].map(([id, label, Icon]) => (
+          <button type="button" key={id} role="radio" aria-checked={theme === id} className={`settings__theme settings__theme--${id} ${theme === id ? 'is-on' : ''}`} onClick={() => theme !== id && toggleTheme()}>
+            <span className="settings__theme-preview"><span /><span /><span /></span>
+            <span><Icon size={16} /> {label}</span>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+};
+
+const SupportMessages = () => {
+  const [tickets, setTickets] = useState(null);
+  useEffect(() => { supportService.mine().then(setTickets).catch(() => setTickets([])); }, []);
+  return (
+    <div>
+      <h2>Support messages</h2>
+      {tickets === null ? <p className="settings__lead">Loading…</p> : tickets.length === 0 ? (
+        <p className="settings__lead">You haven’t contacted support yet. Messages you send from the help centre show up here.</p>
+      ) : (
+        <ul className="settings__tickets">
+          {tickets.map((t) => (
+            <li key={t._id}>
+              <div><strong>{t.subject}</strong><span>{t.ticketNumber}, {new Date(t.createdAt).toLocaleDateString('en-PK')}</span></div>
+              <span className={`status-badge status-${t.status === 'open' ? 'pending' : t.status === 'resolved' || t.status === 'closed' ? 'completed' : 'in_progress'}`}>{t.status.replace(/_/g, ' ')}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+};
+
+const CloseAccount = () => {
+  const { logout } = useAuth();
+  const navigate = useNavigate();
+  const { showToast } = useToast();
+  const [confirmText, setConfirmText] = useState('');
+  const close = async () => {
+    try {
+      await accountService.deactivate();
+      logout();
+      navigate('/');
+      showToast('Your account is closed', 'info');
+    } catch (e) {
+      showToast(e.message, 'error');
+    }
+  };
+  return (
+    <div>
+      <h2>Close your account</h2>
+      <p className="settings__lead">You’ll be logged out and won’t be able to log in again. Your past jobs and orders stay on record for billing and safety. Contact support if you change your mind.</p>
+      <div className="form-group"><label htmlFor="del">Type CLOSE to confirm</label><input id="del" value={confirmText} onChange={(e) => setConfirmText(e.target.value)} /></div>
+      <Button variant="danger" disabled={confirmText !== 'CLOSE'} onClick={close}>Close my account</Button>
+    </div>
+  );
+};
+
 const SettingsPage = () => {
-    const { user } = useAuth();
-    const [activeTab, setActiveTab] = useState('profile');
-    const [theme, setTheme] = useState('light');
-
-    const renderContent = () => {
-        switch (activeTab) {
-            case 'profile':
-                return (
-                    <div className="tab-content">
-                        <h3>Profile Information</h3>
-                        <form>
-                            <InputField label="Full Name" name="name" defaultValue={user.name} />
-                            <InputField label="Email" name="email" type="email" defaultValue={user.email} disabled />
-                            <Button variant="primary">Save Changes</Button>
-                        </form>
-                    </div>
-                );
-            case 'vehicles':
-                return (
-                    <div className="tab-content">
-                        <h3>My Vehicles</h3>
-                        <p>This feature is coming soon! You'll be able to save your vehicle details for faster service requests.</p>
-                    </div>
-                );
-            case 'security':
-                return (
-                     <div className="tab-content">
-                        <h3>Change Password</h3>
-                        <form>
-                            <InputField label="Current Password" name="currentPassword" type="password" />
-                            <InputField label="New Password" name="newPassword" type="password" />
-                            <InputField label="Confirm New Password" name="confirmPassword" type="password" />
-                            <Button variant="primary">Update Password</Button>
-                        </form>
-                    </div>
-                );
-            default:
-                return null;
-        }
-    };
-
-    return (
-        <div className="settings-page"> {/* Renamed class */}
-            <div className="page-header"><h2>Account Settings</h2></div>
-            <div className="profile-layout">
-                <aside className="profile-sidebar">
-                    {/* ... */}
-                    <button className={activeTab === 'notifications' ? 'active' : ''} onClick={() => setActiveTab('notifications')}>
-                        <Bell size={18} /> Notifications
-                    </button>
-                    <button onClick={() => setTheme(theme === 'light' ? 'dark' : 'light')}>
-                        {theme === 'light' ? <Moon size={18} /> : <Sun size={18} />} Theme
-                    </button>
-                </aside>
-                <main className="profile-content">
-                    {renderContent()}
-                </main>
-            </div>
-        </div>
-    );
+  const [section, setSection] = useState('profile');
+  const body = { profile: <Profile />, vehicles: <Vehicles />, security: <Security />, appearance: <Appearance />, support: <SupportMessages />, account: <CloseAccount /> }[section];
+  return (
+    <div className="settings">
+      <header className="page-head">
+        <h1>Settings</h1>
+        <p>Manage your details, saved cars and how MechaSpare looks.</p>
+      </header>
+      <div className="settings__layout">
+        <nav className="settings__nav" aria-label="Settings sections">
+          {SECTIONS.map(({ id, label, icon: Icon }) => (
+            <button type="button" key={id} className={section === id ? 'is-on' : ''} aria-current={section === id ? 'page' : undefined} onClick={() => setSection(id)}>
+              <Icon size={18} /> {label}
+            </button>
+          ))}
+        </nav>
+        <section className="settings__body panel">{body}</section>
+      </div>
+    </div>
+  );
 };
 
 export default SettingsPage;

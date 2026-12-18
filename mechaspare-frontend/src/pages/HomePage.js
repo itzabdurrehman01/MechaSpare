@@ -1,14 +1,26 @@
 // src/pages/HomePage.js
 
-import React, { useEffect, useState } from "react";
+import React, { Suspense, lazy, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   ShieldCheck, BadgeCheck, Wallet, MapPin, Wrench, Star, Navigation, CheckCircle2, ArrowUpRight,
 } from "lucide-react";
 import Wheel3D from "../components/Home/Wheel3D";
+import Reveal from "../components/Motion/Reveal";
+import Tilt from "../components/Motion/Tilt";
+
 import { sparePartsService } from "../services/sparePartsService";
 import "./HomePage.scss";
+
+// The WebGL scene (three.js) is split into its own chunk and only fetched here.
+const CityScene = lazy(() => import("../components/Home/CityScene"));
+const hasWebGL = () => {
+  try {
+    const c = document.createElement("canvas");
+    return !!(window.WebGLRenderingContext && (c.getContext("webgl2") || c.getContext("webgl")));
+  } catch { return false; }
+};
 
 // The call-out flow really is a sequence, so the steps are numbered.
 const STEPS = [
@@ -113,9 +125,20 @@ const StepPreview = ({ step }) => {
   );
 };
 
+const HEADLINE = "Broken down? Get a mechanic to you, fast.".split(" ");
+
 const HomePage = () => {
   const [step, setStep] = useState(0);
+  const [autoplay, setAutoplay] = useState(true);
+
+  // Walk through the steps on its own until the visitor picks one.
+  useEffect(() => {
+    if (!autoplay || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return undefined;
+    const t = setInterval(() => setStep((s) => (s + 1) % STEPS.length), 4200);
+    return () => clearInterval(t);
+  }, [autoplay]);
   const [parts, setParts] = useState([]);
+  const [webgl] = useState(hasWebGL);
 
   useEffect(() => {
     let alive = true;
@@ -131,13 +154,21 @@ const HomePage = () => {
       <section className="hero">
         <div className="hero__inner">
           <div className="hero__copy">
-            <motion.h1
-              initial={{ opacity: 0, y: 18 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
-            >
-              Broken down? Get a mechanic to you, fast.
-            </motion.h1>
+            <h1 aria-label={HEADLINE.join(" ")}>
+              {HEADLINE.map((w, i) => (
+                <React.Fragment key={i}>
+                <motion.span
+                  className="hero__word"
+                  aria-hidden="true"
+                  initial={{ opacity: 0, y: "0.6em", rotateX: -60 }}
+                  animate={{ opacity: 1, y: 0, rotateX: 0 }}
+                  transition={{ duration: 0.6, delay: 0.05 + i * 0.06, ease: [0.22, 1, 0.36, 1] }}
+                >
+                  {w}
+                </motion.span>{" "}
+                </React.Fragment>
+              ))}
+            </h1>
             <motion.p
               className="hero__lead"
               initial={{ opacity: 0, y: 18 }}
@@ -163,7 +194,13 @@ const HomePage = () => {
             </ul>
           </div>
           <div className="hero__visual">
-            <Wheel3D />
+            {webgl ? (
+              <Suspense fallback={<div className="hero__scene-loading"><Wheel3D /></div>}>
+                <CityScene className="hero__scene" />
+              </Suspense>
+            ) : (
+              <Wheel3D />
+            )}
           </div>
         </div>
       </section>
@@ -172,21 +209,22 @@ const HomePage = () => {
       {/* ---------------- How it works ---------------- */}
       <section className="flow">
         <div className="flow__inner">
-          <div className="flow__intro">
+          <Reveal className="flow__intro">
             <h2>How a call-out works</h2>
             <p>From a dead battery on the roadside to paid and done, in four steps.</p>
-          </div>
-          <div className="flow__grid">
+          </Reveal>
+          <Reveal className="flow__grid" delay={0.1}>
             <ol className="flow__steps">
               {STEPS.map((s, i) => (
                 <li key={s.title}>
                   <button
                     type="button"
                     className={`flow__step ${step === i ? 'is-active' : ''}`}
-                    onClick={() => setStep(i)}
+                    onClick={() => { setStep(i); setAutoplay(false); }}
                     aria-pressed={step === i}
                   >
                     <span className="flow__num">{i + 1}</span>
+                    {step === i && autoplay && <span className="flow__timer" aria-hidden="true" />}
                     <span className="flow__text">
                       <strong>{s.title}</strong>
                       <span>{s.body}</span>
@@ -196,9 +234,9 @@ const HomePage = () => {
               ))}
             </ol>
             <div className="flow__preview">
-              <StepPreview step={step} />
+              <Tilt max={6} className="flow__phone-tilt"><StepPreview step={step} /></Tilt>
             </div>
-          </div>
+          </Reveal>
         </div>
       </section>
 
@@ -206,21 +244,25 @@ const HomePage = () => {
       {parts.length > 0 && (
         <section className="parts">
           <div className="parts__inner">
-            <div className="parts__head">
+            <Reveal className="parts__head">
               <div>
                 <h2>Spare parts, delivered</h2>
                 <p>Genuine parts for the cars on Pakistani roads. Cash on delivery.</p>
               </div>
               <Link to="/spare-parts" className="parts__all">Browse all parts <ArrowUpRight size={18} /></Link>
-            </div>
+            </Reveal>
             <div className="parts__row">
-              {parts.map((p) => (
-                <Link key={p.id} to={`/spare-parts/${p.id}`} className="part-tile">
+              {parts.map((p, i) => (
+                <Reveal key={p.id} delay={i * 0.08}>
+                <Tilt max={9} className="part-tile__tilt">
+                <Link to={`/spare-parts/${p.id}`} className="part-tile">
                   <div className="part-tile__img"><img src={p.image} alt="" loading="lazy" decoding="async" /></div>
                   <span className="part-tile__cat">{p.category}</span>
                   <strong className="part-tile__name">{p.name}</strong>
                   <span className="part-tile__price">{pkr(p.price)}</span>
                 </Link>
+                </Tilt>
+                </Reveal>
               ))}
             </div>
           </div>
@@ -229,7 +271,7 @@ const HomePage = () => {
 
       {/* ---------------- Mechanics ---------------- */}
       <section className="join">
-        <div className="join__inner">
+        <Reveal className="join__inner">
           <div>
             <h2>Are you a mechanic?</h2>
             <p>
@@ -237,8 +279,8 @@ const HomePage = () => {
               in one place.
             </p>
           </div>
-          <Link to="/auth" className="btn-road btn-road--primary">Join as a mechanic</Link>
-        </div>
+          <Link to="/auth" state={{ isRegister: true }} className="btn-road btn-road--primary">Join as a mechanic</Link>
+        </Reveal>
       </section>
     </div>
   );

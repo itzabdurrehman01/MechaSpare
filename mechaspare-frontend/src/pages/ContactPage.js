@@ -1,57 +1,33 @@
 // src/pages/ContactPage.js
-
 import React from 'react';
-import { Phone, Mail, MapPin } from 'lucide-react';
-import Button from '../components/UI/Button';
-import InputField from '../components/UI/InputField';
-import './ContactPage.scss';
+import { Phone, Mail, MessageCircle, Clock } from 'lucide-react';
+import ContactForm from '../components/Support/ContactForm';
+import { SITE } from '../config/site';
+import './InfoPages.scss';
 
-const ContactPage = () => {
-    const handleSubmit = (e) => {
-        e.preventDefault();
-        // Here you would typically handle form submission
-        alert("Thank you for your message! We will get back to you shortly.");
-    };
+const ContactPage = () => (
+  <div className="contact">
+    <header className="page-head">
+      <h1>Contact us</h1>
+      <p>Stuck on the road right now? The fastest way to get help is to request a mechanic. For anything else, send us a message.</p>
+    </header>
 
-    return (
-        <div className="contact-page">
-            <div className="page-header">
-                <h2>Contact Us</h2>
-                <p>We're here to help. Reach out to us with any questions or concerns.</p>
-            </div>
-            <div className="contact-container">
-                <div className="contact-info">
-                    <h3>Get in Touch</h3>
-                    <p>Our team is available 24/7 to assist you. Whether you have a question about our services, a partnership inquiry, or need support, we're ready to answer.</p>
-                    <div className="info-item">
-                        <Phone />
-                        <span>+92-300-1234567</span>
-                    </div>
-                    <div className="info-item">
-                        <Mail />
-                        <span>support@mechalink.com</span>
-                    </div>
-                    <div className="info-item">
-                        <MapPin />
-                        <span>Karachi, Pakistan</span>
-                    </div>
-                </div>
-                <div className="contact-form-container">
-                    <h3>Send us a Message</h3>
-                    <form onSubmit={handleSubmit} className="contact-form">
-                        <InputField label="Full Name" name="name" required />
-                        <InputField label="Email" name="email" type="email" required />
-                        <InputField label="Subject" name="subject" required />
-                        <div className="form-group">
-                           <label htmlFor="message">Message</label>
-                           <textarea id="message" name="message" rows="5" required></textarea>
-                        </div>
-                        <Button type="submit" variant="primary" fullWidth>Submit</Button>
-                    </form>
-                </div>
-            </div>
-        </div>
-    );
-};
+    <div className="info-grid">
+      <section>
+        <h2 className="visually-title">Other ways to reach us</h2>
+        <ul className="contact-lines">
+          <li><span className="contact-lines__icon"><Phone size={20} /></span><div><strong>Call</strong><a href={SITE.supportPhoneHref}>{SITE.supportPhone}</a></div></li>
+          <li><span className="contact-lines__icon"><MessageCircle size={20} /></span><div><strong>WhatsApp</strong><a href={SITE.whatsappHref} target="_blank" rel="noreferrer">Message us on WhatsApp</a></div></li>
+          <li><span className="contact-lines__icon"><Mail size={20} /></span><div><strong>Email</strong><a href={`mailto:${SITE.supportEmail}`}>{SITE.supportEmail}</a></div></li>
+          <li><span className="contact-lines__icon"><Clock size={20} /></span><div><strong>Support hours</strong><span>{SITE.hours}</span></div></li>
+        </ul>
+      </section>
+      <section className="panel">
+        <h2>Send a message</h2>
+        <ContactForm />
+      </section>
+    </div>
+  </div>
+);
 
 export default ContactPage;

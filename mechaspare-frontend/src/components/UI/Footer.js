@@ -2,86 +2,77 @@
 
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { Facebook, Twitter, Instagram, Linkedin } from 'lucide-react';
+import { Phone, Mail, MapPin, Clock } from 'lucide-react';
 import logo from '../../assets/images/logo.PNG';
-import Button from './Button';
-import { useToast } from '../../contexts/ToastContext';
-import './Footer.scss'; // We will update Footer.scss
+import { SITE } from '../../config/site';
+import './Footer.scss';
 
-const Footer = () => {
-  const { showToast } = useToast();
-  return (
-    <footer className="site-footer">
-      <div className="footer-container">
-        <div className="footer-top">
-          <div className="footer-brand-column">
-            <Link to="/" className="footer-brand">
-              <img src={logo} alt="MechaSpare Logo" className="footer-logo" loading="lazy" decoding="async" />
-              <span className="brand-name">MechaSpare</span>
-            </Link>
-            <p className="footer-tagline">
-              Your trusted partner on the road. Fast, reliable, and always ready to help.
-            </p>
-            <div className="social-icons">
-              <a href="#" aria-label="Facebook"><Facebook /></a>
-              <a href="#" aria-label="Twitter"><Twitter /></a>
-              <a href="#" aria-label="Instagram"><Instagram /></a>
-              <a href="#" aria-label="LinkedIn"><Linkedin /></a>
-            </div>
-          </div>
+const COLUMNS = [
+  {
+    title: 'Get help',
+    links: [
+      ['/request-service', 'Request a mechanic'],
+      ['/smart-diagnostics', 'Check a symptom'],
+      ['/history', 'Your services and orders'],
+      ['/support', 'Help centre'],
+    ],
+  },
+  {
+    title: 'Shop',
+    links: [
+      ['/spare-parts', 'All spare parts'],
+      ['/cart', 'Your cart'],
+      ['/profile/wishlist', 'Saved parts'],
+    ],
+  },
+  {
+    title: 'Company',
+    links: [
+      ['/about', 'About MechaSpare'],
+      ['/auth', 'Join as a mechanic'],
+      ['/careers', 'Careers'],
+      ['/contact', 'Contact'],
+    ],
+  },
+];
 
-          <div className="footer-links-column">
-            <h4>Quick Links</h4>
-            <ul>
-              <li><Link to="/request-service">Request a Mechanic</Link></li>
-              <li><Link to="/spare-parts">Shop Spare Parts</Link></li>
-              <li><Link to="/download-app">Download The App</Link></li>
-              <li><Link to="/support">Support & FAQ</Link></li>
-              <li><Link to="/auth">Become a Partner</Link></li>
-            </ul>
-          </div>
-
-          <div className="footer-links-column">
-            <h4>Company</h4>
-            <ul>
-              <li><Link to="/">Home</Link></li>
-              <li><Link to="/about">About Us</Link></li>
-              <li><Link to="/careers">Careers</Link></li>
-              <li><Link to="/privacy">Privacy Policy</Link></li>
-              <li><Link to="/terms">Terms of Service</Link></li>
-            </ul>
-          </div>
-
-          <div className="footer-newsletter-column">
-            <h4>Stay Connected</h4>
-            <p>Get updates, special offers, and road safety tips delivered to your inbox.</p>
-            <form className="newsletter-form" onSubmit={(e) => {
-              e.preventDefault();
-              const input = e.currentTarget.querySelector('.newsletter-input');
-              const email = input?.value?.trim();
-              if (!email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
-                showToast('Please enter a valid email address', 'error');
-                return;
-              }
-              showToast('Subscribed successfully!', 'success');
-              input.value = '';
-            }}>
-              <input 
-                type="email" 
-                placeholder="Enter your email" 
-                className="newsletter-input"
-              />
-              <Button type="submit" variant="primary">Subscribe</Button>
-            </form>
-          </div>
-        </div>
-
-        <div className="footer-bottom">
-          <p>&copy; {new Date().getFullYear()} MechaSpare. All Rights Reserved. A worldwide service dedicated to keeping you moving.</p>
-        </div>
+const Footer = () => (
+  <footer className="site-footer">
+    <div className="hazard-band" role="presentation" />
+    <div className="site-footer__inner">
+      <div className="site-footer__brand">
+        <Link to="/" className="site-footer__logo">
+          <img src={logo} alt="" width="34" height="34" loading="lazy" decoding="async" />
+          <span>MechaSpare</span>
+        </Link>
+        <p>Mechanics who come to you, and spare parts delivered across Pakistan.</p>
+        <ul className="site-footer__contact">
+          <li><Phone size={16} /> <a href={SITE.supportPhoneHref}>{SITE.supportPhone}</a></li>
+          <li><Mail size={16} /> <a href={`mailto:${SITE.supportEmail}`}>{SITE.supportEmail}</a></li>
+          <li><Clock size={16} /> {SITE.hours}</li>
+          <li><MapPin size={16} /> {SITE.city}</li>
+        </ul>
       </div>
-    </footer>
-  );
-};
+
+      {COLUMNS.map((col) => (
+        <nav key={col.title} className="site-footer__col" aria-label={col.title}>
+          <h2>{col.title}</h2>
+          <ul>
+            {col.links.map(([to, label]) => <li key={to}><Link to={to}>{label}</Link></li>)}
+          </ul>
+        </nav>
+      ))}
+    </div>
+
+    <div className="site-footer__bottom">
+      <span>© {new Date().getFullYear()} MechaSpare</span>
+      <nav aria-label="Legal">
+        <Link to="/privacy">Privacy</Link>
+        <Link to="/terms">Terms</Link>
+        <Link to="/cookie-policy">Cookies</Link>
+      </nav>
+    </div>
+  </footer>
+);
 
 export default Footer;

@@ -1,61 +1,37 @@
-// src/pages/mechanic/MechanicFormPages.scss
+// src/pages/mechanic/MechanicFormPages.scss (profile, support)
 
-@import '../../assets/styles/variables';
-@import './MechanicDashboardPage.scss'; // Inherit common widget styles
-
-// This shared stylesheet can be used by Profile, Support, etc.
 .mechanic-form-page {
+  display: grid;
+  gap: 1.25rem;
+  max-width: 980px;
+
+  .widget + .widget { margin-top: 0; }
+
   .form-grid {
     display: grid;
-    grid-template-columns: 2fr 1fr;
-    gap: 2rem;
-    align-items: flex-start;
+    grid-template-columns: minmax(0, 1.6fr) minmax(240px, 1fr);
+    gap: 1.25rem;
+    align-items: start;
+    @media (max-width: 900px) { grid-template-columns: 1fr; }
   }
 
-  // Styles for file inputs
-  .form-group {
-    margin-bottom: 1.5rem;
-
-    label {
-      display: block;
-      font-weight: 500;
-      margin-bottom: 0.5rem;
-    }
-
-    input[type="file"] {
-      display: block;
-      width: 100%;
-      padding: 0.75rem;
-      border: 1px solid $border-color;
-      border-radius: $border-radius;
-      font-size: 0.95rem;
-    }
-    
-    textarea {
-      display: block;
-      width: 100%;
-      padding: 0.75rem;
-      border: 1px solid $border-color;
-      border-radius: $border-radius;
-      font-size: 1rem;
-      font-family: inherit;
-      resize: vertical;
-    }
-  }
-
-  // Styles for the verification status card
-  .status-card {
-    text-align: center;
-
-    .icon-wrapper {
-      width: 60px;
-      height: 60px;
-      margin: 0 auto 1rem;
-    }
-    
-    p {
-      font-weight: 500;
-      color: $secondary-color;
-    }
-  }
+  form .btn { margin-top: 0.25rem; }
 }
+
+.mform__lead { margin-bottom: 1.1rem; color: var(--text-secondary); a { display: inline-flex; align-items: center; gap: 0.2rem; font-weight: 600; } }
+
+.status-indicator {
+  > div { padding: 0.9rem; border-radius: var(--radius-md); background: var(--bg-surface-secondary); }
+  p { color: var(--text-secondary); font-size: 0.92rem; }
+}
+
+.review-list { display: grid; }
+.review-item {
+  display: grid;
+  gap: 0.35rem;
+  padding: 1rem 0;
+  border-bottom: 1px solid var(--border-light);
+  &:last-child { border-bottom: 0; }
+  p { color: var(--text-secondary); }
+}
+.review-header { display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
