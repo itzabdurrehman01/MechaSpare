@@ -1,72 +1,142 @@
 // src/pages/mechanic/MechanicDashboardPage.js
 
-import React, { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom'; // ✅ Added useNavigate
+import React, { useState, useEffect } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import useAuth from '../../hooks/useAuth';
 import { motion } from 'framer-motion';
 import { DollarSign, Wrench, Star, CheckCircle, MapPin, Target } from 'lucide-react';
 import Button from '../../components/UI/Button';
 import JobOfferModal from '../../components/Mechanic/JobOfferModal';
 import { useToast } from '../../contexts/ToastContext';
+import { mechanicService } from '../../services/mechanicService';
+import LoadingSpinner from '../../components/UI/LoadingSpinner';
 import './MechanicDashboardPage.scss';
-
-// --- MOCK DATA ---
-const initialMockJobs = [
-    { id: 1, issue: 'Flat Tire', location: 'Gulberg, Lahore', distance: 2.5, offer: 1200 },
-    { id: 2, issue: 'Battery Dead', location: 'F-11, Islamabad', distance: 4.1, offer: 1500 },
-    { id: 3, issue: 'Engine Overheating', location: 'Clifton, Karachi', distance: 5.8, offer: 2500 },
-];
-
-const mockActiveJob = {
-    id: 99,
-    customer: 'Aisha Khan',
-    issue: 'Brake Noise',
-    status: 'En Route',
-};
-
-const mockWeeklyEarnings = [
-    { day: 'Mon', earnings: 3500 },
-    { day: 'Tue', earnings: 5200 },
-    { day: 'Wed', earnings: 4100 },
-    { day: 'Thu', earnings: 6800 },
-    { day: 'Fri', earnings: 7200 },
-    { day: 'Sat', earnings: 9500 },
-    { day: 'Sun', earnings: 8100 },
-];
 
 const MechanicDashboardPage = () => {
     const { user } = useAuth();
     const { showToast } = useToast();
-    const navigate = useNavigate(); // ✅ Initialize navigate
+    const navigate = useNavigate();
     const [isAvailable, setIsAvailable] = useState(true);
-    const [jobs, setJobs] = useState(initialMockJobs);
+    const [verificationStatus, setVerificationStatus] = useState(null);
+    
+    const [assignedJobs, setAssignedJobs] = useState([]);
+    const [activeJob, setActiveJob] = useState(null);
+    const [isLoading, setIsLoading] = useState(true);
 
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [selectedJob, setSelectedJob] = useState(null);
 
-    const todayEarnings = 4500;
-    const todayGoal = 5000;
-    const progress = Math.min((todayEarnings / todayGoal) * 100, 100);
-    const maxEarning = Math.max(...mockWeeklyEarnings.map(d => d.earnings));
+    const [stats, setStats] = useState({
+        todayEarnings: 0,
+        todayJobs: 0,
+        rating: 0,
+        completedJobs: 0
+    });
 
-    // --- NEW HANDLERS FOR JOB ACTIONS ---
+    const todayGoal = 5000;
+    const progress = Math.min((stats.todayEarnings / todayGoal) * 100, 100);
+
+    useEffect(() => {
+        const fetchData = async () => {
+            try {
+                setIsLoading(true);
+                
+                // Fetch stats
+                const statsData = await mechanicService.getEarnings();
+                setStats(prev => ({
+                    ...prev,
+                    todayEarnings: statsData.todayEarnings || 0,
+                    todayJobs: statsData.todayJobs || 0,
+                    rating: statsData.rating?.average || 0,
+                    completedJobs: statsData.completedJobs || 0
+                }));
+
+                // Availability and approval state come from the profile
+                try {
+                    const profile = await mechanicService.getProfile();
+                    const mech = profile?.mechanic || profile;
+                    if (mech?.availability) setIsAvailable(mech.availability.isAvailable !== false);
+                    if (mech?.verificationStatus) setVerificationStatus(mech.verificationStatus);
+                } catch (e) { /* profile is optional for the dashboard */ }
+
+                // Fetch assigned jobs (New Requests)
+                const assignedData = await mechanicService.getMechanicJobs('assigned');
+                setAssignedJobs(assignedData.jobs || []);
+
+                // Fetch active jobs (On the way, Arrived, In Progress)
+                const accepted = await mechanicService.getMechanicJobs('accepted');
+                const onTheWay = await mechanicService.getMechanicJobs('on_the_way');
+                const arrived = await mechanicService.getMechanicJobs('arrived');
+                const inProgress = await mechanicService.getMechanicJobs('in_progress');
+                
+                const active = [
+                    ...(accepted.jobs || []),
+                    ...(onTheWay.jobs || []), 
+                    ...(arrived.jobs || []), 
+                    ...(inProgress.jobs || [])
+                ].sort((a, b) => new Date(b.updatedAt) - new Date(a.updatedAt))[0]; // Get most recent active
+
+                setActiveJob(active || null);
+
+            } catch (error) {
+                console.error("Error fetching dashboard data:", error);
+                showToast("Failed to load dashboard data", "error");
+            } finally {
+                setIsLoading(false);
+            }
+        };
+
+        fetchData();
+    }, [showToast]);
+
     const handleJobClick = (job) => {
         setSelectedJob(job);
         setIsModalOpen(true);
     };
 
-    const handleAcceptJob = (jobId) => {
-        showToast(`Job #${jobId} accepted! Navigating to job details...`, 'success');
-        setJobs(prevJobs => prevJobs.filter(j => j.id !== jobId));
-
-        // ✅ Redirect mechanic to job details
-        navigate(`/mechanic/job/${jobId}`);
+    const handleAcceptJob = async (jobId) => {
+        // The customer booked this mechanic; accepting confirms the job at the agreed price.
+        try {
+            await mechanicService.acceptJob(jobId);
+            setIsModalOpen(false);
+            showToast('Job accepted. Head to the customer when ready.', 'success');
+            navigate(`/mechanic/job/${jobId}`);
+        } catch (error) {
+            showToast(error.message, 'error');
+        }
     };
 
-    const handleCounterOffer = (jobId, offer) => {
-        showToast(`Counter-offer of PKR ${offer} sent for job #${jobId}!`, 'info');
-        setJobs(prevJobs => prevJobs.filter(j => j.id !== jobId));
+    const handleAvailabilityToggle = async () => {
+        const next = !isAvailable;
+        setIsAvailable(next); // optimistic
+        try {
+            await mechanicService.updateAvailability(next);
+            showToast(next ? 'You are now available for jobs' : 'You are offline', 'info');
+        } catch (error) {
+            setIsAvailable(!next);
+            showToast(error.message, 'error');
+        }
     };
+
+    const handleCounterOffer = async (jobId, offer) => {
+        try {
+            await mechanicService.counterOfferJob(jobId, offer);
+            showToast(`Counter offer of PKR ${offer} sent!`, 'success');
+            setIsModalOpen(false);
+            // Refresh jobs
+            // fetchData(); // Ideally we should refactor fetchData to be callable here, or just update local state
+            setAssignedJobs(prev => prev.map(job => 
+                job._id === jobId 
+                ? { ...job, pricing: { ...job.pricing, mechanicPrice: offer } } 
+                : job
+            ));
+        } catch (error) {
+            console.error("Counter offer error:", error);
+            showToast(error.message || "Failed to send counter offer", 'error');
+        }
+    };
+
+    if (isLoading) return <LoadingSpinner />;
 
     return (
         <div className="mechanic-dashboard-page">
@@ -82,7 +152,7 @@ const MechanicDashboardPage = () => {
                         <input 
                             type="checkbox" 
                             checked={isAvailable} 
-                            onChange={() => setIsAvailable(!isAvailable)} 
+                            onChange={handleAvailabilityToggle} 
                         />
                         <span className="slider"></span>
                     </label>
@@ -90,107 +160,123 @@ const MechanicDashboardPage = () => {
                 </div>
             </div>
 
+            {verificationStatus && verificationStatus !== 'approved' && (
+                <div className={`verification-banner verification-banner--${verificationStatus}`} role="status">
+                    {verificationStatus === 'pending'
+                        ? 'Your profile is waiting for admin approval. Customers will see you and you can bid on jobs once it is approved.'
+                        : 'Your profile was not approved. Update your details in Profile or contact support.'}
+                </div>
+            )}
+
             {/* --- KPI STATS CARDS --- */}
             <div className="dashboard-stats">
                 <div className="stat-card">
                     <div className="icon-wrapper"><DollarSign /></div>
-                    <div className="stat-info"><h4>Today's Earnings</h4><p>PKR {todayEarnings.toLocaleString()}</p></div>
+                    <div className="stat-info"><h4>Today's Earnings</h4><p>PKR {stats.todayEarnings.toLocaleString()}</p></div>
                 </div>
                 <div className="stat-card">
                     <div className="icon-wrapper"><Wrench /></div>
-                    <div className="stat-info"><h4>Jobs Today</h4><p>3</p></div>
+                    <div className="stat-info"><h4>Jobs Today</h4><p>{stats.todayJobs}</p></div>
                 </div>
                 <div className="stat-card">
                     <div className="icon-wrapper"><Star /></div>
-                    <div className="stat-info"><h4>Your Rating</h4><p>4.9 ★</p></div>
+                    <div className="stat-info"><h4>Rating</h4><p>{stats.rating.toFixed(1)}</p></div>
                 </div>
-                 <div className="stat-card">
+                <div className="stat-card">
                     <div className="icon-wrapper"><CheckCircle /></div>
-                    <div className="stat-info"><h4>Acceptance Rate</h4><p>92%</p></div>
+                    <div className="stat-info"><h4>All-time Jobs</h4><p>{stats.completedJobs}</p></div>
                 </div>
             </div>
 
-            {/* --- DAILY GOAL PROGRESS --- */}
-            <div className="daily-goal widget">
-                <h3><Target size={18}/> Daily Goal</h3>
-                <p>Goal: PKR {todayGoal.toLocaleString()}</p>
-                <div className="goal-progress-bar">
-                    <div 
-                        className="goal-progress-fill" 
-                        style={{ width: `${progress}%` }}
-                    ></div>
-                </div>
-                <p className="goal-status">
-                    {todayEarnings >= todayGoal 
-                        ? "🎉 Goal Achieved!" 
-                        : `You’re at ${progress.toFixed(0)}% of your goal.`}
-                </p>
-            </div>
+            <div className="dashboard-content-grid">
+                
+                {/* --- LEFT COLUMN: JOB LIST --- */}
+                <div className="jobs-column">
+                    <div className="section-header">
+                        <h3>New Job Requests</h3>
+                        <Link to="/mechanic/jobs" className="view-all">View All</Link>
+                    </div>
 
-            {/* --- MAIN DASHBOARD GRID --- */}
-            <div className="dashboard-grid">
-                <div className="main-column">
-                    <div className="widget job-feed">
-                        <h3>Live Job Feed</h3>
-                        <div className="job-list">
-                            {jobs.map(job => (
+                    <div className="job-list">
+                        {assignedJobs.length === 0 ? (
+                            <p className="no-data">No new job requests at the moment.</p>
+                        ) : (
+                            assignedJobs.map(job => (
                                 <motion.div 
-                                    key={job.id} 
-                                    className="job-card" 
-                                    whileHover={{ scale: 1.02, zIndex: 2 }}
+                                    key={job._id} 
+                                    className="job-card"
+                                    whileHover={{ scale: 1.02 }}
                                     onClick={() => handleJobClick(job)}
                                 >
-                                    <div className="job-card-map-placeholder"></div>
-                                    <div className="job-card-details">
-                                        <h4>{job.issue}</h4>
-                                        <p><MapPin size={14} /> {job.location} ({job.distance} km away)</p>
-                                        <div className="job-offer">
-                                            <span>Customer Offer</span>
-                                            <strong>PKR {job.offer.toLocaleString()}</strong>
-                                        </div>
+                                    <div className="job-card-header">
+                                        <span className="issue-badge">{job.issue}</span>
+                                        <span className="price-tag">PKR {job.pricing?.customerOffer}</span>
                                     </div>
+                                    <div className="job-card-body">
+                                        <p className="location"><MapPin size={14}/> {job.customer?.location?.address || "Location shared"}</p>
+                                        <p className="distance"><Target size={14}/> {job.distance || "N/A"} km away</p>
+                                    </div>
+                                    <Button size="small" variant="primary" onClick={(e) => {
+                                        e.stopPropagation();
+                                        handleAcceptJob(job._id);
+                                    }}>View Details</Button>
                                 </motion.div>
-                            ))}
-                             {jobs.length === 0 && <p className="no-jobs">No new jobs in your area right now.</p>}
-                        </div>
+                            ))
+                        )}
                     </div>
                 </div>
 
-                <div className="side-column">
-                    <div className="widget active-job">
-                        <h3>Active Job</h3>
-                        <p><strong>Customer:</strong> {mockActiveJob.customer}</p>
-                        <p><strong>Issue:</strong> {mockActiveJob.issue}</p>
-                        <p><strong>Status:</strong> <span className="status-badge">{mockActiveJob.status}</span></p>
-                        <Link to={`/mechanic/job/${mockActiveJob.id}`}>
-                            <Button fullWidth>View Details</Button>
-                        </Link>
+                {/* --- RIGHT COLUMN: ACTIVE JOB & GOALS --- */}
+                <div className="sidebar-column">
+                    
+                    {/* ACTIVE JOB WIDGET */}
+                    <div className="active-job-widget">
+                        <h3>Current Active Job</h3>
+                        {activeJob ? (
+                            <div className="active-job-card">
+                                <div className="active-job-header">
+                                    <div className="customer-info">
+                                        <h4>{activeJob.customer?.name}</h4>
+                                        <span className="status">{activeJob.status.replace('_', ' ')}</span>
+                                    </div>
+                                    <div className="job-actions">
+                                        <Button size="small" onClick={() => navigate(`/mechanic/job/${activeJob._id}`)}>Resume</Button>
+                                    </div>
+                                </div>
+                                <div className="active-job-details">
+                                    <p><strong>Vehicle:</strong> {activeJob.vehicle?.make} {activeJob.vehicle?.model}</p>
+                                    <p><strong>Issue:</strong> {activeJob.issue}</p>
+                                </div>
+                            </div>
+                        ) : (
+                            <div className="no-active-job">
+                                <p>You have no active jobs right now.</p>
+                            </div>
+                        )}
                     </div>
 
-                    <div className="widget performance-summary">
-                        <h3>Weekly Earnings</h3>
-                        <div className="chart-container">
-                            {mockWeeklyEarnings.map(day => (
-                                <div key={day.day} className="chart-bar-wrapper">
-                                    <div 
-                                        className="chart-bar" 
-                                        style={{ height: `${(day.earnings / maxEarning) * 100}%` }}
-                                        title={`PKR ${day.earnings.toLocaleString()}`}
-                                    ></div>
-                                    <span className="chart-label">{day.day}</span>
-                                </div>
-                            ))}
+                    {/* EARNINGS GOAL WIDGET */}
+                    <div className="earnings-goal-widget">
+                        <h3>Daily Goal</h3>
+                        <div className="goal-progress">
+                            <div className="progress-bar">
+                                <div className="progress-fill" style={{ width: `${progress}%` }}></div>
+                            </div>
+                            <div className="goal-labels">
+                                <span>PKR {stats.todayEarnings}</span>
+                                <span>Goal: {todayGoal}</span>
+                            </div>
                         </div>
                     </div>
                 </div>
             </div>
 
-            {/* --- RENDER THE MODAL --- */}
-            <JobOfferModal
-                isOpen={isModalOpen}
-                onClose={() => setIsModalOpen(false)}
+            {/* JOB OFFER MODAL */}
+            <JobOfferModal 
+                isOpen={isModalOpen} 
+                onClose={() => setIsModalOpen(false)} 
                 job={selectedJob}
-                onAccept={handleAcceptJob}
+                onAccept={() => handleAcceptJob(selectedJob._id)}
                 onCounter={handleCounterOffer}
             />
         </div>

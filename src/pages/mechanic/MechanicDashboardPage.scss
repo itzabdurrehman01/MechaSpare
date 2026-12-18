@@ -34,7 +34,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    background: lighten($primary-color, 40%);
+    background: var(--primary-light);
     color: $primary-color;
   }
 
@@ -126,7 +126,7 @@
 .active-job {
   p { margin: 0 0 1rem; }
   .status-badge {
-    background: lighten($accent-color, 35%);
+    background: var(--status-warning-bg);
     color: $accent-color;
     padding: 0.25rem 0.75rem;
     border-radius: 50px;
@@ -149,10 +149,10 @@
 .chart-bar {
   width: 70%;
   margin: 0 auto;
-  background: linear-gradient(to top, $primary-color, lighten($primary-color, 20%));
+  background: linear-gradient(to top, var(--primary), var(--primary-lighter));
   border-radius: 5px 5px 0 0;
   transition: all 0.3s ease;
-  &:hover { background: linear-gradient(to top, $primary-hover-color, lighten($primary-hover-color, 20%)); }
+  &:hover { background: linear-gradient(to top, var(--primary-hover), var(--primary)); }
 }
 .chart-label {
   display: block;
@@ -160,4 +160,14 @@
   font-size: 0.8rem;
   font-weight: 500;
   color: $secondary-color;
+}
+.verification-banner {
+  margin: 0 0 1.5rem;
+  padding: 0.875rem 1.125rem;
+  border-radius: var(--radius-md, 10px);
+  border: 1px solid;
+  font-weight: 500;
+
+  &--pending { background: #fff8e1; border-color: #ffe08a; color: #7a5b00; }
+  &--rejected { background: #fdecea; border-color: #f5c2bd; color: #8a1f17; }
 }

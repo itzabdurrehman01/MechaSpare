@@ -9,6 +9,7 @@ import InteractiveMap from '../components/Map/InteractiveMap';
 import SideRequestPanel from '../components/ServiceRequest/SideRequestPanel';
 import LoadingSpinner from '../components/UI/LoadingSpinner';
 import MechanicProfileModal from '../components/Mechanic/MechanicProfileModal';
+import { calculateDistance } from '../utils/helpers';
 import './RequestServicePage.scss';
 
 const RequestServicePage = () => {
@@ -22,6 +23,7 @@ const RequestServicePage = () => {
     const [nearbyMechanics, setNearbyMechanics] = useState([]);
     const [selectedMechanic, setSelectedMechanic] = useState(null);
     const [isLoading, setIsLoading] = useState(false);
+    const [serviceRequestId, setServiceRequestId] = useState(null);
     
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [modalMechanic, setModalMechanic] = useState(null);
@@ -40,6 +42,47 @@ const RequestServicePage = () => {
             showToast("Could not get your location. Please enable location services.", 'error');
         }
     }, [location, showToast]);
+
+    // Polling for bids
+    useEffect(() => {
+        let interval;
+        if (step === 3 && serviceRequestId) {
+            const fetchBids = async () => {
+                try {
+                    const service = await mechanicService.getServiceStatus(serviceRequestId);
+                    if (service.bids && service.bids.length > 0) {
+                        const formattedMechanics = service.bids.filter(bid => bid.mechanic?.user && bid.status !== 'rejected').map(bid => {
+                            // The app stores coordinates as [lat, lng].
+                            const coords = bid.mechanic?.user?.location?.coordinates;
+                            const distanceKm = Array.isArray(coords) && coords.length === 2
+                                ? calculateDistance(requestLocation.lat, requestLocation.lng, coords[0], coords[1])
+                                : 0;
+
+                            return {
+                                id: bid.mechanic._id,
+                                name: bid.mechanic.user.name,
+                                phone: bid.mechanic.user.phone,
+                                avatar: bid.mechanic.user.avatar,
+                                rating: bid.mechanic.rating?.average || 0,
+                                location: bid.mechanic.user.location,
+                                eta: Math.round(distanceKm * 2) + 5, // Rough estimate
+                                distance: distanceKm.toFixed(1),
+                                finalPrice: bid.price,
+                                status: bid.price <= formData.offer ? 'accepted' : 'counter-offer'
+                            };
+                        });
+                        setNearbyMechanics(formattedMechanics);
+                    }
+                } catch (err) {
+                    console.error("Error polling bids:", err);
+                }
+            };
+
+            fetchBids(); // Initial fetch
+            interval = setInterval(fetchBids, 3000); // Poll every 3 seconds
+        }
+        return () => clearInterval(interval);
+    }, [step, serviceRequestId, requestLocation, formData.offer]);
 
     const handleStepChange = (nextStep, locationType) => {
       if (locationType === 'current') {
@@ -66,13 +109,20 @@ const RequestServicePage = () => {
             return;
         }
         setIsLoading(true);
-        setStep(2);
         try {
-            const mechanics = await mechanicService.getNearbyMechanics(requestLocation, formData.offer);
-            setNearbyMechanics(mechanics);
+             // Create Service Request (Broadcast)
+             const service = await mechanicService.requestService({
+                ...formData,
+                location: requestLocation,
+                offer: formData.offer
+            });
+            setServiceRequestId(service._id);
+            setNearbyMechanics([]); // Clear previous results
+            setStep(3);
+            showToast("Request sent! Waiting for mechanics...", 'success');
         } catch (err) {
-            showToast("An error occurred. Please try again.", 'error');
-            setStep(1);
+            console.error("Error creating request:", err);
+            showToast(err.message || "An error occurred. Please try again.", 'error');
         } finally {
             setIsLoading(false);
         }
@@ -86,16 +136,15 @@ const RequestServicePage = () => {
     const handleConfirmRequest = async () => {
         setIsLoading(true);
         try {
-            const service = await mechanicService.requestService({
-                ...formData,
-                location: requestLocation,
-                mechanicId: selectedMechanic.id,
-                finalPrice: selectedMechanic.finalPrice,
-            });
+            const service = await mechanicService.assignMechanic(
+                serviceRequestId,
+                selectedMechanic.id,
+                selectedMechanic.finalPrice,
+            );
             showToast(`Booking confirmed with ${selectedMechanic.name}!`, 'success');
-            navigate(`/track/${service.id}`);
+            navigate(`/track/${service._id}`);
         } catch (err) {
-            showToast("Failed to send request. Please try again.", 'error');
+            showToast(err.message || "Failed to confirm booking. Please try again.", 'error');
             setIsLoading(false);
         }
     };

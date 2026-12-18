@@ -70,4 +70,4 @@ const SettingsPage = () => {
     );
 };
 
-export default ProfilePage;
+export default SettingsPage;

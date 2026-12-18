@@ -57,7 +57,7 @@ const MechanicLayout = () => {
         <div className="mechanic-portal">
             <aside className="mechanic-sidebar">
                 <div className="sidebar-header">
-                    <img src={logo} alt="MechaLink Logo" />
+                    <img src={logo} alt="MechaSpare Logo" />
                     <span>Mechanic Portal</span>
                 </div>
                 <nav className="sidebar-nav">

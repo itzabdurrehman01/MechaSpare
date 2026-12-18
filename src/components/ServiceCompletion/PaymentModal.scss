@@ -39,12 +39,67 @@
     display: flex;
     align-items: center;
     gap: 0.75rem;
-    background: lighten($success-color, 45%);
-    color: darken($success-color, 15%);
+    background: var(--status-success-bg);
+    color: var(--status-success);
     padding: 1rem;
     border-radius: $border-radius;
     margin-bottom: 2rem;
     font-size: 0.9rem;
     font-weight: 500;
+  }
+}
+.payment-modal {
+  .payment-methods {
+    display: grid;
+    gap: 0.75rem;
+    margin-bottom: 1.25rem;
+  }
+
+  .payment-method {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.875rem;
+    width: 100%;
+    text-align: left;
+    padding: 1rem;
+    border: 1.5px solid $border-color;
+    border-radius: $border-radius;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+    transition: border-color 0.15s ease, background 0.15s ease;
+
+    svg { flex-shrink: 0; margin-top: 2px; color: $secondary-color; }
+    span { display: flex; flex-direction: column; gap: 0.2rem; }
+    small { color: $secondary-color; font-size: 0.85rem; }
+
+    &:hover { border-color: $primary-color; }
+    &:focus-visible { outline: 2px solid $primary-color; outline-offset: 2px; }
+
+    &--active {
+      border-color: $primary-color;
+      background: color-mix(in srgb, var(--primary) 6%, transparent);
+      svg { color: $primary-color; }
+    }
+  }
+
+  .payment-reference {
+    display: block;
+    margin-bottom: 1.25rem;
+
+    input {
+      width: 100%;
+      padding: 0.75rem 1rem;
+      border: 1px solid $border-color;
+      border-radius: $border-radius;
+      font: inherit;
+    }
+  }
+
+  .payment-error {
+    color: var(--status-error, #c0392b);
+    font-size: 0.9rem;
+    margin: 0 0 1rem;
   }
 }

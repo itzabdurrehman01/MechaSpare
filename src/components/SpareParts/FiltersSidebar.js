@@ -1,7 +1,7 @@
 // src/components/SpareParts/FiltersSidebar.js
 
 import React from 'react';
-import { Search } from 'lucide-react';
+import { Search, Mic } from 'lucide-react';
 import Button from '../UI/Button';
 import './FiltersSidebar.scss';
 
@@ -14,17 +14,43 @@ const FiltersSidebar = ({ filters, onFilterChange }) => {
     onFilterChange({ ...filters, [e.target.name]: e.target.value });
   };
 
+  const startVoiceSearch = () => {
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SpeechRecognition) {
+      alert("Voice search is not supported in this browser.");
+      return;
+    }
+    
+    const recognition = new SpeechRecognition();
+    recognition.lang = 'en-US';
+    recognition.onresult = (event) => {
+      const transcript = event.results[0][0].transcript;
+      onFilterChange({ ...filters, searchQuery: transcript });
+    };
+    recognition.onerror = (event) => {
+        console.error("Voice search error", event);
+    }
+    recognition.start();
+  };
+
   return (
     <aside className="filters-sidebar">
       <div className="filter-group">
         <div className="input-group search-group">
-          <Search />
+          <Search className="search-icon" />
           <input 
             type="text" 
             name="searchQuery"
             placeholder="Search by part name..." 
             value={filters.searchQuery || ''}
             onChange={handleInputChange}
+          />
+          <Mic 
+            className="mic-icon" 
+            onClick={startVoiceSearch} 
+            size={18} 
+            style={{ cursor: 'pointer', marginLeft: '5px' }} 
+            title="Voice Search"
           />
         </div>
       </div>

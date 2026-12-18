@@ -53,7 +53,7 @@
       border-bottom: none;
     }
     &:hover {
-      background-color: lighten($light-color, 2%);
+      background-color: var(--bg-tertiary);
     }
   }
 
@@ -103,7 +103,9 @@
 }
 
 .error-state {
-  background-color: lighten($danger-color, 38%);
-  color: darken($danger-color, 10%);
-  border-color: lighten($danger-color, 25%);
+  background-color: var(--status-danger-bg);
+  color: var(--status-danger);
+  border-color: var(--status-danger);
+  
+  .empty-icon { color: var(--status-danger); }
 }

@@ -1,97 +1,132 @@
 // src/components/UI/Button.scss
-@import '../../assets/styles/variables';
-
-@import '../../assets/styles/variables';
 
 .btn {
-  // ... (keep all existing styles)
-  font-family: $font-family-base;
-  display: inline-flex; // For aligning icons and text
+  position: relative;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 0.5rem; // Space between icon and text
-
-  // New size classes
-  &.btn-normal {
-    padding: 0.75rem 1.5rem;
-    font-size: 1rem;
-  }
-
-  &.btn-large {
-    padding: 1rem 2.5rem;
-    font-size: 1.1rem;
-    font-weight: 600;
-  }
-
-  &:hover {
-    transform: translateY(-2px); // Lifts the button
-    box-shadow: 0 6px 12px rgba(0,0,0,0.1); // Increases the shadow
+  gap: 0.5rem;
+  border: none;
+  border-radius: var(--radius-md);
+  font-weight: 600;
+  font-family: inherit;
+  cursor: pointer;
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  text-decoration: none;
+  outline: none;
+  user-select: none;
+  white-space: nowrap;
+  
+  // Focus styles
+  &:focus-visible {
+    box-shadow: 0 0 0 3px var(--primary-light), 0 0 0 1px var(--primary);
   }
   
-  &.btn-small {
-    padding: 0.5rem 1rem;
-    font-size: 0.9rem;
-    font-weight: 500;
-  }
-  
-  &:disabled {
-    opacity: 0.65;
+  // Disabled state
+  &--disabled {
+    opacity: 0.5;
     cursor: not-allowed;
-    transform: translateY(0);
-    box-shadow: 0 2px 4px rgba(0,0,0,0.07);
+    filter: grayscale(1);
   }
-
-  &-primary {
-    color: $white-color;
-    background-color: $primary-color;
-    border-color: $primary-color;
-    &:hover {
-      background-color: $primary-hover-color;
-      border-color: $primary-hover-color;
-    }
-  }
-
-  &-secondary {
-    color: $white-color;
-    background-color: $secondary-color;
-    border-color: $secondary-color;
-     &:hover {
-      background-color: $secondary-hover-color;
-      border-color: $secondary-hover-color;
-    }
-  }
-
-  &-danger {
-      color: $white-color;
-      background-color: $danger-color;
-      border-color: $danger-color;
-  }
-
-  &-fullwidth {
+  
+  // Full width
+  &--full-width {
     width: 100%;
+    display: flex;
   }
-
-  &-outline {
-    color: $primary-color;
+  
+  // Size variants
+  &--small {
+    padding: 0.375rem 0.875rem;
+    font-size: 0.875rem;
+    height: 32px;
+  }
+  
+  &--medium {
+    padding: 0.5rem 1.25rem;
+    font-size: 0.95rem;
+    height: 40px;
+  }
+  
+  &--large {
+    padding: 0.75rem 2rem;
+    font-size: 1.125rem;
+    height: 48px;
+  }
+  
+  // Variants
+  &--primary {
+    background-color: var(--primary);
+    color: var(--text-inverse);
+    box-shadow: var(--shadow-sm);
+    
+    &:hover:not(.btn--disabled) {
+      background-color: var(--primary-hover);
+      box-shadow: var(--shadow-md);
+    }
+  }
+  
+  &--secondary {
     background-color: transparent;
-    border-color: $primary-color;
-    box-shadow: none;
-
-    &:hover {
-      color: $white-color;
-      background-color: $primary-color;
-      border-color: $primary-color;
+    color: var(--text-primary);
+    border: 1px solid var(--border-medium);
+    box-shadow: var(--shadow-sm);
+    
+    &:hover:not(.btn--disabled) {
+      background-color: var(--bg-surface-secondary);
+      border-color: var(--text-tertiary);
+    }
+    
+    [data-theme='dark'] & {
+      border-color: var(--border-light);
+      &:hover:not(.btn--disabled) {
+        background-color: var(--slate-800);
+      }
+    }
+  }
+  
+  &--ghost {
+    background-color: transparent;
+    color: var(--text-secondary);
+    
+    &:hover:not(.btn--disabled) {
+      background-color: var(--bg-surface-secondary);
+      color: var(--text-primary);
+    }
+  }
+  
+  &--special {
+    background: linear-gradient(135deg, var(--primary) 0%, var(--accent) 100%);
+    color: white;
+    box-shadow: var(--shadow-glow);
+    border: none;
+    
+    &:hover:not(.btn--disabled) {
+      filter: brightness(1.1);
+      box-shadow: 0 0 30px rgba(37, 99, 235, 0.4);
+    }
+  }
+  
+  &--danger {
+    background-color: var(--status-danger);
+    color: white;
+    
+    &:hover:not(.btn--disabled) {
+      filter: brightness(0.9);
+      box-shadow: 0 4px 12px rgba(239, 68, 68, 0.3);
     }
   }
 
-   &-success {
-    background-color: $success-color;
-    color: $white-color;
-    border-color: $success-color;
+  // Icons
+  &__icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
 
-    &:hover {
-      background-color: darken($success-color, 8%);
-      border-color: darken($success-color, 8%);
-    }
+  // Spinner
+  &__spinner {
+    display: flex;
+    align-items: center;
   }
 }

@@ -12,14 +12,39 @@
     <meta name="theme-color" content="#000000" />
     <meta
       name="description"
-      content="Web site created using create-react-app"
+      content="MechaSpare - On-Demand Mechanic & Spare Parts Platform"
     />
+    <meta property="og:title" content="MechaSpare | On-Demand Mechanic & Spare Parts" />
+    <meta property="og:description" content="Request a mechanic instantly, track service live, and shop trusted spare parts." />
+    <meta property="og:type" content="website" />
+    <meta property="og:image" content="%PUBLIC_URL%/logo.PNG" />
+    <meta property="og:url" content="https://www.mechaspare.example" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="MechaSpare | On-Demand Mechanic & Spare Parts" />
+    <meta name="twitter:description" content="Request a mechanic instantly, track service live, and shop trusted spare parts." />
+    <meta name="twitter:image" content="%PUBLIC_URL%/logo.PNG" />
+    <link rel="canonical" href="https://www.mechaspare.example/" />
     <link rel="apple-touch-icon" href="%PUBLIC_URL%/logo.PNG" />
     <!--
       manifest.json provides metadata used when your web app is installed on a
       user's mobile device or desktop. See https://developers.google.com/web/fundamentals/web-app-manifest/
     -->
     <link rel="manifest" href="%PUBLIC_URL%/manifest.json" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "Organization",
+        "url": "https://www.mechaspare.example",
+        "name": "MechaSpare",
+        "logo": "%PUBLIC_URL%/logo.PNG",
+        "sameAs": [
+          "https://www.facebook.com/mechaspare",
+          "https://www.twitter.com/mechaspare",
+          "https://www.instagram.com/mechaspare",
+          "https://www.linkedin.com/company/mechaspare"
+        ]
+      }
+    </script>
     <!--
       Notice the use of %PUBLIC_URL% in the tags above.
       It will be replaced with the URL of the `public` folder during the build.
@@ -29,9 +54,10 @@
       work correctly both with client-side routing and a non-root public URL.
       Learn how to configure a non-root public URL by running `npm run build`.
     -->
-    <title>MechaLink</title>
+    <title>MechaSpare</title>
   </head>
   <body>
+    <a href="#main-content" style="position:absolute;left:-1000px;top:-1000px;">Skip to content</a>
     <noscript>You need to enable JavaScript to run this app.</noscript>
     <div id="root"></div>
     <!--

@@ -65,14 +65,14 @@
   }
 
   &.accepted {
-    background-color: lighten($success-color, 40%);
-    span { color: darken($success-color, 10%); }
+    background-color: var(--status-success-bg);
+    span { color: var(--status-success); }
     strong { color: $success-color; }
   }
 
   &.counter {
-    background-color: lighten($accent-color, 40%);
-    span { color: darken($accent-color, 20%); }
+    background-color: var(--status-warning-bg);
+    span { color: var(--accent); }
     strong { color: $accent-color; }
   }
 }

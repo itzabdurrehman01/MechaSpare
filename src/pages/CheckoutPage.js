@@ -1,9 +1,10 @@
 // src/pages/CheckoutPage.js
 
-import React from 'react';
+import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useCartStore } from '../stores/cartStore';
 import { useToast } from '../contexts/ToastContext';
+import { orderService } from '../services/orderService';
 import Button from '../components/UI/Button';
 import InputField from '../components/UI/InputField';
 import { Lock } from 'lucide-react';
@@ -13,16 +14,75 @@ const CheckoutPage = () => {
     const { items, clearCart } = useCartStore();
     const navigate = useNavigate();
     const { showToast } = useToast();
+    const [isLoading, setIsLoading] = useState(false);
+    const [formData, setFormData] = useState({
+        fullName: '',
+        address: '',
+        city: '',
+        phone: ''
+    });
 
-    const subtotal = items.reduce((total, item) => total + (item.price * item.quantity), 0);
+    const subtotal = items.reduce((total, item) => total + ((item.price || 0) * (item.quantity || 1)), 0);
     const shipping = subtotal > 0 ? 500 : 0;
     const total = subtotal + shipping;
 
-    const handlePlaceOrder = (e) => {
+    const handleInputChange = (e) => {
+        const { name, value } = e.target;
+        setFormData(prev => ({ ...prev, [name]: value }));
+    };
+
+    const handlePlaceOrder = async (e) => {
         e.preventDefault();
-        showToast("Order placed successfully! Thank you for your purchase.", 'success');
-        clearCart();
-        navigate('/history'); // Redirect to a "My Orders" page in the future
+        
+        // Validation
+        if (!formData.fullName || !formData.address || !formData.city || !formData.phone) {
+            showToast('Please fill in all shipping information', 'error');
+            return;
+        }
+
+        if (items.length === 0) {
+            showToast('Your cart is empty', 'error');
+            return;
+        }
+
+        setIsLoading(true);
+
+        try {
+            // Prepare order data
+            const orderItems = items.map(item => ({
+                part: item.part || item._id || item.id,
+                quantity: item.quantity || 1
+            }));
+
+            const shippingAddress = {
+                fullName: formData.fullName,
+                addressLine1: formData.address,
+                city: formData.city,
+                province: formData.province || 'Punjab', // Default province
+                phone: formData.phone
+            };
+
+            const orderData = {
+                items: orderItems,
+                shippingAddress,
+                notes: 'Payment method: Cash on delivery'
+            };
+
+            // Create order
+            await orderService.createOrder(orderData);
+            
+            showToast("Order placed successfully! Thank you for your purchase.", 'success');
+            await clearCart();
+            
+            // Redirect to order confirmation or history
+            setTimeout(() => {
+                navigate('/history');
+            }, 1500);
+        } catch (error) {
+            showToast(error.message || 'Failed to place order. Please try again.', 'error');
+        } finally {
+            setIsLoading(false);
+        }
     };
 
     return (
@@ -34,30 +94,54 @@ const CheckoutPage = () => {
                 <form className="checkout-form" onSubmit={handlePlaceOrder}>
                     <section>
                         <h3>Shipping Information</h3>
-                        <InputField label="Full Name" name="fullName" required />
-                        <InputField label="Address" name="address" required />
-                        <InputField label="City" name="city" required />
-                        <InputField label="Phone Number" name="phone" type="tel" required />
+                        <InputField 
+                            label="Full Name" 
+                            name="fullName" 
+                            value={formData.fullName}
+                            onChange={handleInputChange}
+                            required 
+                        />
+                        <InputField 
+                            label="Address" 
+                            name="address" 
+                            value={formData.address}
+                            onChange={handleInputChange}
+                            required 
+                        />
+                        <InputField 
+                            label="City" 
+                            name="city" 
+                            value={formData.city}
+                            onChange={handleInputChange}
+                            required 
+                        />
+                        <InputField 
+                            label="Phone Number" 
+                            name="phone" 
+                            type="tel" 
+                            value={formData.phone}
+                            onChange={handleInputChange}
+                            required 
+                        />
                     </section>
                      <section>
-                        <h3>Payment Details</h3>
-                        <p className="secure-checkout-info"><Lock size={14}/> This is a secure 256-bit SSL encrypted payment.</p>
-                        <InputField label="Card Number" name="cardNumber" placeholder="0000 0000 0000 0000" required />
-                        <div className="form-row">
-                            <InputField label="Expiry Date" name="expiry" placeholder="MM / YY" required />
-                            <InputField label="CVC" name="cvc" placeholder="123" required />
+                        <h3>Payment</h3>
+                        <div className="payment-option payment-option--selected">
+                            <strong>Cash on delivery</strong>
+                            <span>Pay PKR {total.toLocaleString()} in cash when your parts arrive. No card details needed.</span>
                         </div>
+                        <p className="secure-checkout-info"><Lock size={14}/> Your order is confirmed now; you only pay on delivery.</p>
                     </section>
                 </form>
                 <div className="order-summary">
                     <h3>Your Order</h3>
                     <div className="summary-items">
-                        {items.map(item => (
-                            <div key={item.id} className="summary-item">
-                                <img src={item.image} alt={item.name} />
+                        {items.map((item, index) => (
+                            <div key={item.id || item._id || index} className="summary-item">
+                                <img src={item.image || item.images?.[0]} alt={item.name} />
                                 <div className="summary-item-details">
-                                  <span className="item-name">{item.name} (x{item.quantity})</span>
-                                  <span className="item-price">PKR {(item.price * item.quantity).toLocaleString()}</span>
+                                  <span className="item-name">{item.name} (x{item.quantity || 1})</span>
+                                  <span className="item-price">PKR {((item.price || 0) * (item.quantity || 1)).toLocaleString()}</span>
                                 </div>
                             </div>
                         ))}
@@ -65,7 +149,15 @@ const CheckoutPage = () => {
                     <div className="summary-row"><span>Subtotal</span><span>PKR {subtotal.toLocaleString()}</span></div>
                     <div className="summary-row"><span>Shipping</span><span>PKR {shipping.toLocaleString()}</span></div>
                     <div className="summary-total"><span>Total</span><strong>PKR {total.toLocaleString()}</strong></div>
-                    <Button fullWidth size="large" onClick={handlePlaceOrder}>Place Order</Button>
+                    <Button 
+                        fullWidth 
+                        size="large" 
+                        onClick={handlePlaceOrder}
+                        disabled={isLoading || items.length === 0}
+                        loading={isLoading}
+                    >
+                        {isLoading ? 'Placing Order...' : 'Place Order'}
+                    </Button>
                 </div>
             </div>
         </div>

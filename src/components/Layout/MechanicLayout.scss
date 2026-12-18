@@ -68,7 +68,7 @@ $mechanic-header-height: 80px;
     }
 
     &.active {
-      background-color: lighten($primary-color, 40%);
+      background-color: var(--primary-light);
       color: $primary-color;
       font-weight: 600;
       svg { color: $primary-color; }
@@ -106,7 +106,7 @@ $mechanic-header-height: 80px;
     }
 
     .logout-button:hover {
-        background-color: lighten($danger-color, 38%);
+        background-color: var(--status-danger-bg);
         color: $danger-color;
         font-weight: 600;
         svg { color: $danger-color; }

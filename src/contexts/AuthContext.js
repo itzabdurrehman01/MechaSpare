@@ -14,28 +14,69 @@ export const AuthProvider = ({ children }) => {
     if (token) {
       const userData = JSON.parse(localStorage.getItem('user'));
       setUser(userData);
+      
+      // Load cart on app start if authenticated
+      import('../stores/cartStore').then(({ useCartStore }) => {
+        useCartStore.getState().loadCart();
+      }).catch(err => console.warn('Failed to load cart:', err));
     }
     setLoading(false);
   }, []);
 
-  // --- THIS IS THE FIX ---
-  // The login function now accepts 'role' and passes it to the authService.
   const login = async (email, password, role) => {
-    // This now correctly calls: authService.login(email, password, role)
-    const data = await authService.login(email, password, role);
-    
-    setUser(data.user);
-    localStorage.setItem('token', data.token);
-    localStorage.setItem('user', JSON.stringify(data.user));
-    return data;
+    try {
+      const data = await authService.login(email, password, role);
+      
+      if (!data || !data.user || !data.token) {
+        throw new Error('Invalid response from server');
+      }
+      
+      setUser(data.user);
+      localStorage.setItem('token', data.token);
+      localStorage.setItem('user', JSON.stringify(data.user));
+      
+      // Load cart after successful login
+      try {
+        const { useCartStore } = await import('../stores/cartStore');
+        useCartStore.getState().loadCart();
+      } catch (cartError) {
+        console.warn('Failed to load cart after login:', cartError);
+      }
+      
+      return data;
+    } catch (error) {
+      // Clear any partial state on error
+      setUser(null);
+      localStorage.removeItem('token');
+      localStorage.removeItem('user');
+      throw error;
+    }
   };
 
   const register = async (userData) => {
-    const data = await authService.register(userData);
-    setUser(data.user);
-    localStorage.setItem('token', data.token);
-    localStorage.setItem('user', JSON.stringify(data.user));
-    return data;
+    try {
+      // Validate required fields
+      if (!userData.email || !userData.password || !userData.name || !userData.phone) {
+        throw new Error('All fields are required');
+      }
+
+      const data = await authService.register(userData);
+      
+      if (!data || !data.user || !data.token) {
+        throw new Error('Invalid response from server');
+      }
+      
+      setUser(data.user);
+      localStorage.setItem('token', data.token);
+      localStorage.setItem('user', JSON.stringify(data.user));
+      return data;
+    } catch (error) {
+      // Clear any partial state on error
+      setUser(null);
+      localStorage.removeItem('token');
+      localStorage.removeItem('user');
+      throw error;
+    }
   };
 
   const logout = () => {

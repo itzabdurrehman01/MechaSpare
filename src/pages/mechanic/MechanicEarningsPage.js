@@ -1,37 +1,116 @@
 // src/pages/mechanic/MechanicEarningsPage.js
 
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, Legend } from 'recharts';
 import { DollarSign, ArrowUp, ArrowDown, CheckCircle } from 'lucide-react';
+import { mechanicService } from '../../services/mechanicService';
+import LoadingSpinner from '../../components/UI/LoadingSpinner';
 import './MechanicEarningsPage.scss';
 
-const earningsData = [
-  { name: 'Mon', earnings: 3500 }, { name: 'Tue', earnings: 5200 }, { name: 'Wed', earnings: 4100 },
-  { name: 'Thu', earnings: 6800 }, { name: 'Fri', earnings: 7200 }, { name: 'Sat', earnings: 9500 },
-  { name: 'Sun', earnings: 8100 },
-];
-
-const recentTransactions = [
-  { id: 'txn1', customer: 'Aisha K.', amount: 1500, date: 'Today, 2:30 PM', status: 'Completed' },
-  { id: 'txn2', customer: 'Bilal Khan', amount: 2200, date: 'Yesterday, 6:00 PM', status: 'Completed' },
-  { id: 'txn3', customer: 'Fatima Z.', amount: 1200, date: 'Sep 03, 2025', status: 'Completed' },
-];
-
 const MechanicEarningsPage = () => {
+    const [earningsData, setEarningsData] = useState([]);
+    const [recentTransactions, setRecentTransactions] = useState([]);
+    const [stats, setStats] = useState({
+        weeklyEarnings: 0,
+        pendingPayout: 0,
+        change: 0
+    });
+    const [isLoading, setIsLoading] = useState(true);
+
+    useEffect(() => {
+        const fetchData = async () => {
+            try {
+                setIsLoading(true);
+                const [earnings, jobsData] = await Promise.all([
+                    mechanicService.getEarnings(),
+                    mechanicService.getMechanicJobs('completed', 1)
+                ]);
+
+                // Process Pending Payout
+                setStats(prev => ({
+                    ...prev,
+                    pendingPayout: earnings.earnings?.pending || 0
+                }));
+
+                // Process Recent Transactions
+                const jobs = jobsData.jobs || [];
+                const transactions = jobs.map(job => ({
+                    id: job._id,
+                    customer: job.customer?.name || 'Unknown',
+                    amount: job.pricing?.finalPrice || 0,
+                    date: new Date(job.completionTime || job.updatedAt).toLocaleDateString() + ' ' + new Date(job.completionTime || job.updatedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+                    status: 'Completed'
+                })).slice(0, 5);
+                setRecentTransactions(transactions);
+
+                // Process Weekly Earnings
+                const now = new Date();
+                const dayOfWeek = now.getDay(); // 0 (Sun) - 6 (Sat)
+                const diffToMon = dayOfWeek === 0 ? -6 : 1 - dayOfWeek; // Adjust so Monday is start
+                const startOfWeek = new Date(now);
+                startOfWeek.setDate(now.getDate() + diffToMon);
+                startOfWeek.setHours(0, 0, 0, 0);
+
+                const weeklyJobs = jobs.filter(job => {
+                    const jobDate = new Date(job.completionTime || job.updatedAt);
+                    return jobDate >= startOfWeek;
+                });
+
+                const weeklyEarnings = weeklyJobs.reduce((sum, job) => sum + (job.pricing?.finalPrice || 0), 0);
+                
+                setStats(prev => ({
+                    ...prev,
+                    weeklyEarnings
+                }));
+                
+                // Chart Data
+                const daysMap = { 0: 'Sun', 1: 'Mon', 2: 'Tue', 3: 'Wed', 4: 'Thu', 5: 'Fri', 6: 'Sat' };
+                // Initialize with 0
+                const chartDataObj = { 'Mon': 0, 'Tue': 0, 'Wed': 0, 'Thu': 0, 'Fri': 0, 'Sat': 0, 'Sun': 0 };
+                
+                weeklyJobs.forEach(job => {
+                    const jobDate = new Date(job.completionTime || job.updatedAt);
+                    const dayName = daysMap[jobDate.getDay()];
+                    chartDataObj[dayName] += (job.pricing?.finalPrice || 0);
+                });
+                
+                const chartData = [
+                    { name: 'Mon', earnings: chartDataObj['Mon'] },
+                    { name: 'Tue', earnings: chartDataObj['Tue'] },
+                    { name: 'Wed', earnings: chartDataObj['Wed'] },
+                    { name: 'Thu', earnings: chartDataObj['Thu'] },
+                    { name: 'Fri', earnings: chartDataObj['Fri'] },
+                    { name: 'Sat', earnings: chartDataObj['Sat'] },
+                    { name: 'Sun', earnings: chartDataObj['Sun'] },
+                ];
+                
+                setEarningsData(chartData);
+
+            } catch (error) {
+                console.error("Error fetching earnings data", error);
+            } finally {
+                setIsLoading(false);
+            }
+        };
+        fetchData();
+    }, []);
+
+    if (isLoading) return <LoadingSpinner />;
+
     return (
         <div className="mechanic-earnings-page">
             <div className="dashboard-stats">
                 <div className="stat-card">
                     <div className="icon-wrapper green"><DollarSign/></div>
-                    <div><h4>This Week's Earnings</h4><p>PKR 44,400</p></div>
+                    <div><h4>This Week's Earnings</h4><p>PKR {stats.weeklyEarnings.toLocaleString()}</p></div>
                 </div>
                  <div className="stat-card">
                     <div className="icon-wrapper blue"><ArrowUp/></div>
-                    <div><h4>Change vs Last Week</h4><p>+15.2%</p></div>
+                    <div><h4>Change vs Last Week</h4><p>+0.0%</p></div>
                 </div>
                  <div className="stat-card">
                     <div className="icon-wrapper orange"><DollarSign/></div>
-                    <div><h4>Pending Payout</h4><p>PKR 8,100</p></div>
+                    <div><h4>Pending Payout</h4><p>PKR {stats.pendingPayout.toLocaleString()}</p></div>
                 </div>
             </div>
 
@@ -54,16 +133,20 @@ const MechanicEarningsPage = () => {
              <div className="widget">
                 <h3>Recent Transactions</h3>
                 <div className="transaction-list">
-                    {recentTransactions.map(t => (
-                        <div key={t.id} className="transaction-item">
-                            <div className="icon-wrapper green small"><CheckCircle /></div>
-                            <div className="transaction-details">
-                                <strong>Service for {t.customer}</strong>
-                                <span>{t.date}</span>
+                    {recentTransactions.length === 0 ? (
+                        <p className="no-data">No completed transactions yet.</p>
+                    ) : (
+                        recentTransactions.map(t => (
+                            <div key={t.id} className="transaction-item">
+                                <div className="icon-wrapper green small"><CheckCircle /></div>
+                                <div className="transaction-details">
+                                    <strong>Service for {t.customer}</strong>
+                                    <span>{t.date}</span>
+                                </div>
+                                <strong className="transaction-amount">+ PKR {t.amount.toLocaleString()}</strong>
                             </div>
-                            <strong className="transaction-amount">+ PKR {t.amount.toLocaleString()}</strong>
-                        </div>
-                    ))}
+                        ))
+                    )}
                 </div>
             </div>
         </div>

@@ -16,27 +16,31 @@ const JobOfferModal = ({ job, isOpen, onClose, onAccept, onCounter }) => {
 
   const handleCounterSubmit = () => {
     // In a real app, you'd add validation here
-    onCounter(job.id, counterOffer);
+    onCounter(job._id, counterOffer);
     onClose();
   };
 
   const handleAccept = () => {
-    onAccept(job.id);
+    onAccept(job._id);
     onClose();
   };
+
+  const offerAmount = job.pricing?.customerOffer || job.offer || 0;
+  const address = job.location?.address || job.location || "Location not provided";
+  const distance = job.distance ? `(${job.distance} km away)` : "";
 
   return (
     <Modal isOpen={isOpen} onClose={onClose} title="New Service Request">
       <div className="job-offer-modal">
         <div className="job-details">
           <div className="detail-item"><Wrench size={18}/> <strong>Issue:</strong> {job.issue}</div>
-          <div className="detail-item"><MapPin size={18}/> <strong>Location:</strong> {job.location} ({job.distance} km away)</div>
+          <div className="detail-item"><MapPin size={18}/> <strong>Location:</strong> {address} {distance}</div>
           <div className="detail-item"><User size={18}/> <strong>Customer Rating:</strong> 4.8 ★</div>
         </div>
 
         <div className="offer-summary">
           <p>Customer's Offer</p>
-          <h2>PKR {job.offer.toLocaleString()}</h2>
+          <h2>PKR {offerAmount.toLocaleString()}</h2>
         </div>
         
         {!isCountering ? (
