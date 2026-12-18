@@ -6,6 +6,9 @@ require('dotenv').config();
 const User = require('../models/User');
 const Mechanic = require('../models/Mechanic');
 const SparePart = require('../models/SparePart');
+const ServiceRequest = require('../models/ServiceRequest');
+const Order = require('../models/Order');
+const Cart = require('../models/Cart');
 
 // Connect to MongoDB
 mongoose.connect(process.env.MONGODB_URI || 'mongodb://localhost:27017/mechaspare', {
@@ -21,6 +24,10 @@ const seedDatabase = async () => {
     await User.deleteMany({});
     await Mechanic.deleteMany({});
     await SparePart.deleteMany({});
+    // Jobs, orders and carts point at the users above, so clear them too.
+    await ServiceRequest.deleteMany({});
+    await Order.deleteMany({});
+    await Cart.deleteMany({});
 
     // Create sample users
     const customer = new User({
@@ -115,6 +122,42 @@ const seedDatabase = async () => {
     });
 
     await mechanic.save();
+
+    // A few more approved mechanics around Islamabad / Rawalpindi so a
+    // customer can receive competing offers.
+    const moreMechanics = [
+      { name: 'Bilal Hussain', email: 'mechanic2@example.com', phone: '+923001234570', coords: [33.7215, 73.0433], address: 'F-7 Markaz, Islamabad', specialties: ['Electrical', 'AC', 'General'], rating: { average: 4.6, count: 41 }, minPrice: 800, vehicle: { make: 'Suzuki', model: 'Bolan', color: 'White', plateNumber: 'ISB-2231' } },
+      { name: 'Hamza Tariq', email: 'mechanic3@example.com', phone: '+923001234571', coords: [33.6518, 73.0686], address: 'I-8 Markaz, Islamabad', specialties: ['Transmission', 'Suspension', 'Brakes'], rating: { average: 4.9, count: 63 }, minPrice: 1200, vehicle: { make: 'Honda', model: 'CG125', color: 'Black', plateNumber: 'ISB-7781' } },
+      { name: 'Usman Raza', email: 'mechanic4@example.com', phone: '+923001234572', coords: [33.5984, 73.0441], address: 'Saddar, Rawalpindi', specialties: ['Engine', 'General', 'Electrical'], rating: { average: 4.5, count: 18 }, minPrice: 700, vehicle: { make: 'Suzuki', model: 'Ravi', color: 'Blue', plateNumber: 'RIR-4410' } },
+    ];
+    for (const m of moreMechanics) {
+      const u = await new User({
+        name: m.name,
+        email: m.email,
+        password: 'password123',
+        phone: m.phone,
+        role: 'mechanic',
+        location: { type: 'Point', coordinates: m.coords, address: m.address, city: m.address.split(', ').pop(), province: m.address.includes('Rawalpindi') ? 'Punjab' : 'Federal' },
+        isVerified: true
+      }).save();
+      await new Mechanic({
+        user: u._id,
+        licenseNumber: `LIC${m.phone.slice(-6)}`,
+        specialties: m.specialties,
+        experience: 3 + Math.round(m.rating.count / 10),
+        hourlyRate: 1800,
+        minPrice: m.minPrice,
+        maxDistance: 30,
+        availability: { isAvailable: true, workingHours: { start: '08:00', end: '22:00' }, workingDays: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'] },
+        rating: m.rating,
+        vehicle: { ...m.vehicle, year: 2019 },
+        isVerified: true,
+        verificationStatus: 'approved',
+        totalJobs: m.rating.count + 4,
+        completedJobs: m.rating.count + 2,
+        earnings: { total: m.rating.count * 1600, pending: 0, paid: m.rating.count * 1600 }
+      }).save();
+    }
 
     // Create sample spare parts
     const spareParts = [
@@ -282,16 +325,36 @@ const seedDatabase = async () => {
       }
     ];
 
+
+    // More catalogue entries with full details.
+    const part = (p) => ({
+      minStock: 5,
+      isActive: true,
+      images: [],
+      warranty: { duration: p.warrantyMonths || 0, type: 'manufacturer' },
+      ...p
+    });
+    spareParts.push(
+      part({ name: 'Car Battery 12V 55Ah', partNumber: 'BAT-055', category: 'Electrical', brand: 'AGS', company: 'Suzuki', description: 'Maintenance-free 12V lead-acid battery for small and mid-size cars. Strong cold-cranking power for winter starts.', price: 18500, oldPrice: 19900, stock: 12, warrantyMonths: 12, specifications: [{ label: 'Voltage', value: '12 V' }, { label: 'Capacity', value: '55 Ah' }, { label: 'Cold cranking', value: '420 A' }, { label: 'Type', value: 'Maintenance-free' }], compatibility: [{ make: 'Suzuki', model: 'Cultus', year: '2017-2023' }, { make: 'Suzuki', model: 'Swift', year: '2018-2023' }, { make: 'Toyota', model: 'Yaris', year: '2020-2024' }], rating: { average: 4.7, count: 88 }, tags: ['battery', 'electrical', 'starting'], isFeatured: true }),
+      part({ name: 'Radiator Coolant 4L', partNumber: 'CLT-004', category: 'Engine', brand: 'Prestone', company: 'Honda', description: 'Ready-to-use long-life coolant. Protects against overheating in summer and corrosion all year.', price: 3200, stock: 30, warrantyMonths: 0, specifications: [{ label: 'Volume', value: '4 litres' }, { label: 'Colour', value: 'Green' }, { label: 'Mix', value: 'Pre-diluted 50/50' }], compatibility: [{ make: 'Honda', model: 'City', year: '2015-2024' }, { make: 'Honda', model: 'Civic', year: '2016-2024' }, { make: 'Toyota', model: 'Corolla', year: '2014-2024' }], rating: { average: 4.6, count: 54 }, tags: ['coolant', 'overheating', 'radiator'] }),
+      part({ name: 'Clutch Plate Kit', partNumber: 'CLK-210', category: 'Transmission', brand: 'Exedy', company: 'Suzuki', description: 'Clutch disc, pressure plate and release bearing. Smooth engagement for daily city driving.', price: 14800, oldPrice: 16500, stock: 6, warrantyMonths: 6, specifications: [{ label: 'Includes', value: 'Disc, pressure plate, bearing' }, { label: 'Disc diameter', value: '190 mm' }], compatibility: [{ make: 'Suzuki', model: 'Mehran', year: '2005-2019' }, { make: 'Suzuki', model: 'Bolan', year: '2005-2023' }], rating: { average: 4.4, count: 31 }, tags: ['clutch', 'transmission'] }),
+      part({ name: 'Front Shock Absorber (Pair)', partNumber: 'SHK-118', category: 'Suspension', brand: 'KYB', company: 'Toyota', description: 'Gas-filled shocks for a firm, comfortable ride on broken roads.', price: 22500, stock: 8, warrantyMonths: 12, specifications: [{ label: 'Type', value: 'Gas-filled' }, { label: 'Position', value: 'Front, left and right' }], compatibility: [{ make: 'Toyota', model: 'Corolla', year: '2014-2020' }], rating: { average: 4.8, count: 47 }, tags: ['suspension', 'shocks'] }),
+      part({ name: 'Wiper Blades (Pair)', partNumber: 'WPR-022', category: 'Exterior', brand: 'Bosch', company: 'Honda', description: 'Streak-free rubber blades for clear vision in monsoon rain.', price: 1800, stock: 40, warrantyMonths: 0, specifications: [{ label: 'Lengths', value: '24" + 16"' }, { label: 'Fitting', value: 'J-hook' }], compatibility: [{ make: 'Honda', model: 'City', year: '2009-2024' }, { make: 'Honda', model: 'Civic', year: '2012-2024' }], rating: { average: 4.5, count: 112 }, tags: ['wiper', 'rain'] }),
+      part({ name: 'Cabin Air Filter', partNumber: 'CAF-031', category: 'Interior', brand: 'Denso', company: 'Kia', description: 'Keeps dust and pollen out of the cabin. Recommended every 10,000 km.', price: 1400, stock: 25, warrantyMonths: 0, specifications: [{ label: 'Media', value: 'Activated carbon' }], compatibility: [{ make: 'Kia', model: 'Sportage', year: '2019-2024' }, { make: 'Kia', model: 'Picanto', year: '2019-2024' }], rating: { average: 4.3, count: 19 }, tags: ['filter', 'ac', 'cabin'] }),
+      part({ name: 'Tubeless Tyre 175/70 R13', partNumber: 'TYR-1713', category: 'Tyres', brand: 'General', company: 'Suzuki', description: 'All-season tubeless tyre with good grip in wet weather. Made in Pakistan.', price: 11200, stock: 20, warrantyMonths: 24, specifications: [{ label: 'Size', value: '175/70 R13' }, { label: 'Load index', value: '82' }, { label: 'Speed rating', value: 'T (190 km/h)' }], compatibility: [{ make: 'Suzuki', model: 'Cultus', year: '2007-2017' }, { make: 'Suzuki', model: 'Mehran', year: '2005-2019' }], rating: { average: 4.6, count: 73 }, tags: ['tyre', 'wheel'] }),
+      part({ name: 'Brake Fluid DOT 4 (500 ml)', partNumber: 'BRF-004', category: 'Brakes', brand: 'Castrol', company: 'Hyundai', description: 'High boiling point brake fluid for consistent pedal feel.', price: 1100, stock: 35, warrantyMonths: 0, specifications: [{ label: 'Standard', value: 'DOT 4' }, { label: 'Volume', value: '500 ml' }], compatibility: [{ make: 'Hyundai', model: 'Tucson', year: '2020-2024' }, { make: 'Hyundai', model: 'Elantra', year: '2021-2024' }], rating: { average: 4.7, count: 29 }, tags: ['brakes', 'fluid'] })
+    );
+
     await SparePart.insertMany(spareParts);
 
     console.log('Database seeded successfully!');
     console.log('Created:');
-    console.log('- 3 users (1 customer, 1 mechanic, 1 admin)');
-    console.log('- 1 mechanic profile');
-    console.log('- 6 spare parts');
+    console.log('- 6 users (1 customer, 4 mechanics, 1 admin)');
+    console.log('- 4 approved mechanic profiles');
+    console.log(`- ${spareParts.length} spare parts`);
     console.log('\nTest credentials:');
     console.log('Customer: user@example.com / password123');
-    console.log('Mechanic: mechanic@example.com / password123');
+    console.log('Mechanic: mechanic@example.com / password123 (also mechanic2..4@example.com)');
     console.log('Admin:    admin@example.com / password123');
 
   } catch (error) {

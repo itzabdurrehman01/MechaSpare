@@ -6,6 +6,7 @@ const Mechanic = require('../models/Mechanic');
 const User = require('../models/User');
 const ServiceRequest = require('../models/ServiceRequest');
 const { applyStatusChange, distanceKm } = require('../utils/serviceLifecycle');
+const { REQUEST_TTL_MS, ACTIVE_STATUSES, jobSummary, formatOffer, hasActiveJob } = require('../utils/jobDispatch');
 
 const router = express.Router();
 
@@ -173,9 +174,10 @@ router.get('/available-jobs', verifyToken, authorize('mechanic'), asyncHandler(a
     return res.status(404).json({ message: 'Mechanic profile or location not found' });
   }
 
-  // Find pending service requests within maxDistance
+  // Find recent open requests within maxDistance
   const jobs = await ServiceRequest.find({
     status: 'pending',
+    createdAt: { $gte: new Date(Date.now() - REQUEST_TTL_MS) },
     location: {
       $near: {
         $geometry: {
@@ -188,26 +190,19 @@ router.get('/available-jobs', verifyToken, authorize('mechanic'), asyncHandler(a
   }).populate('customer', 'name');
 
   // Calculate distance for each job
-  const jobsWithDistance = jobs.map(job => {
-    const distance = distanceKm(mechanic.user.location.coordinates, job.location.coordinates);
-    const alreadyBid = job.bids.find((b) => String(b.mechanic) === String(mechanic._id));
-
-    return {
-      _id: job._id,
-      issue: job.issue || 'General Service',
-      serviceType: job.serviceType,
-      isEmergency: job.isEmergency,
-      vehicle: `${job.vehicle.make} ${job.vehicle.model}${job.vehicle.year ? ` (${job.vehicle.year})` : ''}`,
-      vehicleType: job.vehicle.make,
-      customerName: job.customer?.name,
-      coordinates: job.location.coordinates,
-      myBid: alreadyBid ? alreadyBid.price : null,
-      location: job.location.address || 'Unknown Location',
-      distance: Math.round(distance * 10) / 10, // Round to 1 decimal
-      customerOffer: job.pricing.customerOffer,
-      createdAt: job.createdAt
-    };
-  });
+  const jobsWithDistance = jobs
+    .map((job) => {
+      const myBid = job.bids.find((b) => String(b.mechanic) === String(mechanic._id));
+      return {
+        ...jobSummary(job, mechanic.user.location.coordinates),
+        vehicleType: job.vehicle.make,
+        customerName: job.customer?.name,
+        myBid: myBid ? myBid.price : null,
+        myBidStatus: myBid ? myBid.status : null
+      };
+    })
+    // A customer who declined this mechanic's offer doesn't see them again on that job.
+    .filter((job) => job.myBidStatus !== 'rejected');
 
   res.json({ jobs: jobsWithDistance });
 }));
@@ -229,6 +224,12 @@ router.post('/jobs/:jobId/bid', [
   if (mechanic.verificationStatus !== 'approved' || !mechanic.isActive) {
     return res.status(403).json({ message: 'Your profile must be approved by an admin before you can bid' });
   }
+  if (Number(amount) < 100) {
+    return res.status(400).json({ message: 'Offers start at PKR 100' });
+  }
+  if (await hasActiveJob(mechanic._id)) {
+    return res.status(409).json({ message: 'Finish your current job before making new offers' });
+  }
 
   // Find the job - must be pending and not yet assigned
   const job = await ServiceRequest.findOne({
@@ -240,35 +241,36 @@ router.post('/jobs/:jobId/bid', [
     return res.status(404).json({ message: 'Job not found or no longer available' });
   }
 
-  // Add bid to the bids array
-  const bid = {
-    mechanic: mechanic._id,
-    price: amount,
-    status: amount <= job.pricing.customerOffer ? 'accepted' : 'pending',
-    createdAt: new Date()
-  };
-
-  // Check if mechanic already bid
-  const existingBidIndex = job.bids.findIndex(b => b.mechanic.toString() === mechanic._id.toString());
-  if (existingBidIndex > -1) {
-    job.bids[existingBidIndex] = bid;
-  } else {
-    job.bids.push(bid);
+  // Every offer waits for the customer to choose (they may get several).
+  const price = Math.round(Number(amount));
+  const existing = job.bids.find((b) => String(b.mechanic) === String(mechanic._id));
+  if (existing && existing.status === 'rejected') {
+    return res.status(409).json({ message: 'The customer declined your offer on this job' });
   }
-
+  if (existing) {
+    existing.price = price;
+    existing.status = 'pending';
+    existing.createdAt = new Date();
+  } else {
+    job.bids.push({ mechanic: mechanic._id, price, status: 'pending', createdAt: new Date() });
+  }
   await job.save();
 
-  // Populate details for response
-  await job.populate('customer', 'name');
+  const saved = job.bids.find((b) => String(b.mechanic) === String(mechanic._id));
+  await mechanic.populate('user', 'name avatar location');
+  const offer = formatOffer({ ...saved.toObject(), mechanic }, job);
 
   const io = req.app.get('io');
   if (io) {
-    io.to(`user-${job.customer._id}`).emit('new-bid', { serviceRequestId: job._id, mechanicId: mechanic._id, price: amount });
+    io.to(`user-${job.customer}`).emit('new-offer', { serviceRequestId: job._id, offer });
+    io.to(`service-${job._id}`).emit('new-offer', { serviceRequestId: job._id, offer });
   }
 
   res.json({
-    message: amount <= job.pricing.customerOffer ? 'Job accepted successfully' : 'Counter offer sent successfully',
-    job
+    message: price === job.pricing.customerOffer
+      ? 'Offer sent at the customer\'s price'
+      : 'Your price was sent to the customer',
+    offer
   });
 }));
 
@@ -532,6 +534,49 @@ router.get('/reviews', verifyToken, authorize('mechanic'), asyncHandler(async (r
       totalReviews: mechanic.rating?.count || reviews.length
     }
   });
+}));
+
+// @route   PUT /api/mechanics/location
+// @desc    Mechanic's current position (sent periodically while online)
+// @access  Private (Mechanic only)
+router.put('/location', [
+  body('lat').isFloat({ min: -90, max: 90 }),
+  body('lng').isFloat({ min: -180, max: 180 })
+], validate, verifyToken, authorize('mechanic'), asyncHandler(async (req, res) => {
+  const coords = [Number(req.body.lat), Number(req.body.lng)];
+  await User.updateOne(
+    { _id: req.user._id },
+    { $set: { 'location.type': 'Point', 'location.coordinates': coords } }
+  );
+
+  // Share with the customer of the job in progress, if any.
+  const mechanic = await Mechanic.findOne({ user: req.user._id }).select('_id');
+  const active = mechanic && await ServiceRequest.findOne({
+    mechanic: mechanic._id,
+    status: { $in: ACTIVE_STATUSES }
+  }).select('_id');
+  const io = req.app.get('io');
+  if (io && active) {
+    io.to(`service-${active._id}`).emit('location-updated', {
+      mechanicId: mechanic._id,
+      location: { lat: coords[0], lng: coords[1] },
+      timestamp: new Date()
+    });
+  }
+
+  res.json({ message: 'Location updated' });
+}));
+
+// @route   GET /api/mechanics/active-job
+// @desc    The job this mechanic is currently doing, if any
+// @access  Private (Mechanic only)
+router.get('/active-job', verifyToken, authorize('mechanic'), asyncHandler(async (req, res) => {
+  const mechanic = await Mechanic.findOne({ user: req.user._id }).select('_id');
+  if (!mechanic) return res.status(404).json({ message: 'Mechanic profile not found' });
+  const job = await ServiceRequest.findOne({ mechanic: mechanic._id, status: { $in: ACTIVE_STATUSES } })
+    .populate('customer', 'name phone')
+    .sort({ updatedAt: -1 });
+  res.json({ job });
 }));
 
 module.exports = router;

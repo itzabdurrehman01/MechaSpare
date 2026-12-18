@@ -11,6 +11,13 @@ const {
   applyStatusChange,
   distanceKm
 } = require('../utils/serviceLifecycle');
+const {
+  broadcastJob,
+  notifyBidders,
+  formatOffer,
+  hasActiveJob,
+  ACTIVE_STATUSES
+} = require('../utils/jobDispatch');
 
 const router = express.Router();
 
@@ -104,6 +111,12 @@ router.post('/request', serviceRequestValidation, validate, verifyToken, authori
   // Populate customer data for response
   await serviceRequest.populate('customer', 'name phone');
   
+  // Open request: send it to nearby online mechanics so they can make offers.
+  let notifiedMechanics = 0;
+  if (!serviceRequest.mechanic) {
+    notifiedMechanics = await broadcastJob(req.app.get('io'), serviceRequest);
+  }
+
   // If mechanic is assigned, populate mechanic data and notify
   if (serviceRequest.mechanic) {
     await serviceRequest.populate({ path: 'mechanic', select: 'user', populate: { path: 'user', select: 'name phone' } });
@@ -117,7 +130,8 @@ router.post('/request', serviceRequestValidation, validate, verifyToken, authori
 
   res.status(201).json({
     message: 'Service request created successfully',
-    serviceRequest
+    serviceRequest,
+    notifiedMechanics
   });
 }));
 
@@ -322,6 +336,116 @@ router.get('/:serviceId/status', verifyToken, asyncHandler(async (req, res) => {
   res.json({ serviceRequest });
 }));
 
+// ---------------------------------------------------------------------------
+// Offer-based matching (inDrive style)
+// ---------------------------------------------------------------------------
+
+const populateOffers = (query) => query.populate({
+  path: 'bids.mechanic',
+  select: 'user rating completedJobs experience specialties vehicle',
+  populate: { path: 'user', select: 'name avatar location' }
+});
+
+// @route   GET /api/services/active
+// @desc    The customer's current request (open, or with a mechanic on it), if any
+// @access  Private (Customer only)
+router.get('/active', verifyToken, authorize('customer'), asyncHandler(async (req, res) => {
+  const serviceRequest = await ServiceRequest.findOne({
+    customer: req.user._id,
+    status: { $in: ['pending', ...ACTIVE_STATUSES] }
+  }).sort({ createdAt: -1 });
+  res.json({ serviceRequest });
+}));
+
+// @route   GET /api/services/:serviceId/offers
+// @desc    Offers mechanics have made on an open request
+// @access  Private (Customer who owns it)
+router.get('/:serviceId/offers', verifyToken, authorize('customer'), asyncHandler(async (req, res) => {
+  const job = await populateOffers(ServiceRequest.findOne({ _id: req.params.serviceId, customer: req.user._id }));
+  if (!job) return res.status(404).json({ message: 'Service request not found' });
+
+  const offers = job.bids
+    .filter((b) => b.status === 'pending' && b.mechanic)
+    .map((b) => formatOffer(b, job))
+    .sort((a, b) => a.price - b.price || (a.eta ?? 99) - (b.eta ?? 99));
+
+  res.json({ status: job.status, customerOffer: job.pricing.customerOffer, offers });
+}));
+
+// @route   PUT /api/services/:serviceId/offer
+// @desc    Customer changes the price they're offering while still searching
+// @access  Private (Customer who owns it)
+router.put('/:serviceId/offer', [
+  body('amount').isFloat({ min: 100, max: 500000 }).withMessage('Offer must be between PKR 100 and 500,000')
+], validate, verifyToken, authorize('customer'), asyncHandler(async (req, res) => {
+  const job = await ServiceRequest.findOne({ _id: req.params.serviceId, customer: req.user._id, status: 'pending' });
+  if (!job) return res.status(404).json({ message: 'Open request not found' });
+
+  job.pricing.customerOffer = Math.round(Number(req.body.amount));
+  await job.save();
+
+  const io = req.app.get('io');
+  const notified = await broadcastJob(io, job, 'job-updated');
+  if (io) io.to(`service-${job._id}`).emit('offer-changed', { serviceRequestId: job._id, customerOffer: job.pricing.customerOffer });
+
+  res.json({ message: 'Offer updated', customerOffer: job.pricing.customerOffer, notifiedMechanics: notified });
+}));
+
+// @route   POST /api/services/:serviceId/offers/:offerId/accept
+// @desc    Customer accepts a mechanic's offer; the mechanic is booked at that price
+// @access  Private (Customer who owns it)
+router.post('/:serviceId/offers/:offerId/accept', verifyToken, authorize('customer'), asyncHandler(async (req, res) => {
+  const job = await ServiceRequest.findOne({ _id: req.params.serviceId, customer: req.user._id, status: 'pending' });
+  if (!job) return res.status(404).json({ message: 'This request is no longer open' });
+
+  const bid = job.bids.id(req.params.offerId);
+  if (!bid || bid.status !== 'pending') return res.status(404).json({ message: 'This offer is no longer available' });
+
+  const mechanic = await Mechanic.findOne({ _id: bid.mechanic, verificationStatus: 'approved', isActive: true });
+  if (!mechanic) return res.status(409).json({ message: 'This mechanic is no longer available' });
+  if (await hasActiveJob(mechanic._id, job._id)) {
+    bid.status = 'rejected';
+    await job.save();
+    return res.status(409).json({ message: 'This mechanic just took another job. Pick another offer.' });
+  }
+
+  // The mechanic committed to this price by making the offer, so the job is accepted straight away.
+  job.mechanic = mechanic._id;
+  job.status = 'accepted';
+  job.pricing.mechanicPrice = bid.price;
+  job.pricing.finalPrice = bid.price;
+  job.bids.forEach((b) => { b.status = String(b._id) === String(bid._id) ? 'accepted' : 'rejected'; });
+  await job.save();
+
+  const io = req.app.get('io');
+  if (io) {
+    io.to(`mechanic-${mechanic._id}`).emit('offer-accepted', { serviceRequestId: job._id, price: bid.price });
+    notifyBidders(io, job, 'job-taken', {}, mechanic._id);
+    io.to(`service-${job._id}`).emit('service-status-updated', { serviceRequestId: job._id, status: 'accepted', timestamp: new Date() });
+  }
+
+  res.json({ message: 'Mechanic booked', serviceRequest: job });
+}));
+
+// @route   POST /api/services/:serviceId/offers/:offerId/decline
+// @desc    Customer declines one offer and keeps waiting for others
+// @access  Private (Customer who owns it)
+router.post('/:serviceId/offers/:offerId/decline', verifyToken, authorize('customer'), asyncHandler(async (req, res) => {
+  const job = await ServiceRequest.findOne({ _id: req.params.serviceId, customer: req.user._id, status: 'pending' });
+  if (!job) return res.status(404).json({ message: 'This request is no longer open' });
+
+  const bid = job.bids.id(req.params.offerId);
+  if (!bid || bid.status !== 'pending') return res.status(404).json({ message: 'Offer not found' });
+
+  bid.status = 'rejected';
+  await job.save();
+
+  const io = req.app.get('io');
+  if (io) io.to(`mechanic-${bid.mechanic}`).emit('offer-declined', { serviceRequestId: job._id });
+
+  res.json({ message: 'Offer declined' });
+}));
+
 // @route   PUT /api/services/:serviceId/cancel
 // @desc    Cancel a service request
 // @access  Private
@@ -358,7 +482,11 @@ router.put('/:serviceId/cancel', [
   if (io) {
     const payload = { serviceRequestId: serviceRequest._id, status: 'cancelled', timestamp: new Date() };
     io.to(`user-${serviceRequest.customer}`).emit('service-status-updated', payload);
+    io.to(`service-${serviceRequest._id}`).emit('service-status-updated', payload);
     if (serviceRequest.mechanic) io.to(`mechanic-${serviceRequest.mechanic}`).emit('service-status-updated', payload);
+    // Mechanics still looking at the open request should drop it.
+    notifyBidders(io, serviceRequest, 'job-removed', { reason: 'cancelled' }, serviceRequest.mechanic);
+    if (!serviceRequest.mechanic) broadcastJob(io, serviceRequest, 'job-removed').catch(() => {});
   }
 
   res.json({
