@@ -1,54 +1,71 @@
 // src/components/Mechanic/MechanicProfileModal.js
 import React from 'react';
+import { MapPin, Clock, Phone, Wrench } from 'lucide-react';
 import Modal from '../UI/Modal';
 import StarRating from '../UI/StarRating';
 import Button from '../UI/Button';
 import './MechanicProfileModal.scss';
 
-// Mock data for a single mechanic's profile
-const mockMechanic = {
-    name: "Ali Hassan",
-    specialties: ["Engine Diagnostics", "Toyota & Honda", "Tire Repair"],
-    rating: 4.8,
-    reviewsCount: 124,
-    memberSince: 2022,
-    reviews: [
-        { name: "Sarah A.", text: "Ali was amazing! He arrived quickly and fixed my car's battery issue in minutes. Very professional." },
-        { name: "Bilal K.", text: "Honest and reliable. Didn't try to upsell me on anything. Highly recommended." },
-    ]
-}
+// Shows the mechanic picked on the request map, using the data from their bid / search result.
+const MechanicProfileModal = ({ isOpen, onClose, mechanic }) => {
+    if (!mechanic) return null;
 
-const MechanicProfileModal = ({ isOpen, onClose }) => {
-    const mechanic = mockMechanic; // Use mock data for now
+    const rating = Number(mechanic.rating) || 0;
+    const ratingCount = mechanic.ratingCount;
+    const specialties = mechanic.specialties || [];
+    const price = Number(mechanic.finalPrice);
 
     return (
-        <Modal isOpen={isOpen} onClose={onClose} title="Mechanic Profile">
+        <Modal isOpen={isOpen} onClose={onClose} title="Mechanic profile">
             <div className="mechanic-profile">
                 <div className="profile-header">
                     <h3>{mechanic.name}</h3>
                     <div className="rating-summary">
-                        <StarRating rating={mechanic.rating} />
-                        <span>{mechanic.rating} ({mechanic.reviewsCount} reviews)</span>
+                        {rating > 0 ? (
+                            <>
+                                <StarRating rating={rating} />
+                                <span>{rating.toFixed(1)}{ratingCount ? ` (${ratingCount} reviews)` : ''}</span>
+                            </>
+                        ) : (
+                            <span>New on MechaSpare — no reviews yet</span>
+                        )}
                     </div>
                 </div>
-                <div className="profile-body">
-                    <h4>Specialties</h4>
-                    <div className="specialties-tags">
-                        {mechanic.specialties.map(spec => <span key={spec} className="tag">{spec}</span>)}
-                    </div>
 
-                    <h4>Recent Reviews</h4>
-                    <div className="reviews-list">
-                        {mechanic.reviews.map((review, index) => (
-                            <div key={index} className="review-item">
-                                <p>"{review.text}"</p>
-                                <span>- {review.name}</span>
+                <div className="profile-body">
+                    <ul className="profile-facts">
+                        {mechanic.distance !== undefined && (
+                            <li><MapPin size={16} /> {mechanic.distance} km away</li>
+                        )}
+                        {mechanic.eta !== undefined && (
+                            <li><Clock size={16} /> About {mechanic.eta} min to reach you</li>
+                        )}
+                        {mechanic.experience !== undefined && (
+                            <li><Wrench size={16} /> {mechanic.experience} years of experience</li>
+                        )}
+                        {mechanic.phone && (
+                            <li><Phone size={16} /> <a href={`tel:${mechanic.phone}`}>{mechanic.phone}</a></li>
+                        )}
+                    </ul>
+
+                    {Number.isFinite(price) && price > 0 && (
+                        <div className="profile-price">
+                            <span>{mechanic.status === 'counter-offer' ? 'Counter-offer' : 'Accepts your offer'}</span>
+                            <strong>PKR {price.toLocaleString()}</strong>
+                        </div>
+                    )}
+
+                    {specialties.length > 0 && (
+                        <>
+                            <h4>Specialties</h4>
+                            <div className="specialties-tags">
+                                {specialties.map(spec => <span key={spec} className="tag">{spec}</span>)}
                             </div>
-                        ))}
-                    </div>
+                        </>
+                    )}
                 </div>
                 <div className="profile-footer">
-                    <Button onClick={onClose} fullWidth>Request This Mechanic</Button>
+                    <Button onClick={onClose} fullWidth variant="outline">Close</Button>
                 </div>
             </div>
         </Modal>

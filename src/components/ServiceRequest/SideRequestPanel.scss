@@ -61,11 +61,12 @@
   border: 2px solid transparent;
   border-radius: 0.5rem;
   background-color: transparent;
+  color: #333; // Ensure text is visible on light background
   cursor: pointer;
   transition: all $transition-speed;
 
   &:hover {
-    background-color: darken($light-color, 5%);
+    background-color: rgba(0, 0, 0, 0.05); // Use explicit rgba for hover
   }
   &.active {
     background-color: $white-color;

@@ -4,9 +4,9 @@
 
 .mechanic-earnings-page {
   .stat-card .icon-wrapper {
-    &.green { background: lighten($success-color, 40%); color: $success-color; }
-    &.blue { background: lighten($primary-color, 40%); color: $primary-color; }
-    &.orange { background: lighten($accent-color, 35%); color: $accent-color; }
+    &.green { background: var(--status-success-bg); color: $success-color; }
+    &.blue { background: var(--primary-light); color: $primary-color; }
+    &.orange { background: var(--status-warning-bg); color: $accent-color; }
   }
 
   .chart-wrapper {

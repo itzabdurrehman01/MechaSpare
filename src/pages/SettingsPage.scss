@@ -54,7 +54,7 @@
       color: $dark-color;
     }
     &.active {
-      background: lighten($primary-color, 40%);
+      background: var(--primary-light);
       color: $primary-color;
       svg { color: $primary-color; }
     }

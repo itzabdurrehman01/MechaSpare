@@ -4,7 +4,7 @@ import React, { useState, useEffect } from 'react';
 import { useParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { Star, CheckCircle, Package, Truck, Heart } from 'lucide-react';
-import { mockPartDetail } from '../utils/mockSpareParts';
+import { sparePartsService } from '../services/sparePartsService';
 import Button from '../components/UI/Button';
 import './ProductDetailPage.scss';
 import { useToast } from '../contexts/ToastContext';
@@ -24,9 +24,16 @@ const ProductDetailPage = () => {
   const { addToWishlist, removeFromWishlist, items: wishlistItems } = useWishlistStore();
 
   useEffect(() => {
-    // In a real app, you would fetch this data from an API using partId
-    setPart(mockPartDetail);
-    setMainImage(mockPartDetail.images[0]);
+    const fetchPart = async () => {
+      try {
+        const fetched = await sparePartsService.getSparePartById(partId);
+        setPart(fetched);
+        setMainImage(fetched.images?.[0] || '');
+      } catch (e) {
+        setPart(null);
+      }
+    };
+    fetchPart();
   }, [partId]);
 
   // The check for the part happens AFTER all hooks have been called.
@@ -35,20 +42,22 @@ const ProductDetailPage = () => {
   }
 
   // This logic now safely runs after the hooks and the early return.
-  const isWishlisted = wishlistItems.some(item => item.id === part.id);
+  const partIdForCompare = part.id || part._id;
+  const isWishlisted = wishlistItems.some(item => (item.id || item._id) === partIdForCompare);
 
   const handleToggleWishlist = () => {
     if (isWishlisted) {
-      removeFromWishlist(part.id);
+      removeFromWishlist(partIdForCompare);
       showToast(`${part.name} removed from wishlist!`, 'info');
     } else {
-      addToWishlist(part);
+      addToWishlist({ ...part, id: partIdForCompare });
       showToast(`${part.name} added to wishlist!`, 'success');
     }
   };
 
   const handleAddToCart = () => {
-    addToCart(part);
+    // Ensure cart items use `id` key
+    addToCart({ ...part, id: partIdForCompare });
     showToast(`${part.name} added to cart!`, 'success');
     toggleCart();
   };
@@ -58,7 +67,7 @@ const ProductDetailPage = () => {
       <div className="product-layout">
         <div className="product-gallery">
           <motion.div className="main-image-wrapper" layout>
-            <img src={mainImage} alt={part.name} />
+            <img src={mainImage} alt={part.name} loading="lazy" decoding="async" />
           </motion.div>
           <div className="thumbnail-wrapper">
             {part.images.map((img, index) => (
@@ -67,7 +76,7 @@ const ProductDetailPage = () => {
                 className={`thumbnail ${img === mainImage ? 'active' : ''}`}
                 onClick={() => setMainImage(img)}
               >
-                <img src={img} alt={`${part.name} thumbnail ${index + 1}`} />
+                <img src={img} alt={`${part.name} thumbnail ${index + 1}`} loading="lazy" decoding="async" />
               </div>
             ))}
           </div>

@@ -11,6 +11,20 @@ import { ServiceProvider } from './contexts/ServiceContext';
 // Import global styles
 import './assets/styles/index.scss';
 
+function initAnalytics() {
+  const id = process.env.REACT_APP_GA_ID;
+  if (!id) return;
+  const script1 = document.createElement('script');
+  script1.async = true;
+  script1.src = `https://www.googletagmanager.com/gtag/js?id=${id}`;
+  document.head.appendChild(script1);
+  const script2 = document.createElement('script');
+  script2.innerHTML = `window.dataLayer = window.dataLayer || []; function gtag(){dataLayer.push(arguments);} gtag('js', new Date()); gtag('config', '${id}');`;
+  document.head.appendChild(script2);
+}
+
+initAnalytics();
+
 const root = ReactDOM.createRoot(document.getElementById('root'));
 root.render(
   <React.StrictMode>

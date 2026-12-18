@@ -21,20 +21,44 @@ const LoginForm = () => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    
+    // Frontend validation
+    if (!email || !password) {
+      showToast('Please fill in all fields', 'error');
+      return;
+    }
+
+    if (!email.includes('@')) {
+      showToast('Please enter a valid email address', 'error');
+      return;
+    }
+
     setIsLoading(true);
 
     try {
-      // This correctly passes all three arguments to the context.
-      const data = await login(email, password, role);
-      showToast('Login Successful!', 'success');
+      const data = await login(email.trim(), password, role);
       
-      if (data.user.role === 'mechanic') {
-        navigate('/mechanic/dashboard');
+      if (data && data.user) {
+        showToast('Login successful!', 'success');
+        
+        // Small delay for better UX
+        setTimeout(() => {
+          if (data.user.role === 'mechanic') {
+            navigate('/mechanic/dashboard');
+          } else if (data.user.role === 'admin') {
+            navigate('/admin');
+          } else {
+            // Return to the page that asked for sign-in; only same-site paths.
+            const target = new URLSearchParams(window.location.search).get('redirect');
+            navigate(target && target.startsWith('/') && !target.startsWith('//') ? target : '/');
+          }
+        }, 500);
       } else {
-        navigate('/');
+        throw new Error('Invalid response from server');
       }
     } catch (err) {
-      showToast(err.message, 'error');
+      const errorMessage = err.message || 'Login failed. Please try again.';
+      showToast(errorMessage, 'error');
     } finally {
       setIsLoading(false);
     }

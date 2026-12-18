@@ -24,3 +24,9 @@
   input[type="radio"] { display: none; }
   .star { cursor: pointer; }
 }
+.rating-modal .rating-label {
+  text-align: center;
+  font-weight: 600;
+  min-height: 1.5em;
+  margin: 0.25rem 0 1rem;
+}

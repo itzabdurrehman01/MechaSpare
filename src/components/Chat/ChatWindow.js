@@ -1,17 +1,12 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import Button from '../UI/Button';
 import InputField from '../UI/InputField';
 import './ChatWindow.scss';
 
-// Mock messages for UI development
-const initialMessages = [
-    { id: 1, sender: 'mechanic', text: "Hi, I'm on my way. Should be there in about 15 minutes." },
-    { id: 2, sender: 'user', text: "Great, thank you! I'm in a white Suzuki Alto." },
-];
-
-const ChatWindow = ({ mechanicName }) => {
+const ChatWindow = ({ mechanicName, customerName, currentUserRole = 'user', initialMessages = [] }) => {
     const [messages, setMessages] = useState(initialMessages);
     const [newMessage, setNewMessage] = useState('');
+    const chatPartnerName = currentUserRole === 'mechanic' ? customerName : mechanicName;
 
     const handleSendMessage = (e) => {
         e.preventDefault();
@@ -19,7 +14,7 @@ const ChatWindow = ({ mechanicName }) => {
 
         const message = {
             id: Date.now(),
-            sender: 'user',
+            sender: currentUserRole,
             text: newMessage,
         };
         setMessages([...messages, message]);
@@ -30,14 +25,18 @@ const ChatWindow = ({ mechanicName }) => {
     return (
         <div className="chat-window">
             <div className="chat-header">
-                <h4>Chat with {mechanicName || 'your mechanic'}</h4>
+                <h4>Chat with {chatPartnerName || 'User'}</h4>
             </div>
             <div className="chat-messages">
-                {messages.map(msg => (
-                    <div key={msg.id} className={`message ${msg.sender === 'user' ? 'sent' : 'received'}`}>
-                        <p>{msg.text}</p>
-                    </div>
-                ))}
+                {messages.length === 0 ? (
+                    <p className="no-messages">No messages yet.</p>
+                ) : (
+                    messages.map(msg => (
+                        <div key={msg.id} className={`message ${msg.sender === currentUserRole ? 'sent' : 'received'}`}>
+                            <p>{msg.text}</p>
+                        </div>
+                    ))
+                )}
             </div>
             <form className="chat-input-form" onSubmit={handleSendMessage}>
                 <InputField 

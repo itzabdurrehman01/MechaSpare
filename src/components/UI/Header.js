@@ -1,10 +1,11 @@
 // src/components/UI/Header.js
 
 import React, { useState, useEffect } from "react";
-// --- ADD useNavigate to the import line ---
 import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
+import { Sun, Moon } from "lucide-react";
 import useAuth from "../../hooks/useAuth";
+import { useThemeStore } from "../../stores/themeStore";
 import Button from "./Button";
 import ProfileDropdown from "./ProfileDropdown";
 import logo from "../../assets/images/logo.PNG";
@@ -12,15 +13,14 @@ import MiniCart from '../Cart/MiniCart';
 import "./Header.scss";
 
 const Header = () => {
-  // --- ADD the logout function here ---
-  const { isAuthenticated, user, logout } = useAuth();
+  const { isAuthenticated, logout } = useAuth();
+  const { theme, toggleTheme } = useThemeStore();
   const [isScrolled, setIsScrolled] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   
   const location = useLocation();
   const isHomePage = location.pathname === '/';
   
-  // --- ADD the navigate function here ---
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -64,12 +64,19 @@ const Header = () => {
     >
       <div className="header-container">
         <Link to="/" className="header-brand" onClick={closeMobileMenu}>
-          <img src={logo} alt="MechaLink Logo" className="app-logo" />
-          <span className="brand-name">MechaLink</span>
+          <img src={logo} alt="MechaSpare Logo" className="app-logo" loading="lazy" decoding="async" />
+          <span className="brand-name">MechaSpare</span>
         </Link>
         <nav className="header-nav">
           <div className="desktop-nav">
             {navLinks}
+            <button 
+              onClick={toggleTheme} 
+              className="theme-toggle-btn" 
+              aria-label="Toggle theme"
+            >
+              {theme === 'light' ? <Moon size={20} /> : <Sun size={20} />}
+            </button>
             {isAuthenticated ? (
               <ProfileDropdown />
             ) : (
@@ -97,12 +104,22 @@ const Header = () => {
             }
             return child;
           })}
+          <div className="mobile-nav-actions">
+             <button 
+              onClick={toggleTheme} 
+              className="theme-toggle-btn-mobile" 
+              aria-label="Toggle theme"
+              style={{ background: 'transparent', border: '1px solid currentColor', borderRadius: '4px', cursor: 'pointer', color: 'inherit', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '0.5rem', margin: '1rem 0', width: '100%' }}
+            >
+              <span style={{ marginRight: '8px' }}>Switch Theme</span>
+              {theme === 'light' ? <Moon size={20} /> : <Sun size={20} />}
+            </button>
+          </div>
           
           {isAuthenticated ? (
              <div className="mobile-auth-links">
                 <Link to="/profile" onClick={closeMobileMenu}>My Profile</Link>
                 <Link to="/history" onClick={closeMobileMenu}>My Services</Link>
-                {/* This line will now work correctly */}
                 <button onClick={() => { closeMobileMenu(); logout(); navigate('/'); }}>Logout</button>
              </div>
           ) : (

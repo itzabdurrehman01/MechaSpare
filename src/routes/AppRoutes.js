@@ -23,6 +23,8 @@ import CartPage from '../pages/CartPage';
 import CheckoutPage from '../pages/CheckoutPage';
 import DiagnosticsPage from '../pages/DiagnosticsPage';
 import NotFoundPage from '../pages/NotFoundPage';
+import AdminDashboard from '../pages/admin/AdminDashboard';
+import { ResetPasswordPage, VerifyEmailPage } from '../pages/AccountActionPages';
 
 // --- MECHANIC PORTAL PAGES ---
 import MechanicLayout from '../components/Layout/MechanicLayout';
@@ -97,6 +99,15 @@ const AppRoutes = () => {
           <Route path="/checkout" element={<CheckoutPage />} />
         </Route>
       </Route>
+
+      {/* === ADMIN (role 'admin' only) === */}
+      <Route element={<ProtectedRoute allowedRoles={['admin']} />}>
+        <Route path="/admin" element={<AdminDashboard />} />
+      </Route>
+
+      {/* Links from account emails; open to everyone */}
+      <Route path="/reset-password" element={<ResetPasswordPage />} />
+      <Route path="/verify-email" element={<VerifyEmailPage />} />
 
       {/* Fallback 404 Route */}
       <Route path="*" element={<NotFoundPage />} />

@@ -10,7 +10,7 @@ const AboutPage = () => {
     return (
         <div className="about-page">
             <div className="page-header">
-                <h2>About MechaLink</h2>
+                <h2>About MechaSpare</h2>
                 <p>Our mission is to keep the world moving by providing fast, reliable, and transparent roadside assistance for everyone, everywhere.</p>
             </div>
 
@@ -20,7 +20,7 @@ const AboutPage = () => {
                         <Building size={40} />
                     </div>
                     <h3>Our Story</h3>
-                    <p>Founded by a team of passionate automotive experts and tech innovators, MechaLink was born from a simple idea: getting help for a vehicle breakdown should be as easy as ordering a ride. We saw a fragmented and often frustrating process for stranded drivers and knew we could build a better way. Today, we're a fast-growing network connecting thousands of drivers with trusted, professional mechanics every day.</p>
+                    <p>Founded by a team of passionate automotive experts and tech innovators, MechaSpare was born from a simple idea: getting help for a vehicle breakdown should be as easy as ordering a ride. We saw a fragmented and often frustrating process for stranded drivers and knew we could build a better way. Today, we're a fast-growing network connecting thousands of drivers with trusted, professional mechanics every day.</p>
                 </div>
                 <div className="about-section">
                      <div className="about-icon-wrapper">

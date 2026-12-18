@@ -66,3 +66,34 @@ padding-top: 1.5rem;
 border-top: 1px solid $border-color;
 }
 }
+.mechanic-profile {
+  .profile-facts {
+    list-style: none;
+    padding: 0;
+    margin: 0 0 1.25rem;
+    display: grid;
+    gap: 0.6rem;
+
+    li {
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+      color: $secondary-color;
+    }
+
+    svg { flex-shrink: 0; }
+  }
+
+  .profile-price {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0.875rem 1rem;
+    border: 1px solid $border-color;
+    border-radius: $border-radius;
+    margin-bottom: 1.25rem;
+
+    span { color: $secondary-color; }
+    strong { font-size: 1.15rem; }
+  }
+}

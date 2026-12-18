@@ -3,12 +3,14 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import { User, Settings, LifeBuoy, LogOut, ChevronDown, Heart } from 'lucide-react';
+import { User, Settings, LifeBuoy, LogOut, ChevronDown, Heart, Car } from 'lucide-react';
 import useAuth from '../../hooks/useAuth';
+import GarageModal from '../Garage/GarageModal';
 import './ProfileDropdown.scss';
 
 const ProfileDropdown = () => {
   const [isOpen, setIsOpen] = useState(false);
+  const [isGarageOpen, setIsGarageOpen] = useState(false);
   const { user, logout } = useAuth();
   const dropdownRef = useRef(null);
   const navigate = useNavigate();
@@ -70,6 +72,11 @@ const ProfileDropdown = () => {
                   <LifeBuoy size={16} /> Support
                 </Link>
               </li>
+              <li>
+                <button onClick={() => { setIsGarageOpen(true); setIsOpen(false); }} className="dropdown-item-btn">
+                  <Car size={16} /> My Garage
+                </button>
+              </li>
               <li><Link to="/profile/wishlist" onClick={handleLinkClick}><Heart size={16} /> My Wishlist</Link></li>
               <li className="logout-item">
                 <button onClick={handleLogout}>
@@ -80,6 +87,8 @@ const ProfileDropdown = () => {
           </motion.div>
         )}
       </AnimatePresence>
+      
+      <GarageModal isOpen={isGarageOpen} onClose={() => setIsGarageOpen(false)} />
     </div>
   );
 };

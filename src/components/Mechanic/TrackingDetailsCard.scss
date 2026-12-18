@@ -84,7 +84,7 @@
     &.btn-danger {
       color: $danger-color;
       &:hover {
-        background-color: lighten($danger-color, 38%);
+        background-color: var(--status-danger-bg);
       }
     }
   }

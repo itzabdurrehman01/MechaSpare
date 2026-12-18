@@ -1,12 +1,8 @@
 {
-  "name": "mechalink-final",
+  "name": "MechaSpare-frontend",
   "version": "0.1.0",
   "private": true,
   "dependencies": {
-    "@testing-library/dom": "^10.4.1",
-    "@testing-library/jest-dom": "^6.8.0",
-    "@testing-library/react": "^16.3.0",
-    "@testing-library/user-event": "^13.5.0",
     "axios": "^1.11.0",
     "framer-motion": "^12.23.12",
     "leaflet": "^1.9.4",
@@ -17,15 +13,22 @@
     "react-dom": "^19.1.1",
     "react-leaflet": "^5.0.0",
     "react-router-dom": "^7.8.2",
-    "react-scripts": "5.0.1",
     "recharts": "^3.1.2",
     "sass": "^1.91.0",
-    "web-vitals": "^2.1.4",
     "zustand": "^5.0.8"
   },
+  "devDependencies": {
+    "@testing-library/dom": "^10.4.1",
+    "@testing-library/jest-dom": "^6.8.0",
+    "@testing-library/react": "^16.3.0",
+    "@testing-library/user-event": "^13.5.0",
+    "cross-env": "^7.0.3",
+    "react-scripts": "5.0.1",
+    "web-vitals": "^2.1.4"
+  },
   "scripts": {
-    "start": "react-scripts start",
-    "build": "react-scripts build",
+    "start": "cross-env REACT_APP_API_BASE_URL=http://localhost:5000/api react-scripts start",
+    "build": "cross-env REACT_APP_API_BASE_URL=http://localhost:5000/api react-scripts build",
     "test": "react-scripts test",
     "eject": "react-scripts eject"
   },

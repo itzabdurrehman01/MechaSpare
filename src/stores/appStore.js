@@ -8,8 +8,8 @@ const createAuthSlice = (set) => ({
   user: null,
   token: null,
   isAuthenticated: false,
-  login: async (email, password) => {
-    const data = await authService.login(email, password);
+  login: async (email, password, role) => {
+    const data = await authService.login(email, password, role);
     set({ user: data.user, token: data.token, isAuthenticated: true });
     localStorage.setItem('token', data.token); // Persist token manually
     return data;
@@ -64,4 +64,399 @@ export const useAppStore = create((...a) => ({
   ...createAuthSlice(...a),
   ...createCartSlice(...a),
   ...createWishlistSlice(...a),
+}));
+    }
+
+  }
+
+});
+
+
+
+// --- Cart Slice ---
+
+const createCartSlice = (set) => ({
+
+  cartItems: [],
+
+  isCartOpen: false,
+
+  addToCart: (product) => set((state) => { /* ... same logic as before ... */ }),
+
+  removeFromCart: (productId) => set((state) => ({ /* ... same logic as before ... */ })),
+
+  updateQuantity: (productId, quantity) => set((state) => ({ /* ... same logic as before ... */ })),
+
+  clearCart: () => set({ cartItems: [] }),
+
+  toggleCart: () => set((state) => ({ isCartOpen: !state.isCartOpen })),
+
+});
+
+
+
+// --- Wishlist Slice (using persist for local storage) ---
+
+const createWishlistSlice = persist(
+
+  (set) => ({
+
+    wishlistItems: [],
+
+    addToWishlist: (product) => set((state) => ({ wishlistItems: [...state.wishlistItems, product] })),
+
+    removeFromWishlist: (productId) => set((state) => ({
+
+      wishlistItems: state.wishlistItems.filter(item => item.id !== productId),
+
+    })),
+
+  }),
+
+  { name: 'mechalink-wishlist' }
+
+);
+
+
+
+// --- Combine Slices into a Single Store ---
+
+export const useAppStore = create((...a) => ({
+
+  ...createAuthSlice(...a),
+
+  ...createCartSlice(...a),
+
+  ...createWishlistSlice(...a),
+
+}));
+
+    }
+
+  }
+
+});
+
+
+
+// --- Cart Slice ---
+
+const createCartSlice = (set) => ({
+
+  cartItems: [],
+
+  isCartOpen: false,
+
+  addToCart: (product) => set((state) => { /* ... same logic as before ... */ }),
+
+  removeFromCart: (productId) => set((state) => ({ /* ... same logic as before ... */ })),
+
+  updateQuantity: (productId, quantity) => set((state) => ({ /* ... same logic as before ... */ })),
+
+  clearCart: () => set({ cartItems: [] }),
+
+  toggleCart: () => set((state) => ({ isCartOpen: !state.isCartOpen })),
+
+});
+
+
+
+// --- Wishlist Slice (using persist for local storage) ---
+
+const createWishlistSlice = persist(
+
+  (set) => ({
+
+    wishlistItems: [],
+
+    addToWishlist: (product) => set((state) => ({ wishlistItems: [...state.wishlistItems, product] })),
+
+    removeFromWishlist: (productId) => set((state) => ({
+
+      wishlistItems: state.wishlistItems.filter(item => item.id !== productId),
+
+    })),
+
+  }),
+
+  { name: 'mechalink-wishlist' }
+
+);
+
+
+
+// --- Combine Slices into a Single Store ---
+
+export const useAppStore = create((...a) => ({
+
+  ...createAuthSlice(...a),
+
+  ...createCartSlice(...a),
+
+  ...createWishlistSlice(...a),
+
+}));
+
+    }
+
+  }
+
+});
+
+
+
+// --- Cart Slice ---
+
+const createCartSlice = (set) => ({
+
+  cartItems: [],
+
+  isCartOpen: false,
+
+  addToCart: (product) => set((state) => { /* ... same logic as before ... */ }),
+
+  removeFromCart: (productId) => set((state) => ({ /* ... same logic as before ... */ })),
+
+  updateQuantity: (productId, quantity) => set((state) => ({ /* ... same logic as before ... */ })),
+
+  clearCart: () => set({ cartItems: [] }),
+
+  toggleCart: () => set((state) => ({ isCartOpen: !state.isCartOpen })),
+
+});
+
+
+
+// --- Wishlist Slice (using persist for local storage) ---
+
+const createWishlistSlice = persist(
+
+  (set) => ({
+
+    wishlistItems: [],
+
+    addToWishlist: (product) => set((state) => ({ wishlistItems: [...state.wishlistItems, product] })),
+
+    removeFromWishlist: (productId) => set((state) => ({
+
+      wishlistItems: state.wishlistItems.filter(item => item.id !== productId),
+
+    })),
+
+  }),
+
+  { name: 'mechalink-wishlist' }
+
+);
+
+
+
+// --- Combine Slices into a Single Store ---
+
+export const useAppStore = create((...a) => ({
+
+  ...createAuthSlice(...a),
+
+  ...createCartSlice(...a),
+
+  ...createWishlistSlice(...a),
+
+}));
+
+    }
+
+  }
+
+});
+
+
+
+// --- Cart Slice ---
+
+const createCartSlice = (set) => ({
+
+  cartItems: [],
+
+  isCartOpen: false,
+
+  addToCart: (product) => set((state) => { /* ... same logic as before ... */ }),
+
+  removeFromCart: (productId) => set((state) => ({ /* ... same logic as before ... */ })),
+
+  updateQuantity: (productId, quantity) => set((state) => ({ /* ... same logic as before ... */ })),
+
+  clearCart: () => set({ cartItems: [] }),
+
+  toggleCart: () => set((state) => ({ isCartOpen: !state.isCartOpen })),
+
+});
+
+
+
+// --- Wishlist Slice (using persist for local storage) ---
+
+const createWishlistSlice = persist(
+
+  (set) => ({
+
+    wishlistItems: [],
+
+    addToWishlist: (product) => set((state) => ({ wishlistItems: [...state.wishlistItems, product] })),
+
+    removeFromWishlist: (productId) => set((state) => ({
+
+      wishlistItems: state.wishlistItems.filter(item => item.id !== productId),
+
+    })),
+
+  }),
+
+  { name: 'mechalink-wishlist' }
+
+);
+
+
+
+// --- Combine Slices into a Single Store ---
+
+export const useAppStore = create((...a) => ({
+
+  ...createAuthSlice(...a),
+
+  ...createCartSlice(...a),
+
+  ...createWishlistSlice(...a),
+
+}));
+
+    }
+
+  }
+
+});
+
+
+
+// --- Cart Slice ---
+
+const createCartSlice = (set) => ({
+
+  cartItems: [],
+
+  isCartOpen: false,
+
+  addToCart: (product) => set((state) => { /* ... same logic as before ... */ }),
+
+  removeFromCart: (productId) => set((state) => ({ /* ... same logic as before ... */ })),
+
+  updateQuantity: (productId, quantity) => set((state) => ({ /* ... same logic as before ... */ })),
+
+  clearCart: () => set({ cartItems: [] }),
+
+  toggleCart: () => set((state) => ({ isCartOpen: !state.isCartOpen })),
+
+});
+
+
+
+// --- Wishlist Slice (using persist for local storage) ---
+
+const createWishlistSlice = persist(
+
+  (set) => ({
+
+    wishlistItems: [],
+
+    addToWishlist: (product) => set((state) => ({ wishlistItems: [...state.wishlistItems, product] })),
+
+    removeFromWishlist: (productId) => set((state) => ({
+
+      wishlistItems: state.wishlistItems.filter(item => item.id !== productId),
+
+    })),
+
+  }),
+
+  { name: 'mechalink-wishlist' }
+
+);
+
+
+
+// --- Combine Slices into a Single Store ---
+
+export const useAppStore = create((...a) => ({
+
+  ...createAuthSlice(...a),
+
+  ...createCartSlice(...a),
+
+  ...createWishlistSlice(...a),
+
+}));
+
+    }
+
+  }
+
+});
+
+
+
+// --- Cart Slice ---
+
+const createCartSlice = (set) => ({
+
+  cartItems: [],
+
+  isCartOpen: false,
+
+  addToCart: (product) => set((state) => { /* ... same logic as before ... */ }),
+
+  removeFromCart: (productId) => set((state) => ({ /* ... same logic as before ... */ })),
+
+  updateQuantity: (productId, quantity) => set((state) => ({ /* ... same logic as before ... */ })),
+
+  clearCart: () => set({ cartItems: [] }),
+
+  toggleCart: () => set((state) => ({ isCartOpen: !state.isCartOpen })),
+
+});
+
+
+
+// --- Wishlist Slice (using persist for local storage) ---
+
+const createWishlistSlice = persist(
+
+  (set) => ({
+
+    wishlistItems: [],
+
+    addToWishlist: (product) => set((state) => ({ wishlistItems: [...state.wishlistItems, product] })),
+
+    removeFromWishlist: (productId) => set((state) => ({
+
+      wishlistItems: state.wishlistItems.filter(item => item.id !== productId),
+
+    })),
+
+  }),
+
+  { name: 'mechalink-wishlist' }
+
+);
+
+
+
+// --- Combine Slices into a Single Store ---
+
+export const useAppStore = create((...a) => ({
+
+  ...createAuthSlice(...a),
+
+  ...createCartSlice(...a),
+
+  ...createWishlistSlice(...a),
+
 }));

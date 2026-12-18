@@ -8,137 +8,206 @@ import StatusProgressBar from '../components/ServiceCompletion/StatusProgressBar
 import ChatWindow from '../components/Chat/ChatWindow';
 import PaymentModal from '../components/ServiceCompletion/PaymentModal';
 import RatingModal from '../components/ServiceCompletion/RatingModal';
+import Button from '../components/UI/Button';
 import { useToast } from '../contexts/ToastContext';
+import { mechanicService } from '../services/mechanicService';
+import LoadingSpinner from '../components/UI/LoadingSpinner';
 import './TrackingPage.scss';
-
-const mockStatuses = ['Assigned', 'En Route', 'Arrived', 'Completed'];
 
 const TrackingPage = () => {
   const { serviceId } = useParams();
   const navigate = useNavigate();
   const { showToast } = useToast();
 
+  const [serviceRequest, setServiceRequest] = useState(null);
+  const [loading, setLoading] = useState(true);
   const [isChatOpen, setIsChatOpen] = useState(false);
   const [isPaymentOpen, setIsPaymentOpen] = useState(false);
   const [isRatingOpen, setIsRatingOpen] = useState(false);
-  const [mockStatusIndex, setMockStatusIndex] = useState(0);
 
-  // 🔄 Simulate mechanic status updates
+  // Poll for status updates
   useEffect(() => {
-    const progressInterval = setInterval(() => {
-      setMockStatusIndex((prevIndex) => {
-        const nextIndex = prevIndex + 1;
-        if (nextIndex < mockStatuses.length) {
-          showToast(`Status Updated: ${mockStatuses[nextIndex]}`, 'info');
-          return nextIndex;
-        }
-        clearInterval(progressInterval);
-        setIsPaymentOpen(true);
-        return prevIndex;
-      });
-    }, 8000);
+    let intervalId;
 
-    return () => clearInterval(progressInterval);
-  }, [showToast]);
+    const fetchStatus = async () => {
+      try {
+        const data = await mechanicService.getServiceStatus(serviceId);
+        setServiceRequest(prev => {
+           // Check for status change to show toast
+           if (prev && prev.status !== data.status) {
+             showToast(`Status updated: ${data.status.replace(/_/g, ' ')}`, 'info');
+           }
+           // Ask for payment when the job finishes (or on arrival at an unpaid finished job),
+           // then for a rating once it's paid.
+           const unpaid = data.status === 'completed' && data.payment?.status !== 'paid';
+           const unrated = data.status === 'completed' && data.payment?.status === 'paid' && !data.rating?.customerRating;
+           const justLoaded = !prev;
+           if (unpaid && (justLoaded || prev.status !== 'completed')) {
+             setIsPaymentOpen(true);
+           }
+           if (unrated && justLoaded) {
+             setIsRatingOpen(true);
+           }
+           return data;
+        });
+        setLoading(false);
+      } catch (error) {
+        console.error("Error fetching service status:", error);
+        // Don't show toast on every poll error to avoid spam
+      }
+    };
 
-  const handleCancel = () => {
+    fetchStatus();
+    intervalId = setInterval(fetchStatus, 5000); // Poll every 5 seconds
+
+    return () => clearInterval(intervalId);
+  }, [serviceId, showToast]);
+
+  const handleCancel = async () => {
     if (window.confirm('Are you sure you want to cancel this service request?')) {
-      showToast('Service request cancelled.', 'info');
-      navigate('/history');
+      try {
+        await mechanicService.cancelService(serviceId, "User cancelled");
+        showToast('Service request cancelled.', 'info');
+        navigate('/history');
+      } catch (error) {
+        showToast('Failed to cancel request.', 'error');
+      }
     }
   };
 
-  const handlePaymentSuccess = () => {
+  const handlePaymentSuccess = (payment) => {
     setIsPaymentOpen(false);
+    setServiceRequest((prev) => (prev ? { ...prev, payment: { ...prev.payment, ...payment, status: 'paid' } } : prev));
     showToast('Payment Successful!', 'success');
     setTimeout(() => setIsRatingOpen(true), 500);
   };
 
-  const handleRatingSubmit = () => {
-    setIsRatingOpen(false);
-    showToast('Thank you for your feedback!', 'success');
-    navigate('/history');
+  const handleRatingSubmit = async (rating, comment) => {
+    try {
+      await mechanicService.rateService(serviceId, rating, comment);
+      setIsRatingOpen(false);
+      showToast('Thank you for your feedback!', 'success');
+      navigate('/history');
+    } catch (error) {
+      showToast('Failed to submit rating.', 'error');
+    }
   };
 
-  // Current status
-  const currentStatus = mockStatuses[mockStatusIndex];
-
-  // 🛠 Mock mechanic progress (moving closer each update)
-  const mockServiceData = {
-    status: currentStatus,
-    eta: Math.max(16 - mockStatusIndex * 5, 2),
-    mechanic: {
-      id: 1,
-      name: 'Ali Hassan',
-      rating: 4.8,
-      vehicle: 'Honda CD70',
-      location: {
-        lat: 33.6944 + mockStatusIndex * 0.01,
-        lng: 73.0519 + mockStatusIndex * 0.01,
-      },
-    },
+  const handleAcceptOffer = async () => {
+    try {
+      await mechanicService.acceptMechanicOffer(serviceId);
+      showToast('Offer accepted!', 'success');
+      // Refresh status immediately
+      const updated = await mechanicService.getServiceStatus(serviceId);
+      setServiceRequest(updated);
+    } catch (error) {
+      showToast('Failed to accept offer.', 'error');
+    }
   };
 
-  // 👤 Fixed user location
-  const userLocation = { lat: 33.7379, lng: 73.0844 };
+  if (loading && !serviceRequest) return <LoadingSpinner />;
+  if (!serviceRequest) return <div className="error-message">Service request not found.</div>;
+
+  const { status, mechanic, estimatedArrival, duration } = serviceRequest;
+  const mechanicName = mechanic?.user?.name || "Searching for mechanic...";
+  const mechanicPhone = mechanic?.user?.phone;
+  
+  // Only show an ETA when the server has one
+  const eta = estimatedArrival ? Math.max(0, Math.ceil((new Date(estimatedArrival) - new Date()) / 60000)) : null;
+  const awaitingPayment = status === 'completed' && serviceRequest.payment?.status !== 'paid';
 
   return (
     <div className="tracking-page">
       {/* Header */}
       <div className="page-header">
         <h2>Tracking Your Service Request</h2>
+        <span className="service-id">ID: #{serviceId.slice(-6)}</span>
       </div>
 
       {/* Status banner */}
       <div className="status-banner">
         <h3>
-          Status: <strong>{mockServiceData.status}</strong>
+          Status: <strong>{status.replace(/_/g, ' ').toUpperCase()}</strong>
         </h3>
-        <p>
-          Estimated Arrival: <strong>{mockServiceData.eta} minutes</strong>
-        </p>
+        {status !== 'completed' && status !== 'cancelled' && eta !== null && (
+             <p>Estimated arrival: <strong>{eta} minutes</strong></p>
+        )}
+        {awaitingPayment && (
+          <Button size="small" onClick={() => setIsPaymentOpen(true)}>Pay now</Button>
+        )}
       </div>
 
-      {/* Progress bar */}
-      <StatusProgressBar currentStatus={mockServiceData.status} />
+      <div className="tracking-content">
+        {/* Counter Offer Alert */}
+        {status === 'assigned' && serviceRequest.pricing?.mechanicPrice && serviceRequest.pricing.mechanicPrice !== serviceRequest.pricing.customerOffer && (
+            <div className="counter-offer-alert" style={{ background: '#fff3cd', padding: '1rem', marginBottom: '1rem', borderRadius: '8px', border: '1px solid #ffeeba', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <div>
+                <h4 style={{ margin: 0, color: '#856404' }}>New Price Proposal</h4>
+                <p style={{ margin: '0.5rem 0 0', color: '#856404' }}>
+                Mechanic proposes <strong>PKR {serviceRequest.pricing.mechanicPrice}</strong> (Original: {serviceRequest.pricing.customerOffer})
+                </p>
+            </div>
+            <Button onClick={handleAcceptOffer} size="small">Accept New Price</Button>
+            </div>
+        )}
 
-      {/* Map + Details */}
-      <div className="tracking-layout">
-        <div className="map-area">
-          <InteractiveMap
-            userLocation={userLocation}
-            mechanics={[mockServiceData.mechanic]}
+        {/* Left: Map */}
+        <div className="map-section">
+          <InteractiveMap 
+             userLocation={serviceRequest.location?.coordinates ? { lat: serviceRequest.location.coordinates[0], lng: serviceRequest.location.coordinates[1] } : null}
+             mechanics={mechanic?.user?.location?.coordinates ? [{
+               id: mechanic._id,
+               name: mechanic.user.name,
+               location: { lat: mechanic.user.location.coordinates[0], lng: mechanic.user.location.coordinates[1] }
+             }] : []}
           />
+          
+          {/* Floating Chat Button */}
+          {mechanic && (
+            <div className="map-overlay-actions">
+               <button className="chat-toggle-btn" onClick={() => setIsChatOpen(!isChatOpen)}>
+                 {isChatOpen ? 'Close Chat' : 'Chat with Mechanic'}
+               </button>
+            </div>
+          )}
+          
+          {isChatOpen && mechanic && (
+            <div className="floating-chat-container">
+              <ChatWindow mechanicName={mechanicName} currentUserRole="customer" />
+            </div>
+          )}
         </div>
-        <div className="details-area">
-          <TrackingDetailsCard
-            mechanic={mockServiceData.mechanic}
-            onOpenChat={() => setIsChatOpen(true)}
+
+        {/* Right: Details */}
+        <div className="details-section">
+          <StatusProgressBar status={status} />
+          
+          <TrackingDetailsCard 
+            mechanic={mechanic}
+            serviceRequest={serviceRequest}
             onCancel={handleCancel}
           />
         </div>
       </div>
 
-      {/* Chat Window */}
-      {isChatOpen && (
-        <ChatWindow mechanicName={mockServiceData.mechanic.name} />
-      )}
-
-      {/* Payment Modal */}
+      {/* Modals */}
       <PaymentModal
         isOpen={isPaymentOpen}
-        onClose={handlePaymentSuccess}
-        serviceCost="2500"
+        amount={serviceRequest.pricing?.finalPrice ?? serviceRequest.pricing?.customerOffer}
+        serviceRequestId={serviceId}
+        onClose={() => setIsPaymentOpen(false)}
+        onSuccess={handlePaymentSuccess}
       />
 
-      {/* Rating Modal */}
       <RatingModal
         isOpen={isRatingOpen}
-        onClose={handleRatingSubmit}
-        mechanicName={mockServiceData.mechanic.name}
+        mechanicName={mechanic?.user?.name}
+        onClose={() => setIsRatingOpen(false)}
+        onSubmit={handleRatingSubmit}
       />
     </div>
   );
 };
+
 
 export default TrackingPage;

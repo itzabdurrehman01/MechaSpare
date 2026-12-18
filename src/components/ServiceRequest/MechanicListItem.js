@@ -24,7 +24,7 @@ const MechanicListItem = ({ mechanic, onSelect, onViewProfile, isSelected }) => 
           <h4>{mechanic.name}</h4>
           <div className="mechanic-rating">
             <Star size={16} className="icon icon-rating" />
-            <strong>{mechanic.rating}</strong>
+            <strong>{typeof mechanic.rating === 'object' ? mechanic.rating.average : mechanic.rating}</strong>
             <span className="eta">({mechanic.eta} min away)</span>
           </div>
         </div>

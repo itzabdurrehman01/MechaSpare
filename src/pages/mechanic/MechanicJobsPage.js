@@ -1,32 +1,53 @@
 // src/pages/mechanic/MechanicJobsPage.js
 
-import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom'; // <-- IMPORT useNavigate
+import React, { useState, useEffect } from 'react';
+
 import { motion } from 'framer-motion';
 import { List, Map, MapPin, Wrench } from 'lucide-react';
 import Button from '../../components/UI/Button';
-import JobOfferModal from '../../components/Mechanic/JobOfferModal'; // <-- IMPORT THE MODAL
-import { useToast } from '../../contexts/ToastContext'; // <-- Import toast for feedback
+import JobOfferModal from '../../components/Mechanic/JobOfferModal';
+import { useToast } from '../../contexts/ToastContext';
+import { mechanicService } from '../../services/mechanicService';
+import LoadingSpinner from '../../components/UI/LoadingSpinner';
 import './MechanicJobsPage.scss';
-
-// Mock data for the page
-const initialMockJobs = [
-    { id: 1, issue: 'Flat Tire', location: 'Gulberg, Lahore', offer: 1200, distance: 2.5, type: 'Car' },
-    { id: 2, issue: 'Battery Dead', location: 'F-11, Islamabad', offer: 1500, distance: 4.1, type: 'Bike' },
-    { id: 3, issue: 'Engine Overheating', location: 'Clifton, Karachi', offer: 2500, distance: 5.8, type: 'Car' },
-    { id: 4, issue: 'Brake Noise', location: 'Saddar, Rawalpindi', offer: 1000, distance: 1.5, type: 'Car' },
-    { id: 5, issue: 'Towing Service', location: 'Blue Area, Islamabad', offer: 3000, distance: 6.2, type: 'Van' },
-];
 
 const MechanicJobsPage = () => {
     const [viewMode, setViewMode] = useState('list');
-    const [jobs, setJobs] = useState(initialMockJobs);
+    const [jobs, setJobs] = useState([]);
+    const [loading, setLoading] = useState(true);
     const { showToast } = useToast();
-    const navigate = useNavigate(); // <-- Initialize navigate
 
     // --- NEW STATE FOR THE MODAL ---
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [selectedJob, setSelectedJob] = useState(null);
+
+    useEffect(() => {
+        const fetchJobs = async () => {
+            try {
+                setLoading(true);
+                const data = await mechanicService.getAvailableJobs();
+                // Transform data if needed to match UI expectations
+                // Backend returns: { _id, issue, vehicleType, location, distance, customerOffer, createdAt }
+                // UI expects: { id, issue, location, offer, distance, type }
+                const formattedJobs = data.jobs.map(job => ({
+                    id: job._id,
+                    issue: job.issue,
+                    location: job.location,
+                    offer: job.customerOffer,
+                    distance: job.distance,
+                    type: job.vehicleType
+                }));
+                setJobs(formattedJobs);
+            } catch (error) {
+                console.error("Error fetching available jobs:", error);
+                showToast("Failed to load available jobs", "error");
+            } finally {
+                setLoading(false);
+            }
+        };
+
+        fetchJobs();
+    }, [showToast]);
 
     // --- NEW HANDLERS FOR JOB ACTIONS ---
     const handleJobClick = (job) => {
@@ -34,18 +55,37 @@ const MechanicJobsPage = () => {
         setIsModalOpen(true);
     };
 
-    const handleAcceptJob = (jobId) => {
-        showToast(`Job #${jobId} accepted! Navigating to job details...`, 'success');
-        setJobs(prevJobs => prevJobs.filter(j => j.id !== jobId)); // Remove job from list
+    const handleAcceptJob = async (jobId) => {
+        try {
+            const job = jobs.find(j => j.id === jobId);
+            if (!job) return;
 
-        // Navigate to mission control / job details page
-        navigate(`/mechanic/job/${jobId}`);
+            await mechanicService.bidJob(jobId, job.offer);
+
+            // A bid doesn't assign the job: the customer picks from all offers.
+            // It shows up under "New requests" on the dashboard once they choose you.
+            showToast(`Offer sent for job #${jobId.slice(-6)} at the customer's price. You'll be notified if they pick you.`, 'success');
+            setJobs(prevJobs => prevJobs.filter(j => j.id !== jobId));
+            setIsModalOpen(false);
+        } catch (error) {
+            console.error("Accept job error:", error);
+            showToast(error.message || "Failed to accept job", 'error');
+        }
     };
 
-    const handleCounterOffer = (jobId, offer) => {
-        showToast(`Counter-offer of PKR ${offer} sent for job #${jobId}!`, 'info');
-        setJobs(prevJobs => prevJobs.filter(j => j.id !== jobId)); // Remove job from list
+    const handleCounterOffer = async (jobId, offer) => {
+        try {
+            await mechanicService.bidJob(jobId, offer);
+            showToast(`Counter-offer of PKR ${offer} sent for job #${jobId.slice(-6)}!`, 'info');
+            setJobs(prevJobs => prevJobs.filter(j => j.id !== jobId)); // Remove job from list
+            setIsModalOpen(false);
+        } catch (error) {
+            console.error("Counter offer error:", error);
+            showToast(error.message || "Failed to send counter offer", 'error');
+        }
     };
+
+    if (loading) return <LoadingSpinner />;
 
     return (
         <div className="mechanic-jobs-page">

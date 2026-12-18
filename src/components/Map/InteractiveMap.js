@@ -4,6 +4,8 @@ import React from 'react';
 import { MapContainer, TileLayer, Marker, Popup, useMap } from 'react-leaflet';
 import L from 'leaflet';
 import { LocateFixed } from 'lucide-react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { Car, MapPin, User } from 'lucide-react';
 import './InteractiveMap.scss';
 
 // ✅ Fix Leaflet marker icon paths for Webpack
@@ -13,6 +15,38 @@ L.Icon.Default.mergeOptions({
   iconUrl: require('leaflet/dist/images/marker-icon.png'),
   shadowUrl: require('leaflet/dist/images/marker-shadow.png'),
 });
+
+// Custom Icons
+const createCustomIcon = (IconComponent, color) => {
+  const iconMarkup = renderToStaticMarkup(
+    <div style={{ 
+      backgroundColor: 'white', 
+      borderRadius: '50%', 
+      padding: '5px', 
+      border: `2px solid ${color}`,
+      display: 'flex',
+      alignItems: 'center',
+      justifyContent: 'center',
+      width: '32px',
+      height: '32px',
+      boxShadow: '0 2px 5px rgba(0,0,0,0.3)'
+    }}>
+      <IconComponent size={20} color={color} />
+    </div>
+  );
+
+  return L.divIcon({
+    className: 'custom-map-icon',
+    html: iconMarkup,
+    iconSize: [32, 32],
+    iconAnchor: [16, 16],
+    popupAnchor: [0, -16]
+  });
+};
+
+const userIcon = createCustomIcon(User, '#2563eb'); // Blue
+const mechanicIcon = createCustomIcon(Car, '#dc2626'); // Red
+const targetIcon = createCustomIcon(MapPin, '#16a34a'); // Green
 
 // 📍 Recenter controller (button + auto fly-to on load)
 const RecenterController = ({ center }) => {
@@ -37,7 +71,7 @@ const RecenterController = ({ center }) => {
   );
 };
 
-const InteractiveMap = React.memo(({ userLocation, mechanics = [], onMarkerClick }) => {
+const InteractiveMap = React.memo(({ userLocation, mechanics = [], targetLocation, onMarkerClick }) => {
   const isValidLocation =
     userLocation &&
     typeof userLocation.lat === "number" &&
@@ -61,8 +95,17 @@ const InteractiveMap = React.memo(({ userLocation, mechanics = [], onMarkerClick
 
         {/* ✅ User marker */}
         {isValidLocation && (
-          <Marker position={[userLocation.lat, userLocation.lng]}>
+          <Marker position={[userLocation.lat, userLocation.lng]} icon={userIcon}>
             <Popup>Your Location</Popup>
+          </Marker>
+        )}
+
+        {/* ✅ Target marker (e.g. Job Location) */}
+        {targetLocation &&
+         typeof targetLocation.lat === "number" &&
+         typeof targetLocation.lng === "number" && (
+          <Marker position={[targetLocation.lat, targetLocation.lng]} icon={targetIcon}>
+            <Popup>Job Location</Popup>
           </Marker>
         )}
 
@@ -75,6 +118,7 @@ const InteractiveMap = React.memo(({ userLocation, mechanics = [], onMarkerClick
               key={mech.id} 
               position={[mech.location.lat, mech.location.lng]}
               eventHandlers={{ click: () => onMarkerClick(mech) }}
+              icon={mechanicIcon}
             >
               <Popup>{mech.name}</Popup>
             </Marker>

@@ -1,0 +1,106 @@
+@import '../../assets/styles/variables';
+
+.comparison-table-container {
+    overflow-x: auto;
+    padding-bottom: 1rem;
+    
+    .comparison-table {
+        width: 100%;
+        border-collapse: collapse;
+        min-width: 600px;
+        
+        th, td {
+            padding: 1rem;
+            text-align: left;
+            border-bottom: 1px solid $border-color;
+            vertical-align: top;
+            
+            [data-theme='dark'] & {
+                border-color: var(--border-color);
+            }
+        }
+        
+        th {
+            background-color: $light-color;
+            position: relative;
+            
+             [data-theme='dark'] & {
+                background-color: var(--background-secondary);
+                color: var(--text-primary);
+            }
+        }
+        
+        .th-content {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 0.5rem;
+            text-align: center;
+            
+            img {
+                width: 80px;
+                height: 80px;
+                object-fit: contain;
+                border-radius: $border-radius;
+                background: white;
+                padding: 0.5rem;
+                border: 1px solid $border-color;
+            }
+            
+            span {
+                font-weight: 600;
+                font-size: 0.9rem;
+            }
+            
+            .remove-col-btn {
+                background: none;
+                border: none;
+                color: $danger-color;
+                font-size: 0.8rem;
+                cursor: pointer;
+                display: flex;
+                align-items: center;
+                gap: 0.25rem;
+                
+                &:hover {
+                    text-decoration: underline;
+                }
+            }
+        }
+        
+        .feature-label {
+            font-weight: 600;
+            color: $secondary-color;
+            width: 150px;
+             [data-theme='dark'] & {
+                color: var(--text-secondary);
+            }
+        }
+        
+        .price-cell {
+            font-weight: 700;
+            color: $primary-color;
+            font-size: 1.1rem;
+        }
+        
+        .text-success {
+            color: $success-color;
+            display: flex;
+            align-items: center;
+            gap: 0.25rem;
+        }
+        
+        .text-danger {
+            color: $danger-color;
+            display: flex;
+            align-items: center;
+            gap: 0.25rem;
+        }
+    }
+    
+    .empty-state {
+        text-align: center;
+        padding: 2rem;
+        color: $secondary-color;
+    }
+}
