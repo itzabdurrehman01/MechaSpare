@@ -23,6 +23,10 @@ export const placeholderImage = (label = 'Spare Part', category = '') => {
   return `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(svg)}`;
 };
 
+// Uploaded photos are stored as /uploads/...; they live on the backend, not the website.
+const API_ORIGIN = (process.env.REACT_APP_API_BASE_URL || 'http://localhost:5000/api').replace(/\/api\/?$/, '');
+export const resolveAssetUrl = (url) => (typeof url === 'string' && url.startsWith('/uploads/') ? `${API_ORIGIN}${url}` : url);
+
 const usableUrl = (url) => typeof url === 'string' && url.trim() && !url.includes('via.placeholder.com');
 
 // The API returns images as [{url, alt}] and rating as {average, count};
@@ -31,7 +35,8 @@ export const normalizePart = (part) => {
   if (!part) return part;
   const images = (part.images || [])
     .map((img) => (typeof img === 'string' ? img : img?.url))
-    .filter(usableUrl);
+    .filter(usableUrl)
+    .map(resolveAssetUrl);
   if (images.length === 0) images.push(placeholderImage(part.name, part.category));
   const rating = typeof part.rating === 'object' && part.rating !== null ? part.rating.average : part.rating;
   const reviewList = Array.isArray(part.reviews) ? part.reviews : [];

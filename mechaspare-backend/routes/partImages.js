@@ -27,7 +27,8 @@ const upload = multer({
   fileFilter: (req, file, cb) => (TYPES[file.mimetype] ? cb(null, true) : cb(new Error('Use a JPG, PNG or WebP image'))),
 });
 
-const publicUrl = (req, file) => `${process.env.PUBLIC_API_URL || `${req.protocol}://${req.get('host')}`}/uploads/parts/${file}`;
+// Stored relative; the website/app puts its own backend address in front.
+const publicUrl = (req, file) => `/uploads/parts/${file}`;
 
 // @route   POST /api/spare-parts/:id/images   (multipart field "image")
 // @desc    Add a photo; it becomes the main image

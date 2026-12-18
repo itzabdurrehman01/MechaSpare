@@ -1,0 +1,37 @@
+// src/native.js
+//
+// Extras that only run inside the MechaSpare Android/iOS app (Capacitor).
+// The app is this same website, so everything else is shared. Capacitor's
+// native bridge exposes plugins on window.Capacitor, so no extra packages
+// are bundled into the website.
+
+const cap = typeof window !== 'undefined' ? window.Capacitor : undefined;
+export const isNativeApp = !!(cap && cap.isNativePlatform && cap.isNativePlatform());
+
+const plugin = (name) => cap?.Plugins?.[name];
+
+export const setupNativeApp = ({ getTheme, subscribeTheme } = {}) => {
+  if (!isNativeApp) return;
+  document.documentElement.classList.add('native-app');
+
+  // Android back button: go back a page; from the home screen, leave the app.
+  const App = plugin('App');
+  if (App?.addListener) {
+    App.addListener('backButton', () => {
+      const atRoot = window.location.pathname === '/' || window.history.length <= 1;
+      if (atRoot) App.exitApp();
+      else window.history.back();
+    });
+  }
+
+  // Status bar follows the light/dark theme.
+  const StatusBar = plugin('StatusBar');
+  const applyTheme = (theme) => {
+    if (!StatusBar) return;
+    const dark = theme === 'dark';
+    StatusBar.setStyle?.({ style: dark ? 'DARK' : 'LIGHT' }).catch?.(() => {});
+    StatusBar.setBackgroundColor?.({ color: dark ? '#14181d' : '#fbfaf7' }).catch?.(() => {});
+  };
+  if (getTheme) applyTheme(getTheme());
+  if (subscribeTheme) subscribeTheme(applyTheme);
+};

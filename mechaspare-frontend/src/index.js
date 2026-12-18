@@ -10,6 +10,14 @@ import { ServiceProvider } from './contexts/ServiceContext';
 
 // Import global styles
 import './assets/styles/index.scss';
+import { setupNativeApp } from './native';
+import { useThemeStore } from './stores/themeStore';
+
+// No-op in browsers; inside the mobile app it wires up the back button and status bar.
+setupNativeApp({
+  getTheme: () => useThemeStore.getState().theme,
+  subscribeTheme: (fn) => useThemeStore.subscribe((state) => fn(state.theme)),
+});
 
 function initAnalytics() {
   const id = process.env.REACT_APP_GA_ID;

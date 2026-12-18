@@ -145,3 +145,10 @@
   justify-content: space-between;
   h2 { font-size: 1.4rem; }
 }
+
+// Phones: count on its own line, filter and sort share the next one.
+@media (max-width: 560px) {
+  .shop__toolbar { flex-wrap: wrap; }
+  .shop__count { width: 100%; }
+  .shop__tools { width: 100%; justify-content: space-between; }
+}

@@ -115,3 +115,7 @@ Login Passwords.txt
 
 # Uploaded part photos (local only)
 mechaspare-backend/uploads/
+
+# Built app packages
+*.apk
+*.aab
