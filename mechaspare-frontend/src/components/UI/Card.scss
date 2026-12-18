@@ -1,0 +1,75 @@
+// Card Component Styles
+.card {
+  background: var(--background-primary);
+  border-radius: 0.75rem;
+  border: 1px solid var(--border-color);
+  transition: all 0.2s ease;
+  overflow: hidden;
+  
+  // Padding variants
+  &--small {
+    padding: 1rem;
+  }
+  
+  &--medium {
+    padding: 1.5rem;
+  }
+  
+  &--large {
+    padding: 2rem;
+  }
+  
+  &--none {
+    padding: 0;
+  }
+  
+  // Style variants
+  &--default {
+    background: var(--background-primary);
+    border: 1px solid var(--border-color);
+  }
+  
+  &--elevated {
+    background: var(--background-primary);
+    border: none;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+  }
+  
+  &--outlined {
+    background: transparent;
+    border: 2px solid var(--border-color);
+  }
+  
+  &--glass {
+    background: rgba(255, 255, 255, 0.1);
+    backdrop-filter: blur(10px);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+  }
+  
+  &--gradient {
+    background: linear-gradient(135deg, var(--primary-color), var(--secondary-color));
+    color: white;
+    border: none;
+  }
+  
+  // Interactive states
+  &--clickable {
+    cursor: pointer;
+    user-select: none;
+    
+    &:hover {
+      border-color: var(--primary-color);
+    }
+  }
+  
+  // Responsive adjustments
+  @media (max-width: 768px) {
+    &--large {
+      padding: 1.5rem;
+    }
+    
+    &--medium {
+      padding: 1.25rem;
+    }
+  }
+}

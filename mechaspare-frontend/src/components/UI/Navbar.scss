@@ -1,0 +1,88 @@
+// src/components/UI/Navbar.scss
+
+@import '../../assets/styles/variables';
+
+// This is the GLOBAL navbar for all pages EXCEPT the homepage
+.main-navbar {
+  background-color: $white-color;
+  border-bottom: 1px solid $border-color;
+  padding: 1rem 2rem;
+  position: sticky;
+  top: 0;
+  z-index: 1020;
+
+  .navbar-container {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    max-width: 1400px;
+    margin: 0 auto;
+  }
+
+  .navbar-brand {
+    font-size: 1.5rem;
+    font-weight: 700;
+    color: $primary-color; // Use brand color for consistency
+    text-decoration: none;
+  }
+
+  .navbar-nav {
+    display: flex;
+    align-items: center;
+    gap: 2rem;
+  }
+
+  .nav-link {
+    color: $text-color;
+    text-decoration: none;
+    font-weight: 500;
+    transition: color $transition-speed;
+    position: relative;
+    padding-bottom: 5px;
+
+    &::after {
+      content: '';
+      position: absolute;
+      width: 0;
+      height: 2px;
+      bottom: 0;
+      left: 50%;
+      transform: translateX(-50%);
+      background-color: $primary-color;
+      transition: width $transition-speed;
+    }
+
+    &:hover, &.active {
+      color: $primary-color;
+      &::after {
+        width: 100%;
+      }
+    }
+  }
+  
+  .navbar-user {
+    font-weight: 500;
+    color: $secondary-color;
+  }
+
+  .nav-link-button {
+    background: none;
+    border: none;
+    cursor: pointer;
+    color: $text-color;
+    font-weight: 500;
+    font-family: inherit;
+    font-size: 1rem;
+    padding: 0;
+    transition: color $transition-speed;
+    
+    &:hover {
+      color: $primary-color;
+    }
+  }
+
+  .btn {
+    padding: 0.5rem 1rem;
+    font-weight: 500;
+  }
+}

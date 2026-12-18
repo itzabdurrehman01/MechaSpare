@@ -1,0 +1,37 @@
+// src/pages/mechanic/MechanicReviewsPage.scss
+
+@import '../../assets/styles/variables';
+@import './MechanicDashboardPage.scss'; // Inherit common widget and stat-card styles
+
+.review-list {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+.review-item {
+  background: $light-color;
+  padding: 1.5rem;
+  border-radius: $border-radius;
+  border-left: 5px solid $primary-color;
+
+  .review-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 0.75rem;
+
+    strong {
+      font-size: 1.1rem;
+      font-weight: 600;
+      color: $dark-color;
+    }
+  }
+
+  p {
+    margin: 0;
+    font-style: italic;
+    color: $secondary-color;
+    line-height: 1.7;
+  }
+}

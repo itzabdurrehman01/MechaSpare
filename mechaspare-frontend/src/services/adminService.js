@@ -1,0 +1,27 @@
+import api from './apiService';
+
+const message = (error, fallback) => error.response?.data?.message || error.message || fallback;
+
+const call = async (request, pick, fallback) => {
+  try {
+    const response = await request();
+    return pick ? pick(response.data) : response.data;
+  } catch (error) {
+    throw new Error(message(error, fallback));
+  }
+};
+
+export const adminService = {
+  getDashboardStats: () =>
+    call(() => api.get('/admin/dashboard/stats'), null, 'Failed to load dashboard stats'),
+  getMechanics: ({ status, page = 1, limit = 20 } = {}) =>
+    call(() => api.get('/admin/mechanics', { params: { status, page, limit } }), null, 'Failed to load mechanics'),
+  verifyMechanic: (mechanicId, status, reason) =>
+    call(() => api.put(`/admin/mechanics/${mechanicId}/verify`, { status, reason }), (d) => d.mechanic, 'Failed to update mechanic'),
+  getServiceRequests: ({ status, page = 1, limit = 8 } = {}) =>
+    call(() => api.get('/admin/service-requests', { params: { status, page, limit } }), null, 'Failed to load service requests'),
+  getOrders: ({ status, page = 1, limit = 8 } = {}) =>
+    call(() => api.get('/admin/orders', { params: { status, page, limit } }), null, 'Failed to load orders'),
+  updateOrderStatus: (orderId, status) =>
+    call(() => api.put(`/admin/orders/${orderId}/status`, { status }), (d) => d.order, 'Failed to update order')
+};

@@ -1,0 +1,90 @@
+// src/components/ServiceRequest/MechanicListItem.scss
+
+@import '../../assets/styles/variables';
+
+.mechanic-card {
+  background: $white-color;
+  border: 1px solid $border-color;
+  border-radius: $border-radius;
+  padding: 1.25rem;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+  transition: all $transition-speed;
+
+  &:hover {
+    transform: translateY(-5px);
+    box-shadow: $box-shadow;
+  }
+
+  &.selected {
+    border-color: $success-color;
+    box-shadow: 0 0 0 3px rgba($success-color, 0.2);
+  }
+}
+
+.card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  padding-bottom: 1rem;
+  margin-bottom: 1rem;
+  border-bottom: 1px solid $border-color;
+}
+
+.mechanic-info {
+  h4 {
+    margin: 0 0 0.25rem;
+    font-size: 1.25rem;
+    font-weight: 600;
+  }
+}
+
+.mechanic-rating {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  color: $secondary-color;
+
+  .icon-rating { color: $warning-color; fill: $warning-color; }
+  strong { font-weight: 600; }
+  .eta { margin-left: 0.5rem; }
+}
+
+.mechanic-offer {
+  text-align: right;
+  padding: 0.5rem 1rem;
+  border-radius: $border-radius;
+  
+  span {
+    display: block;
+    font-size: 0.85rem;
+    font-weight: 500;
+  }
+  strong {
+    font-size: 1.5rem;
+    font-weight: 700;
+  }
+
+  &.accepted {
+    background-color: var(--status-success-bg);
+    span { color: var(--status-success); }
+    strong { color: $success-color; }
+  }
+
+  &.counter {
+    background-color: var(--status-warning-bg);
+    span { color: var(--accent); }
+    strong { color: $accent-color; }
+  }
+}
+
+.card-footer {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+
+  .btn {
+    flex-grow: 1;
+    box-shadow: none;
+    &:hover { box-shadow: none; transform: translateY(0); }
+  }
+}

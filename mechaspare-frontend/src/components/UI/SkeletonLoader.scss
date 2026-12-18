@@ -1,0 +1,21 @@
+@keyframes pulse {
+    0% { background-color: #f0f0f0; }
+    50% { background-color: #e0e0e0; }
+    100% { background-color: #f0f0f0; }
+}
+
+.skeleton-line {
+    height: 16px;
+    width: 100%;
+    margin-bottom: 12px;
+    border-radius: 4px;
+    animation: pulse 1.5s infinite ease-in-out;
+    &.title { height: 24px; width: 60%; }
+    &.text { width: 100%; }
+    &.short { width: 80%; }
+}
+
+.skeleton-card, .skeleton-row {
+    padding: 1rem;
+    margin-bottom: 1rem;
+}

@@ -1,0 +1,32 @@
+.account-action {
+  min-height: 70vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-8, 2rem) 16px;
+
+  > * { width: 100%; max-width: 440px; text-align: center; }
+
+  p { color: var(--text-secondary); margin-bottom: 1.5rem; }
+
+  &__icon {
+    width: 56px;
+    height: 56px;
+    border-radius: 50%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 1rem;
+    background: var(--bg-main);
+    color: var(--primary);
+
+    &--success { background: var(--status-success-bg); color: var(--status-success); }
+    &--error { background: var(--status-error-bg, #fdecea); color: var(--status-error, #c0392b); }
+  }
+
+  &__title { font-size: 1.5rem; margin: 0 0 0.75rem; }
+
+  &__form { text-align: left; padding: 0; box-shadow: none; background: none; }
+
+  &__foot { margin: 1.25rem 0 0; font-size: 0.9rem; }
+}

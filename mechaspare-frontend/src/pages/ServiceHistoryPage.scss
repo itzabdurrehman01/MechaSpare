@@ -1,0 +1,111 @@
+@import '../assets/styles/variables';
+
+.service-history-page {
+  max-width: 1000px;
+  margin: 2rem auto;
+  padding: 0 1rem;
+}
+
+.page-header {
+  text-align: center;
+  margin-bottom: 3rem;
+
+  h2 {
+    font-size: 2.5rem;
+    font-weight: 600;
+    margin-bottom: 0.5rem;
+  }
+  p {
+    font-size: 1.1rem;
+    color: $secondary-color;
+  }
+}
+
+.history-table-container {
+  background-color: $white-color;
+  border-radius: $border-radius;
+  box-shadow: $box-shadow;
+  overflow: hidden; // Ensures the table respects the container's border radius
+}
+
+.history-table {
+  width: 100%;
+  border-collapse: collapse;
+
+  th, td {
+    padding: 1rem 1.25rem;
+    text-align: left;
+    border-bottom: 1px solid $border-color;
+  }
+
+  thead th {
+    background-color: $light-color;
+    font-weight: 600;
+    color: $dark-color;
+    font-size: 0.9rem;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+
+  tbody tr {
+    transition: background-color $transition-speed;
+    &:last-child td {
+      border-bottom: none;
+    }
+    &:hover {
+      background-color: var(--bg-tertiary);
+    }
+  }
+
+  td {
+    color: $text-color;
+  }
+}
+
+.status-badge {
+  display: inline-block;
+  padding: 0.3rem 0.75rem;
+  border-radius: 50px; // Pill shape
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: $white-color;
+  text-transform: capitalize;
+
+  &.status-completed {
+    background-color: $success-color;
+  }
+  &.status-cancelled {
+    background-color: $danger-color;
+  }
+  &.status-in-progress {
+    background-color: $primary-color;
+  }
+}
+
+// Styles for Empty and Error states
+.empty-state, .error-state {
+  text-align: center;
+  padding: 4rem 2rem;
+  background-color: $light-color;
+  border: 1px dashed $border-color;
+  border-radius: $border-radius;
+  margin-top: 2rem;
+  .empty-icon { color: $border-color; margin-bottom: 2rem; }
+
+  h3 {
+    margin-bottom: 1rem;
+    font-size: 1.5rem;
+  }
+  p {
+    color: $secondary-color;
+    margin-bottom: 2rem;
+  }
+}
+
+.error-state {
+  background-color: var(--status-danger-bg);
+  color: var(--status-danger);
+  border-color: var(--status-danger);
+  
+  .empty-icon { color: var(--status-danger); }
+}
