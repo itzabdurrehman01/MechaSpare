@@ -1,15 +1,19 @@
 const mongoose = require('mongoose');
 
 const ticketSchema = new mongoose.Schema({
+  // Generated in pre('validate') below.
   ticketNumber: {
     type: String,
-    unique: true,
-    required: true
+    unique: true
   },
+  // Signed-in sender; guests leave name + email in `contact` instead.
   user: {
     type: mongoose.Schema.Types.ObjectId,
-    ref: 'User',
-    required: true
+    ref: 'User'
+  },
+  contact: {
+    name: { type: String, trim: true, maxlength: 100 },
+    email: { type: String, trim: true, lowercase: true, maxlength: 200 }
   },
   category: {
     type: String,
@@ -118,10 +122,12 @@ ticketSchema.index({ assignedTo: 1 });
 ticketSchema.index({ createdAt: -1 });
 
 // Pre-save middleware to generate ticket number
-ticketSchema.pre('save', async function(next) {
+// Runs before validation so the number exists when the document is checked.
+ticketSchema.pre('validate', async function(next) {
   if (this.isNew && !this.ticketNumber) {
-    const count = await this.constructor.countDocuments();
-    this.ticketNumber = `TKT-${String(count + 1).padStart(6, '0')}`;
+    const stamp = Date.now().toString(36).toUpperCase();
+    const rand = Math.random().toString(36).slice(2, 5).toUpperCase();
+    this.ticketNumber = `TKT-${stamp}${rand}`;
   }
   next();
 });

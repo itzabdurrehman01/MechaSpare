@@ -112,3 +112,6 @@ mechaspare-backend/dist/
 mechaspare-backend/build/
 # Local credentials - never commit
 Login Passwords.txt
+
+# Uploaded part photos (local only)
+mechaspare-backend/uploads/

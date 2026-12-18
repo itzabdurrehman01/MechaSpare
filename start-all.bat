@@ -1,23 +1,27 @@
 @echo off
-echo Starting MechaSpare System...
+rem Starts MechaSpare: database (Docker), backend and frontend.
+rem Run from anywhere; paths are relative to this file.
+set ROOT=%~dp0
+echo Starting MechaSpare...
 echo.
 
-echo Starting MongoDB...
-start "MongoDB" "C:\Program Files\MongoDB\Server\7.0\bin\mongod.exe" --dbpath "D:\My Work\MechaSpare\data\db" --bind_ip 127.0.0.1
+echo Starting the database (Docker Desktop must be running)...
+docker compose -f "%ROOT%docker-compose.yml" up -d
+if errorlevel 1 (
+  echo Could not start the database. Open Docker Desktop and try again.
+  pause
+  exit /b 1
+)
 
-echo Waiting for MongoDB to initialize...
-timeout /t 5
+echo Starting backend...
+start "MechaSpare Backend" cmd /k "cd /d %ROOT%mechaspare-backend && npm start"
 
-echo Starting Backend Server...
-start "MechaSpare Backend" cmd /k "cd /d D:\My Work\MechaSpare\mechaspare-backend && npm start"
+echo Starting frontend...
+start "MechaSpare Frontend" cmd /k "cd /d %ROOT%mechaspare-frontend && npm start"
 
 echo.
-echo Starting Frontend Application...
-start "MechaSpare Frontend" cmd /k "cd /d D:\My Work\MechaSpare\mechaspare-frontend && npm start"
-
-echo.
-echo All systems are starting...
-echo Backend: http://localhost:5000/api/health
+echo Backend:  http://localhost:5000/api/health
 echo Frontend: http://localhost:3000
+echo Database: mongodb://localhost:27018/mechaspare
 echo.
 pause

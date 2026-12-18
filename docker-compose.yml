@@ -1,0 +1,23 @@
+# Local database for MechaSpare.
+#   Start:  docker compose up -d        (from this folder)
+#   Stop:   docker compose stop
+# Data lives in the "mechaspare-mongo-data" Docker volume and survives restarts.
+# Port 27018 on this machine, so it doesn't clash with other projects using 27017.
+services:
+  mongo:
+    image: mongo:7.0
+    container_name: mechaspare-mongo
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:27018:27017"
+    volumes:
+      - mechaspare-mongo-data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+
+volumes:
+  mechaspare-mongo-data:
+    name: mechaspare-mongo-data

@@ -17,7 +17,7 @@ describe('MechaSpare API Tests', () => {
 
   beforeAll(async () => {
     // Connect to test database
-    await mongoose.connect(process.env.MONGODB_TEST_URI || 'mongodb://localhost:27017/mechaspare-test');
+    await mongoose.connect(process.env.MONGODB_TEST_URI || 'mongodb://localhost:27018/mechaspare-test');
   });
 
   afterAll(async () => {
