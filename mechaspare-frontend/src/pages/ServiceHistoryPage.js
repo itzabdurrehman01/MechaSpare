@@ -1,7 +1,7 @@
 // src/pages/ServiceHistoryPage.js — your mechanic jobs and parts orders
 
 import React, { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { Wrench, Package, ChevronRight, Star } from 'lucide-react';
 import Button from '../components/UI/Button';
 import SkeletonLoader from '../components/UI/SkeletonLoader';
@@ -15,7 +15,8 @@ const label = (s) => String(s || '').replace(/_/g, ' ');
 const LIVE = ['pending', 'assigned', 'accepted', 'on_the_way', 'arrived', 'in_progress'];
 
 const ServiceHistoryPage = () => {
-  const [tab, setTab] = useState('jobs');
+  const [searchParams] = useSearchParams();
+  const [tab, setTab] = useState(searchParams.get('tab') === 'orders' ? 'orders' : 'jobs');
   const [jobs, setJobs] = useState(null);
   const [orders, setOrders] = useState(null);
   const [error, setError] = useState('');
