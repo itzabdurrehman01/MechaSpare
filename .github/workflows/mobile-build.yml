@@ -1,0 +1,80 @@
+# Builds the MechaSpare mobile apps in the cloud.
+#  - Android: debug APK (artifact "mechaspare-android-apk")
+#  - iOS: Simulator build on Apple hardware (artifact "mechaspare-ios-simulator-app"),
+#    which proves the iOS project compiles without needing a Mac locally.
+# Runs on pushes that touch the website or the mobile app, or manually (Actions tab).
+name: Mobile build
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'mechaspare-frontend/**'
+      - 'mechaspare-mobile/**'
+      - '.github/workflows/mobile-build.yml'
+  workflow_dispatch:
+    inputs:
+      api_url:
+        description: 'Backend URL baked into the app (e.g. https://api.example.com/api)'
+        required: false
+        default: 'http://localhost:5000/api'
+
+env:
+  MOBILE_API_URL: ${{ github.event.inputs.api_url || 'http://localhost:5000/api' }}
+  # Create React App treats warnings as errors when CI=true.
+  CI: false
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Install dependencies
+        run: |
+          npm ci --prefix mechaspare-frontend
+          npm ci --prefix mechaspare-mobile
+      - name: Build website into the app
+        working-directory: mechaspare-mobile
+        run: npm run build:web && npx cap sync android
+      - name: Build APK
+        working-directory: mechaspare-mobile/android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mechaspare-android-apk
+          path: mechaspare-mobile/android/app/build/outputs/apk/debug/app-debug.apk
+
+  ios:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: |
+          npm ci --prefix mechaspare-frontend
+          npm ci --prefix mechaspare-mobile
+      - name: Build website into the app
+        working-directory: mechaspare-mobile
+        run: npm run build:web && npx cap sync ios
+      - name: Build for iOS Simulator (no signing needed)
+        working-directory: mechaspare-mobile/ios/App
+        run: |
+          xcodebuild -project App.xcodeproj -scheme App -configuration Debug \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build CODE_SIGNING_ALLOWED=NO build
+          cd build/Build/Products/Debug-iphonesimulator && zip -qr ../../../../MechaSpare-simulator.zip App.app
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mechaspare-ios-simulator-app
+          path: mechaspare-mobile/ios/App/MechaSpare-simulator.zip
