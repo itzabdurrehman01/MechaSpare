@@ -1,3 +1,9 @@
+// Point the app at a throwaway database BEFORE server.js loads: server.js
+// connects on import, and dotenv never overrides variables already set.
+process.env.NODE_ENV = 'test';
+process.env.MONGODB_URI = process.env.MONGODB_TEST_URI || 'mongodb://localhost:27018/mechaspare-test';
+process.env.PORT = '0';
+
 const request = require('supertest');
 const mongoose = require('mongoose');
 const { app } = require('../server');
@@ -16,12 +22,20 @@ describe('MechaSpare API Tests', () => {
   let sparePartId;
 
   beforeAll(async () => {
-    // Connect to test database
-    await mongoose.connect(process.env.MONGODB_TEST_URI || 'mongodb://localhost:27018/mechaspare-test');
+    if (mongoose.connection.readyState !== 1) {
+      await new Promise((resolve, reject) => {
+        mongoose.connection.once('connected', resolve);
+        mongoose.connection.once('error', reject);
+      });
+    }
+    // Never run (or clean up) against a real database.
+    if (!/test/i.test(mongoose.connection.name)) {
+      throw new Error(`Refusing to run tests against database "${mongoose.connection.name}"`);
+    }
   });
 
   afterAll(async () => {
-    // Clean up test database
+    if (!/test/i.test(mongoose.connection.name)) return;
     await User.deleteMany({});
     await Mechanic.deleteMany({});
     await ServiceRequest.deleteMany({});

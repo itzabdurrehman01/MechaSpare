@@ -10,7 +10,12 @@
 }
 
 :root {
-  color-scheme: light dark;
+  // Follow the site's own theme, not the OS one, so native controls match.
+  color-scheme: light;
+}
+
+[data-theme='dark'] {
+  color-scheme: dark;
 }
 
 body {

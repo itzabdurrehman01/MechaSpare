@@ -11,7 +11,7 @@ const Modal = ({ isOpen, onClose, title, children }) => {
       <div className="modal">
         <div className="modal-header">
           <h4 className="modal-title">{title}</h4>
-          <button onClick={onClose} className="modal-close-button">&times;</button>
+          <button type="button" onClick={onClose} className="modal-close-button" aria-label="Close">&times;</button>
         </div>
         <div className="modal-body">
           {children}

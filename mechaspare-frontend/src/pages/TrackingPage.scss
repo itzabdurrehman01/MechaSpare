@@ -118,6 +118,14 @@
 
 .trip-after { display: grid; gap: 0.6rem; justify-items: center; }
 .trip-after__btn { width: 100%; text-decoration: none; &:hover { text-decoration: none; color: var(--safety-ink); } }
+// While paying or rating is still to do, that is the main action; booking again steps back.
+.trip-after__btn.is-secondary {
+  background: transparent;
+  border: 1.5px solid var(--border-medium);
+  box-shadow: none;
+  color: var(--text-primary);
+  &:hover { background: var(--bg-secondary); border-color: var(--text-primary); color: var(--text-primary); }
+}
 .trip-after__link { font-weight: 600; }
 
 .trip-cancel {

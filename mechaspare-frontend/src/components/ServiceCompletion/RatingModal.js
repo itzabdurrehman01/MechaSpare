@@ -42,8 +42,8 @@ const RatingModal = ({ isOpen, onClose, onSubmit, mechanicName }) => {
                                 size={40}
                                 onMouseEnter={() => setHover(value)}
                                 onMouseLeave={() => setHover(0)}
-                                color={value <= active ? '#ffc107' : '#e4e5e9'}
-                                fill={value <= active ? '#ffc107' : '#e4e5e9'}
+                                color={value <= active ? 'var(--safety, #f2b705)' : 'var(--border-medium)'}
+                                fill={value <= active ? 'var(--safety, #f2b705)' : 'transparent'}
                             />
                         </label>
                     ))}

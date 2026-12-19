@@ -80,7 +80,7 @@ const CheckoutPage = () => {
             
             // Redirect to order confirmation or history
             setTimeout(() => {
-                navigate('/history');
+                navigate('/history?tab=orders');
             }, 1500);
         } catch (error) {
             showToast(error.message || 'Failed to place order. Please try again.', 'error');

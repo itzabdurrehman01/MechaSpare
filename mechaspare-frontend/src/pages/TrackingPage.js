@@ -192,7 +192,12 @@ const TrackingPage = () => {
           )}
           {['completed', 'cancelled'].includes(status) && (
             <div className="trip-after">
-              <Link to="/request-service" className="book__raise-btn trip-after__btn">Book another mechanic</Link>
+              <Link
+                to="/request-service"
+                className={`book__raise-btn trip-after__btn${status === 'completed' && !(isPaid && isRated) ? ' is-secondary' : ''}`}
+              >
+                Book another mechanic
+              </Link>
               <Link to="/history" className="trip-after__link">See your history</Link>
             </div>
           )}
