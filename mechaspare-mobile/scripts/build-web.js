@@ -3,6 +3,7 @@
 // The app needs to know where the backend is:
 //   npm run build:web                    -> this PC's Wi-Fi address (real phone on the same network)
 //   npm run build:web -- --emulator      -> localhost:5000 through `adb reverse` (emulator or USB phone)
+//   npm run build:web -- --ios-sim       -> localhost:5000 (iOS Simulator shares the Mac's network)
 //   MOBILE_API_URL=https://api.example.com/api npm run build:web   -> any server
 const { execSync } = require('child_process');
 const os = require('os');
@@ -18,7 +19,7 @@ const lanAddress = () => {
 };
 
 const api = process.env.MOBILE_API_URL
-  || (process.argv.includes('--emulator') || process.argv.includes('--usb')
+  || (['--emulator', '--usb', '--ios-sim'].some((f) => process.argv.includes(f))
     // adb reverse maps the device's localhost:5000 to this PC, which also avoids
     // Android 17's local-network permission prompt.
     ? 'http://localhost:5000/api'

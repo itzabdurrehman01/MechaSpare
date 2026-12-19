@@ -47,7 +47,7 @@ const bubbleTexture = (text) => {
   g.lineTo(8, 8 + r); g.quadraticCurveTo(8, 8, r, 8);
   g.fill();
   g.fillStyle = '#1c2127';
-  g.font = '800 44px Archivo, Arial, sans-serif';
+  g.font = '800 44px "Bricolage Grotesque", "Plus Jakarta Sans", Arial, sans-serif';
   g.textAlign = 'center';
   g.textBaseline = 'middle';
   g.fillText(text, 128, 48);

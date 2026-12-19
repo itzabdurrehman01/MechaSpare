@@ -145,10 +145,10 @@ body {
 
 h1, h2, h3, h4 {
   font-family: var(--font-display);
-  font-stretch: 112%;
+  font-optical-sizing: auto;
   font-weight: 800;
   line-height: var(--line-height-tight);
-  letter-spacing: -0.01em;
+  letter-spacing: -0.025em;
   color: var(--text-primary);
   text-wrap: balance;
 }

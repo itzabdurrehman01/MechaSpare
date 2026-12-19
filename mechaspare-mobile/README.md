@@ -31,5 +31,28 @@ If Gradle picks an old Java, point it at JDK 21+:
 - Windows Firewall must allow incoming connections to port 5000 (the backend).
 - On Android 17+, allow "local network" access when the app asks.
 
-## iOS
-Run `npx cap add ios` on a Mac with Xcode, then `npm run sync` and `npx cap open ios`.
+## iOS (iPhone / iPad)
+
+The Xcode project is in `ios/App` and uses the same website build as Android.
+Apple only allows building on a **Mac with Xcode 16 or newer**:
+
+```bash
+npm install              # in this folder (and npm install in ../mechaspare-frontend)
+npm run run:ios-sim      # iOS Simulator, backend on the same Mac at localhost:5000
+npm run ios              # build for a real iPhone on your Wi-Fi and open Xcode
+```
+
+In Xcode pick your Apple ID team under *Signing & Capabilities*, plug in the iPhone and press Run.
+For the App Store / TestFlight use *Product > Archive* (needs an Apple Developer account).
+
+iOS extras: swipe from the left edge to go back, notch/home-indicator safe areas,
+location and local-network permission prompts, branded icon and splash.
+
+Plain-HTTP backends on your local network are allowed for development
+(`NSAllowsLocalNetworking` in `ios/App/App/Info.plist`). For a release, point the app at an
+HTTPS backend (`MOBILE_API_URL=https://...`) and remove those App Transport Security keys.
+
+### Building without a Mac
+The GitHub Actions workflow `.github/workflows/mobile-build.yml` builds both apps in the
+cloud on every push that touches the website or app (or manually from the *Actions* tab):
+an Android APK and an iOS Simulator build, downloadable as artifacts.

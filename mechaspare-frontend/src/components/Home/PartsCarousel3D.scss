@@ -1,0 +1,117 @@
+// src/components/Home/PartsCarousel3D.scss
+
+.c3d {
+  position: relative;
+  height: calc(var(--card-w) * 1.75);
+  perspective: 1400px;
+  perspective-origin: 50% 35%;
+  cursor: grab;
+  touch-action: pan-y;
+  user-select: none;
+  &:active { cursor: grabbing; }
+}
+
+.c3d__stage {
+  position: absolute;
+  left: 50%;
+  top: 6%;
+  width: var(--card-w);
+  height: calc(var(--card-w) * 1.36);
+  margin-left: calc(var(--card-w) / -2);
+  transform-style: preserve-3d;
+}
+
+.c3d__ring {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+  will-change: transform;
+}
+
+.c3d-card {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  padding: 0.6rem 0.6rem 0.8rem;
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font: inherit;
+  text-align: left;
+  cursor: inherit;
+  backface-visibility: hidden;
+  box-shadow: var(--shadow-md);
+  transition: box-shadow 300ms, border-color 300ms, filter 300ms;
+  filter: brightness(0.82) saturate(0.85);
+
+  &.is-front {
+    filter: none;
+    border-color: var(--safety);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--safety) 45%, transparent), var(--shadow-xl);
+  }
+
+  strong {
+    font-size: 0.95rem;
+    line-height: 1.25;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+}
+
+.c3d-card__img {
+  display: block;
+  aspect-ratio: 4 / 3;
+  margin-bottom: 0.4rem;
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  background: var(--bg-tertiary);
+  img { width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
+}
+
+.c3d-card__cat { font-size: 0.75rem; color: var(--text-tertiary); }
+
+.c3d-card__foot {
+  margin-top: auto;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  b { font-family: var(--font-display); font-weight: 800; }
+  em { display: inline-flex; align-items: center; gap: 0.15rem; font-style: normal; font-size: 0.8rem; color: var(--text-secondary); svg { color: var(--safety); fill: currentColor; } }
+}
+
+// Soft reflection-like floor under the ring.
+.c3d__floor {
+  position: absolute;
+  left: 15%;
+  right: 15%;
+  bottom: 9%;
+  height: 40px;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(0, 0, 0, 0.22), transparent);
+  pointer-events: none;
+}
+
+.c3d__hint {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  text-align: center;
+  font-size: 0.85rem;
+  color: var(--text-tertiary);
+}
+
+.carousel-flat {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 200px;
+  gap: 1rem;
+  overflow-x: auto;
+  padding-bottom: 0.5rem;
+  .c3d-card { position: relative; filter: none; }
+}
