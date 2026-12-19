@@ -144,6 +144,15 @@
   @media (max-width: 640px) { display: none; }
 }
 
+.site-header__admin {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  color: var(--text-secondary);
+  svg { flex-shrink: 0; }
+  &.active { color: var(--text-primary); }
+}
+
 // Primary action everywhere: safety yellow with asphalt text.
 .site-header__cta {
   display: inline-flex;

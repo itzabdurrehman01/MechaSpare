@@ -26,6 +26,7 @@ const CheckoutPage = lazy(() => import('../pages/CheckoutPage'));
 const DiagnosticsPage = lazy(() => import('../pages/DiagnosticsPage'));
 const NotFoundPage = lazy(() => import('../pages/NotFoundPage'));
 const AdminDashboard = lazy(() => import('../pages/admin/AdminDashboard'));
+const AdminLoginPage = lazy(() => import('../pages/AdminLoginPage'));
 const ResetPasswordPage = lazy(() => import('../pages/AccountActionPages').then((m) => ({ default: m.ResetPasswordPage })));
 const VerifyEmailPage = lazy(() => import('../pages/AccountActionPages').then((m) => ({ default: m.VerifyEmailPage })));
 
@@ -80,6 +81,7 @@ const AppRoutes = () => {
         {/* Publicly Accessible Routes */}
         <Route path="/" element={<HomePage />} />
         <Route path="/auth" element={<AuthPage />} />
+        <Route path="/admin/login" element={<AdminLoginPage />} />
         <Route path="/contact" element={<ContactPage />} />
         <Route path="/about" element={<AboutPage />} />
         <Route path="/support" element={<SupportPage />} />

@@ -38,6 +38,13 @@
   p { color: var(--text-secondary); }
 }
 
+.auth-form__note {
+  margin: -0.35rem 0 1.25rem;
+  color: var(--text-secondary);
+  font-size: 0.95rem;
+  line-height: 1.5;
+}
+
 .role-selector {
   margin-bottom: 1.1rem;
   > p { margin-bottom: 0.45rem; font-size: 0.9rem; font-weight: 600; color: var(--text-primary); }

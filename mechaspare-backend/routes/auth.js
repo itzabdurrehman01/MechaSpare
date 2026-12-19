@@ -125,7 +125,7 @@ router.post('/login', loginValidation, validate, asyncHandler(async (req, res) =
   }
 
   // Customers and mechanics must pick the matching tab; admins can sign in from either.
-  if (role && user.role !== role && user.role !== 'admin') {
+  if (role && role !== 'admin' && user.role !== role && user.role !== 'admin') {
     return unauthorized(res, `This account is registered as a ${user.role}. Please switch to the ${user.role} tab.`);
   }
 
@@ -138,6 +138,12 @@ router.post('/login', loginValidation, validate, asyncHandler(async (req, res) =
   const isMatch = await user.comparePassword(password);
   if (!isMatch) {
     return unauthorized(res, 'Invalid email or password');
+  }
+
+  // The admin sign-in page only admits admins. Checked after the password so
+  // it can't be used to find out which emails have accounts.
+  if (role === 'admin' && user.role !== 'admin') {
+    return unauthorized(res, "This account doesn't have admin access.");
   }
 
   // Generate token

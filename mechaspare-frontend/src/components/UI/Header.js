@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from "react";
 import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
-import { Sun, Moon, ShoppingCart, Menu, X } from "lucide-react";
+import { Sun, Moon, ShoppingCart, Menu, X, ShieldCheck } from "lucide-react";
 import useAuth from "../../hooks/useAuth";
 import { useThemeStore } from "../../stores/themeStore";
 import { useCartStore } from "../../stores/cartStore";
@@ -85,7 +85,13 @@ const Header = () => {
           {isAuthenticated ? (
             <ProfileDropdown />
           ) : (
-            <NavLink to="/auth" className="site-header__login">Log in</NavLink>
+            <>
+              <NavLink to="/admin/login" className="site-header__login site-header__admin">
+                <ShieldCheck size={16} aria-hidden="true" />
+                Admin
+              </NavLink>
+              <NavLink to="/auth" className="site-header__login">Log in</NavLink>
+            </>
           )}
 
           <Link to="/request-service" className="site-header__cta">Request a mechanic</Link>
@@ -134,7 +140,10 @@ const Header = () => {
                   </button>
                 </>
               ) : (
-                <NavLink to="/auth" className="mobile-menu__link">Log in or sign up</NavLink>
+                <>
+                  <NavLink to="/auth" className="mobile-menu__link">Log in or sign up</NavLink>
+                  <NavLink to="/admin/login" className="mobile-menu__link">Admin portal</NavLink>
+                </>
               )}
             </nav>
             <Link to="/request-service" className="site-header__cta site-header__cta--block">Request a mechanic</Link>

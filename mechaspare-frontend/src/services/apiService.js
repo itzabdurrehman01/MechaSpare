@@ -52,8 +52,11 @@ api.interceptors.response.use(
       // Clear token and redirect to login
       localStorage.removeItem('token');
       localStorage.removeItem('user');
-      // Only redirect if not already on auth page
-      if (!window.location.pathname.includes('/auth')) {
+      // A wrong password on a sign-in form is not an expired session: let the
+      // form show the message. Otherwise send them to log in (unless already there).
+      const isLoginCall = /\/auth\/login/.test(error.config?.url || '');
+      const onSignInPage = /^\/(auth|admin\/login)/.test(window.location.pathname);
+      if (!isLoginCall && !onSignInPage) {
         window.location.href = '/auth?redirect=' + encodeURIComponent(window.location.pathname);
       }
       return Promise.reject(new Error(data?.message || 'Session expired. Please login again.'));
