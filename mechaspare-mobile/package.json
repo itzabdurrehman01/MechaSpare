@@ -5,17 +5,20 @@
   "description": "MechaSpare Android/iOS app: the MechaSpare website packaged with Capacitor, so both are always identical.",
   "scripts": {
     "build:web": "node scripts/build-web.js",
-    "sync": "npm run build:web && npx cap sync",
+    "sync": "npm run build:web && npx cap sync android",
     "android": "npm run sync && npx cap open android",
     "apk": "npm run sync && node scripts/build-apk.js",
     "run:emulator": "npm run build:web -- --emulator && npx cap sync android && adb reverse tcp:5000 tcp:5000 && npx cap run android",
-    "reverse": "adb reverse tcp:5000 tcp:5000"
+    "reverse": "adb reverse tcp:5000 tcp:5000",
+    "ios": "npm run build:web && npx cap sync ios && npx cap open ios",
+    "run:ios-sim": "npm run build:web -- --ios-sim && npx cap sync ios && npx cap run ios"
   },
   "dependencies": {
     "@capacitor/android": "^9.2.0",
     "@capacitor/app": "^9.0.2",
     "@capacitor/cli": "^9.2.0",
     "@capacitor/core": "^9.2.0",
+    "@capacitor/ios": "^9.2.0",
     "@capacitor/status-bar": "^9.0.2"
   }
 }

@@ -5,6 +5,8 @@
 // variable files. Every variable name used anywhere in the app is defined
 // here, so pages that load on demand never meet an undefined variable.
 //
+// Type: Bricolage Grotesque (headings, expressive) + Plus Jakarta Sans (text).
+//
 // Palette, from the roadside:
 //   asphalt       #1C2127   dark surfaces, text on yellow
 //   concrete      #E9E6DF   light base
@@ -25,8 +27,8 @@
   --clearcoat: #fbfaf7;
 
   // ---- Type ----
-  --font-display: 'Archivo', 'Inter', system-ui, sans-serif;
-  --font-body: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-display: 'Bricolage Grotesque', 'Plus Jakarta Sans', system-ui, sans-serif;
+  --font-body: 'Plus Jakarta Sans', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
 
   // ---- Surfaces & text (light) ----
   --bg-main: #efede8;

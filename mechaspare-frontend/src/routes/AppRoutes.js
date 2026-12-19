@@ -1,6 +1,7 @@
 import React, { lazy, Suspense } from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import ProtectedRoute from './ProtectedRoute';
+import Wheel3D from '../components/Home/Wheel3D';
 
 // --- CUSTOMER & PUBLIC FACING PAGES ---
 import HomePage from '../pages/HomePage';
@@ -42,7 +43,7 @@ const MechanicOnboardingPage = lazy(() => import('../pages/mechanic/MechanicOnbo
 
 const AppRoutes = () => {
   return (
-    <Suspense fallback={<div className="route-loading" role="status">Loading…</div>}>
+    <Suspense fallback={<div className="route-loading" role="status" aria-label="Loading"><div className="route-loading__wheel"><Wheel3D /></div></div>}>
     <Routes>
       {/* 
         ================================================================

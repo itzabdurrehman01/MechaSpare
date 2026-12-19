@@ -9,6 +9,7 @@ import {
 import Wheel3D from "../components/Home/Wheel3D";
 import Reveal from "../components/Motion/Reveal";
 import Tilt from "../components/Motion/Tilt";
+import PartsCarousel3D from "../components/Home/PartsCarousel3D";
 
 import { sparePartsService } from "../services/sparePartsService";
 import "./HomePage.scss";
@@ -113,10 +114,11 @@ const StepPreview = ({ step }) => {
         <motion.div
           key={step}
           className="phone__content"
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: -10 }}
-          transition={{ duration: 0.2 }}
+          initial={{ opacity: 0, rotateY: -65, scale: 0.94 }}
+          animate={{ opacity: 1, rotateY: 0, scale: 1 }}
+          exit={{ opacity: 0, rotateY: 65, scale: 0.94 }}
+          transition={{ duration: 0.38, ease: [0.22, 1, 0.36, 1] }}
+          style={{ transformPerspective: 1000 }}
         >
           {screens[step]}
         </motion.div>
@@ -142,8 +144,8 @@ const HomePage = () => {
 
   useEffect(() => {
     let alive = true;
-    sparePartsService.getFeaturedParts()
-      .then((list) => { if (alive) setParts(list.slice(0, 4)); })
+    sparePartsService.getSpareParts({ limit: 16, sortBy: 'rating' })
+      .then((data) => { if (alive) setParts((data.spareParts || []).filter((p) => p.stock > 0)); })
       .catch(() => { /* the section simply hides */ });
     return () => { alive = false; };
   }, []);
@@ -151,7 +153,12 @@ const HomePage = () => {
   return (
     <div className="home">
       {/* ---------------- Hero ---------------- */}
-      <section className="hero">
+      <section className="hero" onPointerMove={(e) => {
+        // Headline leans towards the pointer (CSS variables, no re-render).
+        const r = e.currentTarget.getBoundingClientRect();
+        e.currentTarget.style.setProperty('--hx', ((e.clientX - r.left) / r.width - 0.5).toFixed(3));
+        e.currentTarget.style.setProperty('--hy', ((e.clientY - r.top) / r.height - 0.5).toFixed(3));
+      }} onPointerLeave={(e) => { e.currentTarget.style.setProperty('--hx', 0); e.currentTarget.style.setProperty('--hy', 0); }}>
         <div className="hero__inner">
           <div className="hero__copy">
             <h1 aria-label={HEADLINE.join(" ")}>
@@ -251,20 +258,7 @@ const HomePage = () => {
               </div>
               <Link to="/spare-parts" className="parts__all">Browse all parts <ArrowUpRight size={18} /></Link>
             </Reveal>
-            <div className="parts__row">
-              {parts.map((p, i) => (
-                <Reveal key={p.id} delay={i * 0.08}>
-                <Tilt max={9} className="part-tile__tilt">
-                <Link to={`/spare-parts/${p.id}`} className="part-tile">
-                  <div className="part-tile__img"><img src={p.image} alt="" loading="lazy" decoding="async" /></div>
-                  <span className="part-tile__cat">{p.category}</span>
-                  <strong className="part-tile__name">{p.name}</strong>
-                  <span className="part-tile__price">{pkr(p.price)}</span>
-                </Link>
-                </Tilt>
-                </Reveal>
-              ))}
-            </div>
+            <PartsCarousel3D parts={parts} />
           </div>
         </section>
       )}
@@ -279,7 +273,10 @@ const HomePage = () => {
               in one place.
             </p>
           </div>
-          <Link to="/auth" state={{ isRegister: true }} className="btn-road btn-road--primary">Join as a mechanic</Link>
+          <div className="join__side">
+            <div className="join__wheel"><Wheel3D /></div>
+            <Link to="/auth" state={{ isRegister: true }} className="btn-road btn-road--primary">Join as a mechanic</Link>
+          </div>
         </Reveal>
       </section>
     </div>

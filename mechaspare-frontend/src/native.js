@@ -13,6 +13,8 @@ const plugin = (name) => cap?.Plugins?.[name];
 export const setupNativeApp = ({ getTheme, subscribeTheme } = {}) => {
   if (!isNativeApp) return;
   document.documentElement.classList.add('native-app');
+  // iOS draws the app edge to edge; CSS adds the notch / home-indicator spacing.
+  if (cap.getPlatform?.() === 'ios') document.documentElement.classList.add('native-ios');
 
   // Android back button: go back a page; from the home screen, leave the app.
   const App = plugin('App');
