@@ -1,5 +1,5 @@
 // src/components/UI/Toast.scss
-@import '../../assets/styles/variables';
+@use '../../assets/styles/variables';
 
 .toast-container {
     position: fixed;
@@ -16,14 +16,14 @@
     align-items: center;
     gap: 1rem;
     padding: 1rem 1.5rem;
-    border-radius: $border-radius;
-    color: $white-color;
+    border-radius: variables.$border-radius;
+    color: variables.$white-color;
     box-shadow: 0 5px 15px rgba(0,0,0,0.2);
 
     p { margin: 0; font-weight: 500; }
 
-    &.toast-success { background-color: $success-color; }
-    &.toast-error { background-color: $danger-color; }
-    &.toast-warning { background-color: $warning-color; }
-    &.toast-info { background-color: $secondary-color; }
+    &.toast-success { background-color: variables.$success-color; }
+    &.toast-error { background-color: variables.$danger-color; }
+    &.toast-warning { background-color: variables.$warning-color; }
+    &.toast-info { background-color: variables.$secondary-color; }
 }

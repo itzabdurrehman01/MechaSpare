@@ -9,6 +9,8 @@ const SparePart = require('../models/SparePart');
 const Order = require('../models/Order');
 const cacheService = require('../services/cacheService');
 const elasticsearchService = require('../services/elasticsearchService');
+const { createBackup, listBackups, BACKUP_KEEP } = require('../utils/backup');
+const push = require('../services/pushService');
 
 const router = express.Router();
 
@@ -345,6 +347,15 @@ router.put('/orders/:id/status', [
   await order.save();
   await cacheService.del('admin:dashboard:stats');
 
+  const ref = `#${String(order._id).slice(-6).toUpperCase()}`;
+  const orderNote = {
+    processing: { title: `Order ${ref} is being packed`, body: 'We’re getting your parts ready to ship.' },
+    shipped: { title: `Order ${ref} is on its way`, body: 'Your parts have shipped. Pay cash when they arrive.' },
+    delivered: { title: `Order ${ref} delivered`, body: 'Your parts have arrived. Thanks for shopping with MechaSpare.' },
+    cancelled: { title: `Order ${ref} cancelled`, body: 'Your order was cancelled. Contact support if this is unexpected.' }
+  }[status];
+  if (orderNote) push.toUser(order.user, { ...orderNote, url: '/history?tab=orders', tag: `order-${order._id}` });
+
   res.json({ message: `Order marked ${status}`, order });
 }));
 
@@ -546,5 +557,26 @@ router.post('/system/cache/clear', asyncHandler(async (req, res) => {
   res.json({ message: 'Cache cleared successfully' });
 }));
 
-module.exports = router;
+// @route   GET /api/admin/backups
+// @desc    Database backups on the server, newest first
+router.get('/backups', asyncHandler(async (req, res) => {
+  const backups = listBackups().map(({ dir, ...b }) => b);
+  res.json({
+    backups,
+    keep: BACKUP_KEEP,
+    enabled: process.env.BACKUP_ENABLED !== 'false',
+    schedule: process.env.BACKUP_CRON || '0 3 * * *'
+  });
+}));
 
+// @route   POST /api/admin/backups
+// @desc    Back up the database now
+router.post('/backups', asyncHandler(async (req, res) => {
+  const b = await createBackup({ reason: 'manual' });
+  res.status(201).json({
+    message: 'Backup written',
+    backup: { name: b.name, collections: b.collections, bytes: b.bytes }
+  });
+}));
+
+module.exports = router;

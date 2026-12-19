@@ -23,6 +23,7 @@ const adminRoutes = require('./routes/admin');
 const orderRoutes = require('./routes/orders');
 const cartRoutes = require('./routes/cart');
 const supportRoutes = require('./routes/support');
+const pushRoutes = require('./routes/push');
 const partImageRoutes = require('./routes/partImages');
 const path = require('path');
 
@@ -143,7 +144,7 @@ mongoose.connect(process.env.MONGODB_URI || 'mongodb://localhost:27018/mechaspar
   console.error('\x1b[31m%s\x1b[0m', 'ERROR: MongoDB Connection Failed');
   console.error('\x1b[31m%s\x1b[0m', '***************************************************');
   console.error('\x1b[33m%s\x1b[0m', 'Please ensure MongoDB is installed and running on your system.');
-  console.error('\x1b[33m%s\x1b[0m', 'Default URI: mongodb://localhost:27017/mechaspare');
+  console.error('\x1b[33m%s\x1b[0m', 'Default URI: mongodb://localhost:27018/mechaspare (run: npm run db:up)');
   console.error('\x1b[33m%s\x1b[0m', 'To install MongoDB: https://www.mongodb.com/try/download/community');
   console.error('\n');
   
@@ -153,6 +154,12 @@ mongoose.connect(process.env.MONGODB_URI || 'mongodb://localhost:27018/mechaspar
     process.exit(1);
   }
 });
+
+// Notifications for people who don't have MechaSpare open.
+require('./services/pushService').init(logger);
+
+// Daily database backups (plus one at startup if the last is over a day old).
+require('./utils/backup').scheduleBackups(logger);
 
 // Handle MongoDB connection events
 mongoose.connection.on('error', (err) => {
@@ -175,6 +182,7 @@ app.use('/api/admin', adminRoutes);
 app.use('/api/orders', orderRoutes);
 app.use('/api/cart', cartRoutes);
 app.use('/api/support', supportRoutes);
+app.use('/api/push', pushRoutes);
 app.use('/api/spare-parts', partImageRoutes);
 
 // Uploaded part photos. The frontend runs on another origin, so allow cross-origin image loads.

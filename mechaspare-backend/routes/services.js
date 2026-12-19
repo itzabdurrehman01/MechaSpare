@@ -1,4 +1,7 @@
 const express = require('express');
+const push = require('../services/pushService');
+
+const pkr = (n) => `PKR ${Number(n || 0).toLocaleString('en-US')}`;
 const { body } = require('express-validator');
 const { verifyToken, authorize, optionalAuth } = require('../middleware/auth');
 const { validate, asyncHandler } = require('../middleware/errorHandler');
@@ -423,6 +426,12 @@ router.post('/:serviceId/offers/:offerId/accept', verifyToken, authorize('custom
     notifyBidders(io, job, 'job-taken', {}, mechanic._id);
     io.to(`service-${job._id}`).emit('service-status-updated', { serviceRequestId: job._id, status: 'accepted', timestamp: new Date() });
   }
+  push.toMechanic(mechanic._id, {
+    title: `You got the job: ${pkr(bid.price)}`,
+    body: `${job.issue || 'A customer'} at ${job.location?.address || 'the pinned location'}. Head over when you're ready.`,
+    url: '/mechanic/jobs',
+    tag: `job-${job._id}`
+  });
 
   res.json({ message: 'Mechanic booked', serviceRequest: job });
 }));
@@ -487,6 +496,21 @@ router.put('/:serviceId/cancel', [
     // Mechanics still looking at the open request should drop it.
     notifyBidders(io, serviceRequest, 'job-removed', { reason: 'cancelled' }, serviceRequest.mechanic);
     if (!serviceRequest.mechanic) broadcastJob(io, serviceRequest, 'job-removed').catch(() => {});
+  }
+  if (serviceRequest.mechanic && !access.isAssignedMechanic) {
+    push.toMechanic(serviceRequest.mechanic, {
+      title: 'Job cancelled',
+      body: `The customer cancelled: ${serviceRequest.issue || 'their request'}.`,
+      url: '/mechanic/jobs',
+      tag: `job-${serviceRequest._id}`
+    });
+  } else if (access.isAssignedMechanic) {
+    push.toUser(serviceRequest.customer, {
+      title: 'Your mechanic cancelled',
+      body: 'Request again to get new offers from mechanics nearby.',
+      url: '/request-service',
+      tag: `job-${serviceRequest._id}`
+    });
   }
 
   res.json({

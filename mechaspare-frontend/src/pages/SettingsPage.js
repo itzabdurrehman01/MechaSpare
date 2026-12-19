@@ -2,7 +2,8 @@
 
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { User, Lock, Car, Palette, LifeBuoy, Trash2, Sun, Moon, Plus } from 'lucide-react';
+import { User, Lock, Car, Palette, LifeBuoy, Trash2, Sun, Moon, Plus, Bell } from 'lucide-react';
+import NotificationsCard from '../components/UI/NotificationsCard';
 import Button from '../components/UI/Button';
 import useAuth from '../hooks/useAuth';
 import { useThemeStore } from '../stores/themeStore';
@@ -16,6 +17,7 @@ const SECTIONS = [
   { id: 'profile', label: 'Your details', icon: User },
   { id: 'vehicles', label: 'Saved cars', icon: Car },
   { id: 'security', label: 'Password', icon: Lock },
+  { id: 'notifications', label: 'Notifications', icon: Bell },
   { id: 'appearance', label: 'Appearance', icon: Palette },
   { id: 'support', label: 'Support messages', icon: LifeBuoy },
   { id: 'account', label: 'Close account', icon: Trash2 },
@@ -181,12 +183,12 @@ const CloseAccount = () => {
 
 const SettingsPage = () => {
   const [section, setSection] = useState('profile');
-  const body = { profile: <Profile />, vehicles: <Vehicles />, security: <Security />, appearance: <Appearance />, support: <SupportMessages />, account: <CloseAccount /> }[section];
+  const body = { profile: <Profile />, vehicles: <Vehicles />, security: <Security />, notifications: <NotificationsCard />, appearance: <Appearance />, support: <SupportMessages />, account: <CloseAccount /> }[section];
   return (
     <div className="settings">
       <header className="page-head">
         <h1>Settings</h1>
-        <p>Manage your details, saved cars and how MechaSpare looks.</p>
+        <p>Manage your details, saved cars, notifications and how MechaSpare looks.</p>
       </header>
       <div className="settings__layout">
         <nav className="settings__nav" aria-label="Settings sections">

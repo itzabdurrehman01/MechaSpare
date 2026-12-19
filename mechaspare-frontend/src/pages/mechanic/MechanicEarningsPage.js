@@ -1,8 +1,8 @@
 // src/pages/mechanic/MechanicEarningsPage.js
 
 import React, { useState, useEffect } from 'react';
-import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, Legend } from 'recharts';
-import { DollarSign, ArrowUp, ArrowDown, CheckCircle } from 'lucide-react';
+import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from 'recharts';
+import { DollarSign, ArrowUp, CheckCircle } from 'lucide-react';
 import { mechanicService } from '../../services/mechanicService';
 import LoadingSpinner from '../../components/UI/LoadingSpinner';
 import './MechanicEarningsPage.scss';

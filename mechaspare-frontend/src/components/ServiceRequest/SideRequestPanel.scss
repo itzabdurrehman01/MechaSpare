@@ -1,6 +1,6 @@
 // src/components/ServiceRequest/SideRequestPanel.scss
 
-@import '../../assets/styles/variables';
+@use '../../assets/styles/variables';
 
 // --- MOBILE-ONLY STYLES ---
 // The bottom panel for mobile screens.
@@ -9,7 +9,7 @@
   bottom: 0;
   left: 0;
   width: 100%;
-  background: $white-color;
+  background: variables.$white-color;
   border-radius: 1.5rem 1.5rem 0 0;
   box-shadow: 0 -5px 25px rgba(0, 0, 0, 0.1);
   z-index: 1000;
@@ -35,7 +35,7 @@
     font-size: 1.75rem;
     font-weight: 700;
     margin-bottom: 2rem;
-    color: $dark-color;
+    color: variables.$dark-color;
   }
 }
 
@@ -45,9 +45,9 @@
   grid-template-columns: 1fr 1fr;
   gap: 0.5rem;
   margin-bottom: 2rem;
-  background-color: $light-color;
+  background-color: variables.$light-color;
   padding: 0.5rem;
-  border-radius: $border-radius;
+  border-radius: variables.$border-radius;
 }
 
 .option-btn {
@@ -63,15 +63,15 @@
   background-color: transparent;
   color: #333; // Ensure text is visible on light background
   cursor: pointer;
-  transition: all $transition-speed;
+  transition: all variables.$transition-speed;
 
   &:hover {
     background-color: rgba(0, 0, 0, 0.05); // Use explicit rgba for hover
   }
   &.active {
-    background-color: $white-color;
-    border-color: $border-color;
-    color: $primary-color;
+    background-color: variables.$white-color;
+    border-color: variables.$border-color;
+    color: variables.$primary-color;
     box-shadow: 0 2px 8px rgba(0,0,0,0.08);
   }
 }
@@ -81,7 +81,7 @@
   margin-top: 1rem;
   p {
     text-align: center;
-    color: $secondary-color;
+    color: variables.$secondary-color;
     font-weight: 500;
     margin-bottom: 1.5rem;
   }
@@ -92,21 +92,21 @@
   display: flex;
   align-items: center;
   gap: 0.75rem;
-  background-color: $light-color;
-  border: 1px solid $light-color;
-  border-radius: $border-radius;
+  background-color: variables.$light-color;
+  border: 1px solid variables.$light-color;
+  border-radius: variables.$border-radius;
   margin-bottom: 1rem;
   padding: 0 1rem;
-  transition: all $transition-speed;
+  transition: all variables.$transition-speed;
 
   &:focus-within {
-    border-color: $primary-color;
-    background-color: $white-color;
-    box-shadow: 0 0 0 3px rgba($primary-color, 0.2);
+    border-color: variables.$primary-color;
+    background-color: variables.$white-color;
+    box-shadow: 0 0 0 3px rgba(variables.$primary-color, 0.2);
   }
   
   svg {
-    color: $secondary-color;
+    color: variables.$secondary-color;
     flex-shrink: 0;
   }
 
@@ -119,7 +119,7 @@
     outline: none;
     font-size: 1rem;
     font-family: inherit;
-    color: $dark-color;
+    color: variables.$dark-color;
   }
   
   // Custom styling for the select dropdown arrows
@@ -164,11 +164,11 @@
   text-align: center;
   font-size: 1.1rem;
   padding: 1rem;
-  background-color: $light-color;
-  border-radius: $border-radius;
+  background-color: variables.$light-color;
+  border-radius: variables.$border-radius;
   margin-bottom: 1.5rem;
   strong {
-    color: $primary-color;
+    color: variables.$primary-color;
     font-weight: 700;
   }
 }
@@ -186,14 +186,14 @@
 .no-mechanics-found {
   text-align: center;
   padding: 2rem;
-  color: $secondary-color;
+  color: variables.$secondary-color;
 }
 
 .booking-type-toggle {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 0.5rem;
-  background-color: $light-color;
+  background-color: variables.$light-color;
   padding: 0.5rem;
   border-radius: 50px; // Pill shape for the container
   margin-bottom: 1.5rem;
@@ -210,11 +210,11 @@
     border-radius: 50px; // Pill shape for buttons
     background: transparent;
     cursor: pointer;
-    transition: all $transition-speed;
+    transition: all variables.$transition-speed;
 
     &.active {
-      background: $white-color;
-      color: $primary-color;
+      background: variables.$white-color;
+      color: variables.$primary-color;
       box-shadow: 0 2px 8px rgba(0,0,0,0.1);
     }
   }
@@ -230,18 +230,18 @@
   .custom-datepicker {
     width: 100%;
     padding: 1rem;
-    border: 1px solid $border-color;
-    border-radius: $border-radius;
+    border: 1px solid variables.$border-color;
+    border-radius: variables.$border-radius;
     font-size: 1rem;
     font-family: inherit;
-    background-color: $white-color;
+    background-color: variables.$white-color;
     text-align: center;
     cursor: pointer;
 
     &:focus {
       outline: none;
-      border-color: $primary-color;
-      box-shadow: 0 0 0 3px rgba($primary-color, 0.2);
+      border-color: variables.$primary-color;
+      box-shadow: 0 0 0 3px rgba(variables.$primary-color, 0.2);
     }
   }
 }

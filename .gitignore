@@ -119,3 +119,15 @@ mechaspare-backend/uploads/
 # Built app packages
 *.apk
 *.aab
+
+# Database backups (mechaspare-backend/backups) hold real user data
+mechaspare-backend/backups/
+backups/
+
+# Push and signing keys
+mechaspare-backend/secrets/
+*.p8
+*-service-account*.json
+
+# The website's static files are source, not build output (the Gatsby rule above).
+!mechaspare-frontend/public/

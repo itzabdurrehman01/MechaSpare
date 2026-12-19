@@ -128,7 +128,7 @@ const MechanicJobsPage = () => {
   useEffect(() => {
     loadProfile();
     bookingService.activeJob().then(setActiveJob).catch(() => {});
-  }, []);
+  }, [loadProfile]);
 
   const load = useCallback(async () => {
     try {

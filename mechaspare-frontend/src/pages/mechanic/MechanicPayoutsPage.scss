@@ -1,4 +1,4 @@
-@import './MechanicEarningsPage.scss';
+@use 'MechanicEarningsPage.scss';
 
 .mechanic-payouts-page { display: grid; gap: 1.25rem; .widget + .widget { margin-top: 0; } }
 

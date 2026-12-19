@@ -1,5 +1,5 @@
 // src/components/ServiceCompletion/StatusProgressBar.scss
-@import '../../assets/styles/variables';
+@use '../../assets/styles/variables';
 
 .status-progress-bar {
   display: flex;
@@ -20,9 +20,9 @@
   width: 30px;
   height: 30px;
   border-radius: 50%;
-  background-color: $border-color;
-  border: 3px solid $border-color;
-  color: $white-color;
+  background-color: variables.$border-color;
+  border: 3px solid variables.$border-color;
+  color: variables.$white-color;
   font-weight: bold;
   display: flex;
   align-items: center;
@@ -30,8 +30,8 @@
   transition: all 0.4s ease;
 
   &.completed {
-    background-color: $primary-color;
-    border-color: $primary-color;
+    background-color: variables.$primary-color;
+    border-color: variables.$primary-color;
   }
 }
 
@@ -39,23 +39,23 @@
   margin-top: 0.75rem;
   font-size: 0.9rem;
   font-weight: 500;
-  color: $secondary-color;
+  color: variables.$secondary-color;
   transition: color 0.4s ease;
 
   &.completed {
-    color: $dark-color;
+    color: variables.$dark-color;
   }
 }
 
 .connector {
   flex-grow: 1;
   height: 4px;
-  background-color: $border-color;
+  background-color: variables.$border-color;
   margin: 16px -10px 0; // Negative margin to connect nodes
   position: relative;
   transition: background-color 0.4s ease;
 
   &.completed {
-    background-color: $primary-color;
+    background-color: variables.$primary-color;
   }
 }

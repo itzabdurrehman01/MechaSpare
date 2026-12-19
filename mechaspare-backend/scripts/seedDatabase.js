@@ -11,12 +11,10 @@ const Order = require('../models/Order');
 const Cart = require('../models/Cart');
 const Ticket = require('../models/Ticket');
 const { buildSpareParts, sampleMechanics } = require('./catalog');
+const { createBackup } = require('../utils/backup');
 
 // Connect to MongoDB
-mongoose.connect(process.env.MONGODB_URI || 'mongodb://localhost:27017/mechaspare', {
-  useNewUrlParser: true,
-  useUnifiedTopology: true,
-});
+mongoose.connect(process.env.MONGODB_URI || 'mongodb://localhost:27018/mechaspare');
 
 // DESTRUCTIVE: deletes every user, mechanic, part, job, order, cart and ticket.
 // Run with:  npm run seed:reset -- --yes
@@ -30,6 +28,11 @@ if (!process.argv.includes('--yes')) {
 const seedDatabase = async () => {
   try {
     console.log('Starting database seeding...');
+
+    await mongoose.connection.asPromise();
+    // Everything below is deleted, so save it first (npm run restore undoes this).
+    const saved = await createBackup({ reason: 'before-reset' });
+    console.log(`Current data backed up to ${saved.dir}`);
 
     // Clear existing data
     await User.deleteMany({});

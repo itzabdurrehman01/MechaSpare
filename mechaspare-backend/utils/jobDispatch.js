@@ -65,7 +65,17 @@ const broadcastJob = async (io, job, event = 'new-job') => {
   if (!io) return 0;
   const mechanics = await findNearbyMechanics(job.location.coordinates);
   mechanics.forEach((m) => {
-    io.to(`mechanic-${m._id}`).emit(event, jobSummary(job, m.user?.location?.coordinates));
+    const summary = jobSummary(job, m.user?.location?.coordinates);
+    io.to(`mechanic-${m._id}`).emit(event, summary);
+    if (event === 'new-job') {
+      // Required here, not at the top, to avoid a require cycle through the models.
+      require('../services/pushService').toUser(m.user?._id, {
+        title: `New request${summary.distance != null ? ` ${summary.distance} km away` : ' nearby'}`,
+        body: `${summary.issue || 'Help needed'} · ${summary.vehicle} · customer offers PKR ${Number(summary.customerOffer || 0).toLocaleString('en-US')}`,
+        url: '/mechanic/jobs',
+        tag: `new-job-${job._id}`
+      });
+    }
   });
   return mechanics.length;
 };

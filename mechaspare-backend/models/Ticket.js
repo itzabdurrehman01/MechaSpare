@@ -113,7 +113,6 @@ const ticketSchema = new mongoose.Schema({
 });
 
 // Indexes
-ticketSchema.index({ ticketNumber: 1 });
 ticketSchema.index({ user: 1 });
 ticketSchema.index({ status: 1 });
 ticketSchema.index({ priority: 1 });

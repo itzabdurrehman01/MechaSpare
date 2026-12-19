@@ -1,4 +1,4 @@
-@import '../../assets/styles/variables';
+@use '../../assets/styles/variables';
 
 .comparison-table-container {
     overflow-x: auto;
@@ -12,7 +12,7 @@
         th, td {
             padding: 1rem;
             text-align: left;
-            border-bottom: 1px solid $border-color;
+            border-bottom: 1px solid variables.$border-color;
             vertical-align: top;
             
             [data-theme='dark'] & {
@@ -21,7 +21,7 @@
         }
         
         th {
-            background-color: $light-color;
+            background-color: variables.$light-color;
             position: relative;
             
              [data-theme='dark'] & {
@@ -41,10 +41,10 @@
                 width: 80px;
                 height: 80px;
                 object-fit: contain;
-                border-radius: $border-radius;
+                border-radius: variables.$border-radius;
                 background: white;
                 padding: 0.5rem;
-                border: 1px solid $border-color;
+                border: 1px solid variables.$border-color;
             }
             
             span {
@@ -55,7 +55,7 @@
             .remove-col-btn {
                 background: none;
                 border: none;
-                color: $danger-color;
+                color: variables.$danger-color;
                 font-size: 0.8rem;
                 cursor: pointer;
                 display: flex;
@@ -70,7 +70,7 @@
         
         .feature-label {
             font-weight: 600;
-            color: $secondary-color;
+            color: variables.$secondary-color;
             width: 150px;
              [data-theme='dark'] & {
                 color: var(--text-secondary);
@@ -79,19 +79,19 @@
         
         .price-cell {
             font-weight: 700;
-            color: $primary-color;
+            color: variables.$primary-color;
             font-size: 1.1rem;
         }
         
         .text-success {
-            color: $success-color;
+            color: variables.$success-color;
             display: flex;
             align-items: center;
             gap: 0.25rem;
         }
         
         .text-danger {
-            color: $danger-color;
+            color: variables.$danger-color;
             display: flex;
             align-items: center;
             gap: 0.25rem;
@@ -101,6 +101,6 @@
     .empty-state {
         text-align: center;
         padding: 2rem;
-        color: $secondary-color;
+        color: variables.$secondary-color;
     }
 }

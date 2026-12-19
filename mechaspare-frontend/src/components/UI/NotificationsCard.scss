@@ -1,0 +1,93 @@
+// src/components/UI/NotificationsCard.scss
+
+.notify-card__status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1rem;
+  padding: 1rem 1.1rem;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md, 12px);
+  background: var(--bg-secondary);
+  color: var(--text-primary);
+
+  > svg { flex-shrink: 0; color: var(--text-secondary); }
+  > p { flex: 1 1 16rem; margin: 0; line-height: 1.5; }
+
+  &.is-on > svg { color: var(--status-success, #1f8a4c); }
+}
+
+.notify-card__actions { display: flex; align-items: center; gap: 0.75rem; }
+
+.notify-card__off {
+  background: none;
+  border: none;
+  padding: 0.5rem 0.25rem;
+  color: var(--status-danger, #c0392b);
+  font-weight: 600;
+  cursor: pointer;
+  &:hover { text-decoration: underline; }
+  &:disabled { opacity: 0.6; cursor: default; }
+}
+
+.notify-prompt {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.75rem 0.85rem;
+  margin: 0.75rem 0;
+  border: 1px solid color-mix(in srgb, var(--safety, #f2b705) 45%, var(--border-color));
+  border-radius: var(--radius-md, 12px);
+  background: color-mix(in srgb, var(--safety, #f2b705) 9%, var(--bg-surface, transparent));
+  color: var(--text-primary);
+}
+
+.notify-prompt__icon {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 2.1rem;
+  height: 2.1rem;
+  border-radius: 50%;
+  background: var(--safety, #f2b705);
+  color: var(--safety-ink, #1c2127);
+}
+
+.notify-prompt__text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  line-height: 1.35;
+  strong { font-size: 0.95rem; }
+  span { font-size: 0.85rem; color: var(--text-secondary); }
+}
+
+.notify-prompt__on {
+  flex-shrink: 0;
+  padding: 0.5rem 0.9rem;
+  border: none;
+  border-radius: var(--radius-sm, 8px);
+  background: var(--asphalt, #1c2127);
+  color: #fff;
+  font-weight: 700;
+  font-size: 0.875rem;
+  cursor: pointer;
+  &:disabled { opacity: 0.7; cursor: default; }
+  [data-theme='dark'] & { background: var(--safety, #f2b705); color: var(--safety-ink, #1c2127); }
+}
+
+.notify-prompt__close {
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  width: 1.9rem;
+  height: 1.9rem;
+  border: none;
+  border-radius: 50%;
+  background: none;
+  color: var(--text-secondary);
+  cursor: pointer;
+  &:hover { background: var(--bg-secondary); color: var(--text-primary); }
+}

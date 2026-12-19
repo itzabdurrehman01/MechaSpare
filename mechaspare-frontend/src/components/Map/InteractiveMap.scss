@@ -1,6 +1,6 @@
 // src/components/Map/InteractiveMap.scss
 
-@import '../../assets/styles/variables';
+@use '../../assets/styles/variables';
 
 .interactive-map-wrapper {
   height: 100%;
@@ -9,11 +9,11 @@
 
   // This ensures the Leaflet attribution is styled nicely
   .leaflet-container {
-    font-family: $font-family-base;
+    font-family: variables.$font-family-base;
     .leaflet-control-attribution {
       background: rgba(255, 255, 255, 0.7);
       padding: 2px 8px;
-      border-radius: $border-radius;
+      border-radius: variables.$border-radius;
     }
   }
 }
@@ -25,19 +25,19 @@
   z-index: 1000;
   width: 40px;
   height: 40px;
-  background-color: $white-color;
-  border: 1px solid $border-color;
+  background-color: variables.$white-color;
+  border: 1px solid variables.$border-color;
   border-radius: 50%;
-  box-shadow: $box-shadow;
+  box-shadow: variables.$box-shadow;
   cursor: pointer;
   display: flex;
   align-items: center;
   justify-content: center;
-  color: $dark-color;
-  transition: all $transition-speed;
+  color: variables.$dark-color;
+  transition: all variables.$transition-speed;
 
   &:hover {
-    background-color: $light-color;
+    background-color: variables.$light-color;
     transform: scale(1.05);
   }
 }

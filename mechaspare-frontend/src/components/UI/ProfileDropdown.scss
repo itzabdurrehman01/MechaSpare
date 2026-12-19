@@ -1,6 +1,6 @@
 // src/components/UI/ProfileDropdown.scss
 
-@import '../../assets/styles/variables';
+@use '../../assets/styles/variables';
 
 .profile-dropdown {
   position: relative;
@@ -15,10 +15,10 @@
   cursor: pointer;
   padding: 0.25rem 0.5rem;
   border-radius: 50px;
-  transition: background-color $transition-speed;
+  transition: background-color variables.$transition-speed;
 
   &:hover {
-    background-color: $light-color;
+    background-color: variables.$light-color;
   }
 }
 
@@ -26,8 +26,8 @@
   width: 32px;
   height: 32px;
   border-radius: 50%;
-  background-color: $primary-color;
-  color: $white-color;
+  background-color: variables.$primary-color;
+  color: variables.$white-color;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -37,12 +37,12 @@
 
 .user-name {
   font-weight: 500;
-  color: $text-color;
+  color: variables.$text-color;
 }
 
 .chevron-icon {
-  color: $secondary-color;
-  transition: transform $transition-speed;
+  color: variables.$secondary-color;
+  transition: transform variables.$transition-speed;
   &.open {
     transform: rotate(180deg);
   }
@@ -52,9 +52,9 @@
   position: absolute;
   top: calc(100% + 10px);
   right: 0;
-  background-color: $white-color;
-  border: 1px solid $border-color;
-  border-radius: $border-radius;
+  background-color: variables.$white-color;
+  border: 1px solid variables.$border-color;
+  border-radius: variables.$border-radius;
   box-shadow: 0 10px 25px rgba(0,0,0,0.1);
   width: 220px;
   z-index: 1030;
@@ -72,10 +72,10 @@
     gap: 0.75rem;
     padding: 0.75rem 1.25rem;
     text-decoration: none;
-    color: $text-color;
+    color: variables.$text-color;
     font-size: 0.95rem;
     font-weight: 500;
-    transition: background-color $transition-speed, color $transition-speed;
+    transition: background-color variables.$transition-speed, color variables.$transition-speed;
     width: 100%;
     text-align: left;
     background: none;
@@ -83,27 +83,27 @@
     cursor: pointer;
 
     svg {
-      color: $secondary-color;
-      transition: color $transition-speed;
+      color: variables.$secondary-color;
+      transition: color variables.$transition-speed;
     }
 
     &:hover {
-      background-color: $light-color;
-      color: $primary-color;
+      background-color: variables.$light-color;
+      color: variables.$primary-color;
       svg {
-        color: $primary-color;
+        color: variables.$primary-color;
       }
     }
   }
 
   .logout-item {
-    border-top: 1px solid $border-color;
+    border-top: 1px solid variables.$border-color;
     margin-top: 0.5rem;
     padding-top: 0.5rem;
     
     button:hover {
-      color: $danger-color;
-      svg { color: $danger-color; }
+      color: variables.$danger-color;
+      svg { color: variables.$danger-color; }
     }
   }
 }
@@ -111,10 +111,10 @@
 // Styles for the homepage variant
 .site-header.homepage-variant:not(.scrolled) {
   .user-name {
-    color: $white-color;
+    color: variables.$white-color;
   }
   .chevron-icon {
-    color: $white-color;
+    color: variables.$white-color;
   }
   .dropdown-toggle:hover {
     background-color: rgba(255, 255, 255, 0.1);
