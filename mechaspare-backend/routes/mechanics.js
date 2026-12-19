@@ -1,4 +1,7 @@
 const express = require('express');
+const push = require('../services/pushService');
+
+const pkr = (n) => `PKR ${Number(n || 0).toLocaleString('en-US')}`;
 const { body } = require('express-validator');
 const { verifyToken, authorize } = require('../middleware/auth');
 const { validate, asyncHandler } = require('../middleware/errorHandler');
@@ -265,6 +268,12 @@ router.post('/jobs/:jobId/bid', [
     io.to(`user-${job.customer}`).emit('new-offer', { serviceRequestId: job._id, offer });
     io.to(`service-${job._id}`).emit('new-offer', { serviceRequestId: job._id, offer });
   }
+  push.toUser(job.customer, {
+    title: `New offer: ${pkr(price)}`,
+    body: `${offer.mechanic.name} can be with you${offer.eta ? ` in about ${offer.eta} min` : ' soon'}. Open MechaSpare to accept.`,
+    url: '/request-service',
+    tag: `offers-${job._id}`
+  });
 
   res.json({
     message: price === job.pricing.customerOffer
@@ -402,6 +411,12 @@ router.put('/jobs/:jobId/counter-offer', [
   if (io) {
     io.to(`user-${job.customer}`).emit('counter-offer', { serviceRequestId: job._id, price: req.body.amount });
   }
+  push.toUser(job.customer, {
+    title: `Counter-offer: ${pkr(req.body.amount)}`,
+    body: `${req.user.name || 'A mechanic'} offered a different price for your job.`,
+    url: '/request-service',
+    tag: `offers-${job._id}`
+  });
 
   res.json({
     message: 'Counter offer sent successfully',
@@ -453,6 +468,15 @@ router.put('/jobs/:jobId/status', [
   if (io) {
     io.to(`user-${job.customer}`).emit('service-status-updated', { serviceRequestId: job._id, status, timestamp: new Date() });
   }
+  const who = (req.user.name || 'Your mechanic').split(' ')[0];
+  const statusNote = {
+    on_the_way: { title: `${who} is on the way`, body: 'Watch them come to you on the map.' },
+    arrived: { title: `${who} has arrived`, body: 'Your mechanic is at your car.' },
+    in_progress: { title: 'Work has started', body: `${who} is working on your car.` },
+    completed: { title: 'Job done', body: `Pay ${pkr(job.pricing?.finalPrice)} to finish, then rate ${who}.` },
+    cancelled: { title: 'Your job was cancelled', body: `${who} can't make it. Request again to get new offers.` }
+  }[status];
+  if (statusNote) push.toUser(job.customer, { ...statusNote, url: `/track/${job._id}`, tag: `job-${job._id}` });
 
   res.json({
     message: 'Job status updated successfully',

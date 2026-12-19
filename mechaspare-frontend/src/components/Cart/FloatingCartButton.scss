@@ -1,5 +1,5 @@
 // src/components/Cart/FloatingCartButton.scss
-@import '../../assets/styles/variables';
+@use '../../assets/styles/variables';
 
 .floating-cart-button-wrapper {
   position: fixed;
@@ -18,17 +18,17 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  background: $primary-color;
-  color: $white-color;
+  background: variables.$primary-color;
+  color: variables.$white-color;
   padding: 1rem 1.5rem;
   border-radius: 50px; // Pill shape
-  box-shadow: 0 8px 25px rgba($primary-color, 0.4);
+  box-shadow: 0 8px 25px rgba(variables.$primary-color, 0.4);
   text-decoration: none;
-  transition: all $transition-speed;
+  transition: all variables.$transition-speed;
 
   &:hover {
     transform: translateY(-5px) scale(1.03);
-    box-shadow: 0 12px 30px rgba($primary-color, 0.5);
+    box-shadow: 0 12px 30px rgba(variables.$primary-color, 0.5);
   }
 }
 

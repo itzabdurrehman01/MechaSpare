@@ -1,6 +1,6 @@
 // src/components/UI/PrivacyBanner.scss
 
-@import '../../assets/styles/variables';
+@use '../../assets/styles/variables';
 
 .privacy-banner {
   position: fixed;
@@ -8,8 +8,8 @@
   left: 1.5rem;
   right: 1.5rem;
   z-index: 2000;
-  background: $white-color;
-  border-radius: $border-radius;
+  background: variables.$white-color;
+  border-radius: variables.$border-radius;
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
   padding: 1.5rem 2rem;
   display: flex;
@@ -31,16 +31,16 @@
   h4 {
     font-size: 1.1rem;
     font-weight: 600;
-    color: $dark-color;
+    color: variables.$dark-color;
     margin-bottom: 0.5rem;
   }
   p {
     margin: 0;
     font-size: 0.9rem;
-    color: $secondary-color;
+    color: variables.$secondary-color;
     line-height: 1.6;
     a {
-      color: $primary-color;
+      color: variables.$primary-color;
       font-weight: 500;
       text-decoration: underline;
     }

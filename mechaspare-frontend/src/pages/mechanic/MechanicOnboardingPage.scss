@@ -1,4 +1,4 @@
-@import './MechanicJobsPage.scss';
+@use 'MechanicJobsPage.scss';
 
 .onboard { display: grid; place-items: center; padding: 1rem 0; }
 .onboard__card {

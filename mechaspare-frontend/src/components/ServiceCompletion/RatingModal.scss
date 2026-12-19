@@ -1,5 +1,5 @@
 // src/components/ServiceCompletion/RatingModal.scss
-@import '../../assets/styles/variables';
+@use '../../assets/styles/variables';
 
 .rating-modal {
   text-align: center;
@@ -8,7 +8,7 @@
     width: 100%;
     padding: 1rem;
     border: 1px solid var(--border-color);
-    border-radius: $border-radius;
+    border-radius: variables.$border-radius;
     background: var(--input-bg);
     color: var(--text-primary);
     font-size: 1rem;

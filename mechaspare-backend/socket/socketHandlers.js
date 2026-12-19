@@ -47,6 +47,34 @@ const canAccessService = (user, service) => {
   return (service.bids || []).some((bid) => sameId(bid.mechanic, user.mechanicId));
 };
 
+// Push the message to the other person, unless they have this job open right now.
+const notifyChatRecipient = async (io, serviceId, sender, text) => {
+  const service = await ServiceRequest.findById(serviceId).select('customer mechanic').lean();
+  if (!service) return;
+  const fromCustomer = sameId(service.customer, sender.id);
+  let recipientUserId = null;
+  if (fromCustomer && service.mechanic) {
+    const m = await Mechanic.findById(service.mechanic).select('user').lean();
+    recipientUserId = m?.user;
+  } else if (!fromCustomer) {
+    recipientUserId = service.customer;
+  }
+  if (!recipientUserId) return;
+
+  const watching = (await io.in(`service-${serviceId}`).fetchSockets())
+    .some((s) => sameId(s.data?.user?.id, recipientUserId));
+  if (watching) return;
+
+  const senderDoc = await User.findById(sender.id).select('name').lean();
+  const push = require('../services/pushService');
+  push.toUser(recipientUserId, {
+    title: `Message from ${(senderDoc?.name || (fromCustomer ? 'your customer' : 'your mechanic')).split(' ')[0]}`,
+    body: text.length > 140 ? `${text.slice(0, 137)}…` : text,
+    url: fromCustomer ? '/mechanic/jobs' : `/track/${serviceId}`,
+    tag: `chat-${serviceId}`
+  });
+};
+
 const registerSocketHandlers = (io, logger) => {
   io.use(authenticateSocket);
 
@@ -140,12 +168,14 @@ const registerSocketHandlers = (io, logger) => {
       if (!inService(serviceId) || !message) {
         return socket.emit('socket-error', { event: 'chat-message', message: 'Forbidden' });
       }
+      const text = String(message).slice(0, 2000);
       io.to(`service-${serviceId}`).emit('new-message', {
         senderId: user.id,
         senderType: user.role,
-        message: String(message).slice(0, 2000),
+        message: text,
         timestamp: new Date()
       });
+      notifyChatRecipient(io, serviceId, user, text).catch(() => {});
     });
 
     socket.on('disconnect', (reason) => {

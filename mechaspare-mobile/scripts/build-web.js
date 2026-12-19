@@ -28,7 +28,15 @@ const api = process.env.MOBILE_API_URL
 const frontend = path.resolve(__dirname, '..', '..', 'mechaspare-frontend');
 const out = path.resolve(__dirname, '..', 'www');
 
+// Push notifications only switch on when the platform is set up for them:
+//   Android: android/app/google-services.json from your Firebase project
+//   iPhone:  Push Notifications capability added in Xcode, then MOBILE_PUSH_IOS=true
+const fs = require('fs');
+const pushAndroid = fs.existsSync(path.resolve(__dirname, '..', 'android', 'app', 'google-services.json'));
+const pushIos = process.env.MOBILE_PUSH_IOS === 'true';
+
 console.log(`Building the website for the app. Backend: ${api}`);
+console.log(`Push notifications: Android ${pushAndroid ? 'on' : 'off (no google-services.json)'}, iPhone ${pushIos ? 'on' : 'off (MOBILE_PUSH_IOS not set)'}`);
 execSync('npx react-scripts build', {
   cwd: frontend,
   stdio: 'inherit',
@@ -36,6 +44,8 @@ execSync('npx react-scripts build', {
     ...process.env,
     REACT_APP_API_BASE_URL: api,
     REACT_APP_NATIVE: 'true',
+    REACT_APP_PUSH_ANDROID: String(pushAndroid),
+    REACT_APP_PUSH_IOS: String(pushIos),
     BUILD_PATH: out,
     GENERATE_SOURCEMAP: 'false',
     DISABLE_ESLINT_PLUGIN: 'true',

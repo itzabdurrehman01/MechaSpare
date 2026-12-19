@@ -19,6 +19,8 @@ export const AuthProvider = ({ children }) => {
       import('../stores/cartStore').then(({ useCartStore }) => {
         useCartStore.getState().loadCart();
       }).catch(err => console.warn('Failed to load cart:', err));
+      // Keep this device's notifications linked to the signed-in person.
+      import('../services/notifications').then((n) => n.resyncNotifications()).catch(() => {});
     }
     setLoading(false);
   }, []);
@@ -35,6 +37,8 @@ export const AuthProvider = ({ children }) => {
       localStorage.setItem('token', data.token);
       localStorage.setItem('user', JSON.stringify(data.user));
       
+      import('../services/notifications').then((n) => n.resyncNotifications()).catch(() => {});
+
       // Load cart after successful login
       try {
         const { useCartStore } = await import('../stores/cartStore');
@@ -80,6 +84,9 @@ export const AuthProvider = ({ children }) => {
   };
 
   const logout = () => {
+    // Stop this person's notifications on this device before the token goes.
+    const token = localStorage.getItem('token');
+    import('../services/notifications').then((n) => n.forgetThisDevice(token)).catch(() => {});
     authService.logout();
     setUser(null);
     localStorage.removeItem('token');

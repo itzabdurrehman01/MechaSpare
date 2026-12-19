@@ -5,7 +5,7 @@
 //   2. The request goes to nearby mechanics; they accept your price or offer their own.
 //   3. Accept the offer you like (or raise your price) and track the mechanic.
 
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
@@ -18,6 +18,7 @@ import { useRealtime, joinServiceRoom } from '../services/realtime';
 import { useToast } from '../contexts/ToastContext';
 import useAuth from '../hooks/useAuth';
 import { useGarageStore } from '../stores/garageStore';
+import NotificationsCard from '../components/UI/NotificationsCard';
 import './RequestServicePage.scss';
 
 // Starting prices are suggestions only; the customer sets the final offer.
@@ -513,6 +514,13 @@ const RequestServicePage = () => {
                   {elapsed > 60 && <p className="book__hint">No offers yet. Raising your price usually gets a faster reply.</p>}
                 </div>
               )}
+
+              <NotificationsCard
+                variant="prompt"
+                title="Get an alert when offers arrive"
+                text="You can leave this page; we’ll tell you."
+                dismissKey="notify-offers"
+              />
 
               <div className="book__summary">
                 <span><MapPin size={14} /> {job.location.address || 'Pinned location'}</span>

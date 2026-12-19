@@ -346,7 +346,9 @@
 
 // ---------- Mobile app: keep content clear of the status bar / notch and home indicator ----------
 // Both app shells draw edge to edge (viewport-fit=cover); env() is 0 where not needed.
-.native-app {
+// `html.native-app` outranks the later `:root { --header-h: 72px }` in index.scss,
+// so page content moves down with the taller app header.
+html.native-app {
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
   --header-h: calc(72px + var(--safe-top));

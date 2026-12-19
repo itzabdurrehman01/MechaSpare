@@ -191,6 +191,46 @@ mechaspare-backend/
 └── package.json     # Dependencies
 ```
 
+## Backups
+
+The server backs the database up by itself: once a day at 03:00, and once at
+startup if the newest backup is more than a day old. Each backup is a folder in
+`backups/` with one gzipped file per collection and a `manifest.json`. The newest
+14 of each kind are kept (`BACKUP_KEEP`).
+
+```bash
+npm run backup                          # back up now
+npm run restore -- --list               # see what you have
+npm run restore -- --yes                # put the newest backup back
+npm run restore -- <backup-name> --yes  # or a specific one
+```
+
+A restore replaces each collection that's in the backup and first saves the
+current data as a `before-restore` backup, so it can be undone. `npm run
+seed:reset` also backs up before it deletes anything. Admins can see backups and
+make one from `GET/POST /api/admin/backups`.
+
+For a real deployment, point `BACKUP_DIR` at a different disk or a synced folder,
+or copy `backups/` off the server: a backup on the same disk won't survive that disk.
+
+## Notifications
+
+People get notified when MechaSpare isn't open: new offers, counter-offers and
+each job step for customers; new nearby requests, accepted offers and
+cancellations for mechanics; chat messages (only when the other person doesn't
+have the job open); and order updates.
+
+| Where | Needs |
+| --- | --- |
+| Browsers (Chrome, Edge, Firefox, Safari, Android, iPhone home-screen app) | `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY`. Generated into `.env` automatically in development. Browsers need HTTPS (or localhost). |
+| Android app | `FCM_SERVICE_ACCOUNT` on the server, and `google-services.json` from the same Firebase project in `mechaspare-mobile/android/app/` |
+| iPhone app | `APNS_KEY`, `APNS_KEY_ID`, `APNS_TEAM_ID` on the server; the Push Notifications capability in Xcode; build with `MOBILE_PUSH_IOS=true` |
+
+Each person turns notifications on per device (Settings → Notifications, or the
+prompts on the request and mechanic screens). Turning push off in their account
+preferences stops all of them. Routes: `GET /api/push/config`,
+`POST /api/push/subscribe`, `POST /api/push/unsubscribe`, `POST /api/push/test`.
+
 ## Deployment
 
 1. Set `NODE_ENV=production`

@@ -1,7 +1,8 @@
-@import 'variables';
-@import 'base';
-@import 'typography';
-@import 'animations';
+@use "sass:meta";
+@use 'variables';
+@use 'base';
+@use 'typography';
+@use 'animations';
 
 * {
   box-sizing: border-box;
@@ -130,8 +131,8 @@ main {
 // MechaSpare redesign layer — tokens + global type, focus and motion.
 // Kept at the end of the file so it overrides the legacy rules above.
 // =====================================================================
-@import 'tokens';
-@import 'pages';
+@include meta.load-css('tokens');
+@include meta.load-css('pages');
 
 html {
   -webkit-text-size-adjust: 100%;

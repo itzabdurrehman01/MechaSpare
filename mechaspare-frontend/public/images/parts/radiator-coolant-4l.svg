@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600" width="600" height="600"><defs>
+  <radialGradient id="bg" cx="50%" cy="38%" r="75%">
+    <stop offset="0" stop-color="#f7f8fa"/><stop offset="1" stop-color="#d9dee5"/>
+  </radialGradient>
+  <radialGradient id="floor" cx="50%" cy="50%" r="50%">
+    <stop offset="0" stop-color="#000" stop-opacity=".32"/><stop offset="1" stop-color="#000" stop-opacity="0"/>
+  </radialGradient>
+  <linearGradient id="chrome" x1="0" x2="1">
+    <stop offset="0" stop-color="#8b939c"/><stop offset=".22" stop-color="#f4f6f8"/><stop offset=".5" stop-color="#b8c0c8"/>
+    <stop offset=".78" stop-color="#eef1f4"/><stop offset="1" stop-color="#7d858e"/>
+  </linearGradient>
+  <linearGradient id="chromeV" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#f4f6f8"/><stop offset=".5" stop-color="#a9b1ba"/><stop offset="1" stop-color="#6f7780"/>
+  </linearGradient>
+  <linearGradient id="rubber" x1="0" x2="1">
+    <stop offset="0" stop-color="#0f1113"/><stop offset=".45" stop-color="#2b2f34"/><stop offset="1" stop-color="#0b0c0e"/>
+  </linearGradient>
+  <linearGradient id="yellow" x1="0" x2="1">
+    <stop offset="0" stop-color="#c99400"/><stop offset=".35" stop-color="#ffd23f"/><stop offset=".7" stop-color="#f2b705"/><stop offset="1" stop-color="#b98700"/>
+  </linearGradient>
+  <linearGradient id="blue" x1="0" x2="1">
+    <stop offset="0" stop-color="#0f3fb8"/><stop offset=".4" stop-color="#3d7bff"/><stop offset="1" stop-color="#0d36a0"/>
+  </linearGradient>
+  <linearGradient id="red" x1="0" x2="1">
+    <stop offset="0" stop-color="#8f1a14"/><stop offset=".4" stop-color="#e2463c"/><stop offset="1" stop-color="#7a140f"/>
+  </linearGradient>
+  <linearGradient id="dark" x1="0" x2="1">
+    <stop offset="0" stop-color="#15191e"/><stop offset=".4" stop-color="#3a424b"/><stop offset="1" stop-color="#111418"/>
+  </linearGradient>
+  <linearGradient id="green" x1="0" x2="1">
+    <stop offset="0" stop-color="#0f6b3a"/><stop offset=".4" stop-color="#3fc27a"/><stop offset="1" stop-color="#0c5a31"/>
+  </linearGradient>
+  <linearGradient id="glass" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="#ffffff" stop-opacity=".95"/><stop offset=".5" stop-color="#dbe8ff" stop-opacity=".55"/><stop offset="1" stop-color="#9fb7d9" stop-opacity=".8"/>
+  </linearGradient>
+  <linearGradient id="paper" x1="0" x2="1">
+    <stop offset="0" stop-color="#e9dcc0"/><stop offset=".5" stop-color="#fbf4e3"/><stop offset="1" stop-color="#dccca8"/>
+  </linearGradient>
+  <linearGradient id="shine" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset="1" stop-color="#fff" stop-opacity="0"/>
+  </linearGradient>
+</defs><rect width="600" height="600" fill="url(#bg)"/><ellipse cx="300" cy="495" rx="150" ry="20" fill="url(#floor)"/>
+<path d="M190 190 Q190 160 220 160 H380 Q410 160 410 190 V460 Q410 480 390 480 H210 Q190 480 190 460 Z" fill="url(#green)"/>
+<path d="M330 160 V120 Q330 105 345 105 H385 Q400 105 400 120 V160" fill="none" stroke="#0f6b3a" stroke-width="22"/>
+<rect x="215" y="115" width="70" height="50" rx="8" fill="url(#yellow)"/>
+<rect x="212" y="250" width="176" height="140" rx="6" fill="#ffffff"/><text x="300.0" y="318.0" font-family="Arial Black, Arial, sans-serif" font-weight="900" font-size="30" fill="#0f6b3a" text-anchor="middle">COOLANT</text><text x="300.0" y="342.5" font-family="Arial, sans-serif" font-weight="700" font-size="13.5" fill="#0f6b3a" text-anchor="middle" opacity=".85">4 LITRE  READY MIX</text>
+<rect x="200" y="180" width="22" height="280" rx="10" fill="url(#shine)"/>
+</svg>

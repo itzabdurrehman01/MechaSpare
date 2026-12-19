@@ -1,15 +1,15 @@
-@import '../../assets/styles/variables';
+@use '../../assets/styles/variables';
 
 .comparison-bar {
   position: fixed;
   bottom: 0;
   left: 0;
   width: 100%;
-  background-color: $white-color;
+  background-color: variables.$white-color;
   box-shadow: 0 -5px 20px rgba(0, 0, 0, 0.1);
   padding: 1rem 0;
   z-index: 1000;
-  border-top: 1px solid $border-color;
+  border-top: 1px solid variables.$border-color;
   
   [data-theme='dark'] & {
       background-color: var(--background-secondary);
@@ -41,11 +41,11 @@
   .compare-item-preview {
     width: 60px;
     height: 60px;
-    border-radius: $border-radius;
+    border-radius: variables.$border-radius;
     overflow: hidden;
     position: relative;
-    border: 1px solid $border-color;
-    background-color: $light-color;
+    border: 1px solid variables.$border-color;
+    background-color: variables.$light-color;
 
     img {
       width: 100%;
@@ -68,7 +68,7 @@
       cursor: pointer;
       
       &:hover {
-          background: $danger-color;
+          background: variables.$danger-color;
       }
     }
   }
@@ -76,14 +76,14 @@
   .compare-item-placeholder {
       width: 60px;
       height: 60px;
-      border-radius: $border-radius;
-      border: 1px dashed $border-color;
+      border-radius: variables.$border-radius;
+      border: 1px dashed variables.$border-color;
       display: flex;
       align-items: center;
       justify-content: center;
       font-size: 0.7rem;
-      color: $secondary-color;
-      background-color: $light-color;
+      color: variables.$secondary-color;
+      background-color: variables.$light-color;
   }
 
   .comparison-actions {
@@ -93,7 +93,7 @@
     
     .count-text {
         font-weight: 600;
-        color: $secondary-color;
+        color: variables.$secondary-color;
     }
   }
 }

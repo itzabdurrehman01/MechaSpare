@@ -56,3 +56,24 @@ HTTPS backend (`MOBILE_API_URL=https://...`) and remove those App Transport Secu
 The GitHub Actions workflow `.github/workflows/mobile-build.yml` builds both apps in the
 cloud on every push that touches the website or app (or manually from the *Actions* tab):
 an Android APK and an iOS Simulator build, downloadable as artifacts.
+
+## Push notifications
+
+The apps use the same notifications as the website. They stay off until each
+platform is set up, so the apps build and run fine without any of this.
+
+**Android**
+1. Create a Firebase project and add an Android app with package `com.mechaspare.app`.
+2. Download `google-services.json` into `android/app/` (it is git-ignored).
+3. In Firebase → Project settings → Service accounts, generate a private key and
+   set `FCM_SERVICE_ACCOUNT` to that file on the backend.
+4. `npm run sync` and rebuild. The build prints `Push notifications: Android on`.
+
+**iPhone**
+1. In Xcode, App target → Signing & Capabilities → + Capability → Push Notifications.
+2. In your Apple Developer account, create an APNs key (.p8) and set `APNS_KEY`,
+   `APNS_KEY_ID` and `APNS_TEAM_ID` on the backend (`APNS_SANDBOX=true` for Xcode builds).
+3. Build the web part with `MOBILE_PUSH_IOS=true npm run build:web`, then `npx cap sync ios`.
+
+People then turn notifications on in Settings → Notifications inside the app.
+

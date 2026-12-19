@@ -1,8 +1,8 @@
-@import '../../assets/styles/variables';
+@use '../../assets/styles/variables';
 .mechanic-profile {
 .profile-header {
 text-align: center;
-border-bottom: 1px solid $border-color;
+border-bottom: 1px solid variables.$border-color;
 padding-bottom: 1rem;
 margin-bottom: 1.5rem;
 h3 {
@@ -13,7 +13,7 @@ h3 {
   justify-content: center;
   align-items: center;
   gap: 0.5rem;
-  color: $secondary-color;
+  color: variables.$secondary-color;
 }
 }
 .profile-body {
@@ -28,8 +28,8 @@ margin-bottom: 1rem;
   margin-bottom: 2rem;
   
   .tag {
-    background-color: $light-color;
-    color: $primary-color;
+    background-color: variables.$light-color;
+    color: variables.$primary-color;
     font-weight: 500;
     padding: 0.25rem 0.75rem;
     border-radius: 50px;
@@ -44,26 +44,26 @@ margin-bottom: 1rem;
 }
 
 .review-item {
-  background: $light-color;
+  background: variables.$light-color;
   padding: 1rem;
-  border-radius: $border-radius;
-  border-left: 4px solid $primary-color;
+  border-radius: variables.$border-radius;
+  border-left: 4px solid variables.$primary-color;
 
   p {
     font-style: italic;
-    color: $text-color;
+    color: variables.$text-color;
     margin-bottom: 0.5rem;
   }
   span {
     font-weight: 600;
-    color: $secondary-color;
+    color: variables.$secondary-color;
   }
 }
 }
 .profile-footer {
 margin-top: 2rem;
 padding-top: 1.5rem;
-border-top: 1px solid $border-color;
+border-top: 1px solid variables.$border-color;
 }
 }
 .mechanic-profile {
@@ -78,7 +78,7 @@ border-top: 1px solid $border-color;
       display: flex;
       align-items: center;
       gap: 0.6rem;
-      color: $secondary-color;
+      color: variables.$secondary-color;
     }
 
     svg { flex-shrink: 0; }
@@ -89,11 +89,11 @@ border-top: 1px solid $border-color;
     justify-content: space-between;
     align-items: center;
     padding: 0.875rem 1rem;
-    border: 1px solid $border-color;
-    border-radius: $border-radius;
+    border: 1px solid variables.$border-color;
+    border-radius: variables.$border-radius;
     margin-bottom: 1.25rem;
 
-    span { color: $secondary-color; }
+    span { color: variables.$secondary-color; }
     strong { font-size: 1.15rem; }
   }
 }

@@ -11,6 +11,7 @@ import { useToast } from '../../contexts/ToastContext';
 import CountUp from '../../components/Motion/CountUp';
 import './MechanicJobsPage.scss';
 import './MechanicDashboardPage.scss';
+import NotificationsCard from '../../components/UI/NotificationsCard';
 
 const STATUS_TEXT = { accepted: 'Booked, not started', assigned: 'Waiting for you to accept', on_the_way: 'Driving to customer', arrived: 'At the customer', in_progress: 'Working' };
 
@@ -64,6 +65,13 @@ const MechanicDashboardPage = () => {
         </div>
         {!online && <button type="button" className="req__accept mdash__go" onClick={goOnline}>Go online</button>}
       </div>
+
+      <NotificationsCard
+        variant="prompt"
+        title="Get alerts for new requests nearby"
+        text="Hear about jobs even when MechaSpare is closed."
+        dismissKey="notify-mechanic-jobs"
+      />
 
       {verification && verification !== 'approved' && (
         <div className={`mdash__notice mdash__notice--${verification}`} role="status">

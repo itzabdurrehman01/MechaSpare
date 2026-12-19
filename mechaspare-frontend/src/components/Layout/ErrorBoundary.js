@@ -47,7 +47,6 @@ class ErrorBoundary extends React.Component {
     if (this.state.hasError) {
       // Render custom fallback UI
       const errorMessage = this.state.error?.message || 'An unexpected error occurred';
-      const errorStack = this.state.errorInfo?.componentStack || '';
       
       return (
         <ErrorPage 

@@ -1,5 +1,5 @@
 // src/components/Layout/MapPanelLayout.scss
-@import '../../assets/styles/variables';
+@use '../../assets/styles/variables';
 
 .map-panel-layout {
   display: grid;
@@ -8,7 +8,7 @@
   width: 100%;
 
   .panel-container {
-    background-color: $white-color;
+    background-color: variables.$white-color;
     padding: 2rem;
     box-shadow: 5px 0 15px rgba(0,0,0,0.1);
     z-index: 10;

@@ -1,4 +1,4 @@
-@import 'variables';
+@use 'variables';
 
 *,
 *::before,
@@ -8,22 +8,22 @@
 
 body {
   margin: 0;
-  font-family: $font-family-base;
-  font-size: $font-size-base;
-  font-weight: $font-weight-base;
+  font-family: variables.$font-family-base;
+  font-size: variables.$font-size-base;
+  font-weight: variables.$font-weight-base;
   line-height: 1.6;
-  color: $text-color;
-  background-color: $white-color;
+  color: variables.$text-color;
+  background-color: variables.$white-color;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
 a {
-  color: $primary-color;
+  color: variables.$primary-color;
   text-decoration: none;
 
   &:hover {
-    color: $primary-hover-color;
+    color: variables.$primary-hover-color;
     text-decoration: underline;
   }
 }

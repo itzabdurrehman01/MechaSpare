@@ -3,7 +3,7 @@ import React from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Link } from 'react-router-dom';
 import { useCartStore } from '../../stores/cartStore';
-import { ShoppingCart, X } from 'lucide-react';
+import { X } from 'lucide-react';
 import Button from '../UI/Button';
 import { useToast } from '../../contexts/ToastContext';
 import './MiniCart.scss';
@@ -12,7 +12,6 @@ const MiniCart = () => {
   const { items, isOpen, toggleCart, removeFromCart: removeItem } = useCartStore();
   const { showToast } = useToast();
   const removeFromCart = (id) => removeItem(id).catch((e) => showToast(e.message, 'error'));
-  const itemCount = items.reduce((total, item) => total + item.quantity, 0);
   const subtotal = items.reduce((total, item) => total + (item.price * item.quantity), 0);
 
   return (

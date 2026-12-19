@@ -10,7 +10,9 @@
     "seed:reset": "node scripts/seedDatabase.js",
     "test": "jest --runInBand",
     "db:up": "docker compose -f ../docker-compose.yml up -d",
-    "db:stop": "docker compose -f ../docker-compose.yml stop"
+    "db:stop": "docker compose -f ../docker-compose.yml stop",
+    "backup": "node scripts/backup.js",
+    "restore": "node scripts/restoreBackup.js"
   },
   "keywords": [
     "roadside-assistance",
@@ -44,6 +46,7 @@
     "socket.io": "^4.7.4",
     "speakeasy": "^2.0.0",
     "stripe": "^14.7.0",
+    "web-push": "^3.6.7",
     "winston": "^3.11.0"
   },
   "devDependencies": {
