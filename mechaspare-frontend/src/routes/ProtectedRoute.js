@@ -32,6 +32,9 @@ const ProtectedRoute = ({ allowedRoles }) => {
     }
 
     if (!isAuthenticated) {
+        if (allowedRoles.length === 1 && allowedRoles[0] === 'admin') {
+            return <Navigate to="/admin/login" replace />;
+        }
         return <Navigate to={`/auth?redirect=${encodeURIComponent(location.pathname)}`} replace />;
     }
 

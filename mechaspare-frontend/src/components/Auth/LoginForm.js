@@ -9,10 +9,10 @@ import Button from '../UI/Button';
 import { User, Wrench } from 'lucide-react';
 import './AuthForms.scss';
 
-const LoginForm = () => {
+const LoginForm = ({ adminOnly = false }) => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [role, setRole] = useState('customer');
+  const [role, setRole] = useState(adminOnly ? 'admin' : 'customer');
   const [isLoading, setIsLoading] = useState(false);
 
   const { login } = useAuth();
@@ -66,7 +66,10 @@ const LoginForm = () => {
 
   return (
     <form onSubmit={handleSubmit} className="auth-form">
-      <h2 className="auth-form__title">Welcome back</h2>
+      <h2 className="auth-form__title">{adminOnly ? 'Admin sign-in' : 'Welcome back'}</h2>
+      {adminOnly ? (
+        <p className="auth-form__note">For MechaSpare staff. Customers and mechanics log in from the main page.</p>
+      ) : (
       <div className="role-selector">
         <p>Log in as</p>
         <div className="role-options">
@@ -74,6 +77,7 @@ const LoginForm = () => {
           <button type="button" className={role === 'mechanic' ? 'active' : ''} aria-pressed={role === 'mechanic'} onClick={() => setRole('mechanic')}><Wrench size={18} /> Mechanic</button>
         </div>
       </div>
+      )}
       <InputField label="Email" type="email" autoComplete="email" name="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
       <InputField label="Password" type="password" autoComplete="current-password" name="password" value={password} onChange={(e) => setPassword(e.target.value)} required />
       <Button type="submit" variant="primary" fullWidth disabled={isLoading}>
