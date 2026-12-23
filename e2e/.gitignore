@@ -1,3 +1,6 @@
 node_modules
 playwright-report
 test-results
+# The website built for the tests, and the test API's logs
+.site
+logs

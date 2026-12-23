@@ -1,7 +1,7 @@
-// Browser tests against a running MechaSpare (website + API + database with the demo seed).
-//   E2E_BASE_URL  website (default http://localhost:3000)
-//   E2E_API_URL   API     (default http://localhost:5000/api)
+// Browser tests for MechaSpare. They start their own website, API and database (see README.md).
+const path = require('path');
 const { defineConfig, devices } = require('@playwright/test');
+const { API_URL, WEB_URL, WEB_PORT } = require('./settings');
 
 module.exports = defineConfig({
   testDir: './tests',
@@ -11,8 +11,25 @@ module.exports = defineConfig({
   workers: 1,
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'list',
+  // Never reuse a server that is already running: it could be the one with your real data.
+  webServer: [
+    {
+      command: 'node start-api.js',
+      url: `${API_URL}/health`,
+      reuseExistingServer: false,
+      timeout: 60_000,
+    },
+    {
+      command: `npx vite build && npx vite preview --port ${WEB_PORT}`,
+      cwd: path.join(__dirname, '..', 'mechaspare-frontend'),
+      env: { BUILD_PATH: path.join(__dirname, '.site'), REACT_APP_API_BASE_URL: API_URL },
+      url: WEB_URL,
+      reuseExistingServer: false,
+      timeout: 180_000,
+    },
+  ],
   use: {
-    baseURL: process.env.E2E_BASE_URL || 'http://localhost:3000',
+    baseURL: WEB_URL,
     // Use an installed browser (e.g. E2E_CHANNEL=msedge or chrome) instead of Playwright's download.
     ...(process.env.E2E_CHANNEL ? { channel: process.env.E2E_CHANNEL } : {}),
     trace: 'retain-on-failure',
@@ -20,7 +37,7 @@ module.exports = defineConfig({
     storageState: {
       cookies: [],
       origins: [{
-        origin: process.env.E2E_BASE_URL || 'http://localhost:3000',
+        origin: WEB_URL,
         localStorage: [
           { name: 'cookie_consent', value: 'true' },
           { name: 'mechaspare-language', value: JSON.stringify({ state: { lang: 'en' }, version: 0 }) },

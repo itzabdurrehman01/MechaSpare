@@ -1,4 +1,4 @@
-const API = process.env.E2E_API_URL || 'http://localhost:5000/api';
+const { API_URL: API } = require('../settings');
 const DEMO = { customer: 'user@example.com', mechanic: 'mechanic@example.com', admin: 'admin@example.com' };
 
 const api = async (method, path, token, body) => {
