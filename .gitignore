@@ -84,7 +84,7 @@ logs
 *.log
 
 # MongoDB
-data/
+/data/
 
 # IDE
 .vscode/
