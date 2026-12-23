@@ -104,7 +104,8 @@ const LiveMap = ({
   pulseAt,
   onMarkerClick,
   className = '',
-  children,
+  layers, // extra Leaflet layers drawn inside the map (circles, polygons)
+  children, // overlays drawn on top of the map (outside Leaflet)
 }) => {
   const theme = useThemeStore((s) => s.theme);
   className = `${className} live-map--${theme}`;
@@ -153,6 +154,7 @@ const LiveMap = ({
             eventHandlers={onMarkerClick ? { click: () => onMarkerClick(m) } : undefined}
           />
         ))}
+        {layers}
       </MapContainer>
 
       {pickMode && (

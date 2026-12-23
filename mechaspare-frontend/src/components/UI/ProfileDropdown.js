@@ -68,6 +68,11 @@ const ProfileDropdown = () => {
                 </Link>
               </li>
               <li>
+                <Link to="/garage" onClick={handleLinkClick}>
+                  <Car size={16} /> My Cars
+                </Link>
+              </li>
+              <li>
                 <Link to="/support" onClick={handleLinkClick}>
                   <LifeBuoy size={16} /> Support
                 </Link>

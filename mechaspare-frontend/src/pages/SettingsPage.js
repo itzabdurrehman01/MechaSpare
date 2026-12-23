@@ -2,8 +2,13 @@
 
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { User, Lock, Car, Palette, LifeBuoy, Trash2, Sun, Moon, Plus, Bell } from 'lucide-react';
+import { User, Lock, Car, Palette, LifeBuoy, Trash2, Sun, Moon, Plus, Bell, MapPin, Heart, Gift } from 'lucide-react';
+import { SavedPlacesSettings, FavoriteMechanicsSettings } from '../components/Settings/PlacesAndFavorites';
+import InviteFriends from '../components/Settings/InviteFriends';
+import { useT, useLanguageStore, LANGUAGES } from '../i18n';
+import '../components/UI/ReportProblem.scss';
 import NotificationsCard from '../components/UI/NotificationsCard';
+import PhoneVerify from '../components/Auth/PhoneVerify';
 import Button from '../components/UI/Button';
 import useAuth from '../hooks/useAuth';
 import { useThemeStore } from '../stores/themeStore';
@@ -16,6 +21,9 @@ import './SettingsPage.scss';
 const SECTIONS = [
   { id: 'profile', label: 'Your details', icon: User },
   { id: 'vehicles', label: 'Saved cars', icon: Car },
+  { id: 'places', label: 'Saved places', icon: MapPin },
+  { id: 'favorites', label: 'Favourite mechanics', icon: Heart },
+  { id: 'invite', label: 'Invite friends', icon: Gift },
   { id: 'security', label: 'Password', icon: Lock },
   { id: 'notifications', label: 'Notifications', icon: Bell },
   { id: 'appearance', label: 'Appearance', icon: Palette },
@@ -25,6 +33,7 @@ const SECTIONS = [
 const MAKES = ['Suzuki', 'Toyota', 'Honda', 'Kia', 'Hyundai', 'Daihatsu', 'Changan', 'MG', 'Nissan', 'Other'];
 
 const Profile = () => {
+  const t = useT();
   const { user, updateUser } = useAuth();
   const { showToast } = useToast();
   const [form, setForm] = useState({ name: user?.name || '', phone: user?.phone || '' });
@@ -34,7 +43,7 @@ const Profile = () => {
     setSaving(true);
     try {
       const u = await accountService.updateProfile({ name: form.name.trim(), phone: form.phone.trim() });
-      updateUser({ name: u.name, phone: u.phone });
+      updateUser({ name: u.name, phone: u.phone, phoneVerified: !!u.phoneVerified });
       showToast('Your details are saved', 'success');
     } catch (err) {
       showToast(err.message, 'error');
@@ -43,13 +52,16 @@ const Profile = () => {
     }
   };
   return (
+    <>
     <form onSubmit={save}>
-      <h2>Your details</h2>
+      <h2>{t('Your details')}</h2>
       <div className="form-group"><label htmlFor="s-name">Full name</label><input id="s-name" autoComplete="name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required /></div>
       <div className="form-group"><label htmlFor="s-email">Email</label><input id="s-email" value={user?.email || ''} disabled /><small className="settings__hint">Contact support to change your email.</small></div>
-      <div className="form-group"><label htmlFor="s-phone">Mobile number</label><input id="s-phone" type="tel" autoComplete="tel" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} required /></div>
+      <div className="form-group"><label htmlFor="s-phone">Mobile number</label><input id="s-phone" type="tel" autoComplete="tel" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} required /><small className="settings__hint">If you change it, we’ll ask you to confirm the new number.</small></div>
       <Button type="submit" loading={saving}>Save details</Button>
     </form>
+    <div style={{ marginTop: '1.5rem' }}><PhoneVerify /></div>
+    </>
   );
 };
 
@@ -118,16 +130,24 @@ const Security = () => {
 };
 
 const Appearance = () => {
+  const t = useT();
+  const { lang, setLang } = useLanguageStore();
   const { theme, toggleTheme } = useThemeStore();
   return (
     <div>
-      <h2>Appearance</h2>
+      <h2>{t('Appearance')}</h2>
       <div className="settings__themes" role="radiogroup" aria-label="Theme">
         {[['light', 'Light', Sun], ['dark', 'Dark', Moon]].map(([id, label, Icon]) => (
           <button type="button" key={id} role="radio" aria-checked={theme === id} className={`settings__theme settings__theme--${id} ${theme === id ? 'is-on' : ''}`} onClick={() => theme !== id && toggleTheme()}>
             <span className="settings__theme-preview"><span /><span /><span /></span>
             <span><Icon size={16} /> {label}</span>
           </button>
+        ))}
+      </div>
+      <h2 style={{ marginTop: '1.5rem' }}>{t('Language')}</h2>
+      <div className="settings__langs" role="radiogroup" aria-label={t('Language')}>
+        {LANGUAGES.map((l) => (
+          <button type="button" key={l.id} role="radio" aria-checked={lang === l.id} className={lang === l.id ? 'is-on' : ''} onClick={() => setLang(l.id)} lang={l.id}>{l.label}</button>
         ))}
       </div>
     </div>
@@ -182,19 +202,20 @@ const CloseAccount = () => {
 };
 
 const SettingsPage = () => {
+  const t = useT();
   const [section, setSection] = useState('profile');
-  const body = { profile: <Profile />, vehicles: <Vehicles />, security: <Security />, notifications: <NotificationsCard />, appearance: <Appearance />, support: <SupportMessages />, account: <CloseAccount /> }[section];
+  const body = { profile: <Profile />, vehicles: <Vehicles />, places: <SavedPlacesSettings />, favorites: <FavoriteMechanicsSettings />, invite: <InviteFriends />, security: <Security />, notifications: <NotificationsCard />, appearance: <Appearance />, support: <SupportMessages />, account: <CloseAccount /> }[section];
   return (
     <div className="settings">
       <header className="page-head">
-        <h1>Settings</h1>
+        <h1>{t('Settings')}</h1>
         <p>Manage your details, saved cars, notifications and how MechaSpare looks.</p>
       </header>
       <div className="settings__layout">
         <nav className="settings__nav" aria-label="Settings sections">
           {SECTIONS.map(({ id, label, icon: Icon }) => (
             <button type="button" key={id} className={section === id ? 'is-on' : ''} aria-current={section === id ? 'page' : undefined} onClick={() => setSection(id)}>
-              <Icon size={18} /> {label}
+              <Icon size={18} /> {t(label)}
             </button>
           ))}
         </nav>

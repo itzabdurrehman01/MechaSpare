@@ -13,6 +13,7 @@ import PartsCarousel3D from "../components/Home/PartsCarousel3D";
 
 import { sparePartsService } from "../services/sparePartsService";
 import "./HomePage.scss";
+import { useT } from '../i18n';
 
 // The WebGL scene (three.js) is split into its own chunk and only fetched here.
 const CityScene = lazy(() => import("../components/Home/CityScene"));
@@ -127,9 +128,11 @@ const StepPreview = ({ step }) => {
   );
 };
 
-const HEADLINE = "Broken down? Get a mechanic to you, fast.".split(" ");
+const HEADLINE_TEXT = "Broken down? Get a mechanic to you, fast.";
 
 const HomePage = () => {
+  const t = useT();
+  const HEADLINE = t(HEADLINE_TEXT).split(' ');
   const [step, setStep] = useState(0);
   const [autoplay, setAutoplay] = useState(true);
 
@@ -182,8 +185,7 @@ const HomePage = () => {
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.5, delay: 0.08, ease: [0.22, 1, 0.36, 1] }}
             >
-              Tell us where you are and what's wrong. Verified mechanics nearby send you a price,
-              you pick one, and you can watch them arrive on the map.
+              {t("Tell us where you are and what's wrong. Verified mechanics nearby send you a price, you pick one, and you can watch them arrive on the map.")}
             </motion.p>
             <motion.div
               className="hero__actions"
@@ -191,13 +193,13 @@ const HomePage = () => {
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.5, delay: 0.16, ease: [0.22, 1, 0.36, 1] }}
             >
-              <Link to="/request-service" className="btn-road btn-road--primary">Request a mechanic</Link>
-              <Link to="/spare-parts" className="btn-road btn-road--ghost">Shop spare parts</Link>
+              <Link to="/request-service" className="btn-road btn-road--primary">{t('Request a mechanic')}</Link>
+              <Link to="/spare-parts" className="btn-road btn-road--ghost">{t('Shop spare parts')}</Link>
             </motion.div>
             <ul className="hero__facts">
-              <li><BadgeCheck size={18} /> Every mechanic is checked by our team</li>
-              <li><Wallet size={18} /> Price agreed before work starts</li>
-              <li><ShieldCheck size={18} /> Pay cash or online when it's fixed</li>
+              <li><BadgeCheck size={18} /> {t('Every mechanic is checked by our team')}</li>
+              <li><Wallet size={18} /> {t('Price agreed before work starts')}</li>
+              <li><ShieldCheck size={18} /> {t("Pay cash or online when it's fixed")}</li>
             </ul>
           </div>
           <div className="hero__visual">
@@ -217,8 +219,8 @@ const HomePage = () => {
       <section className="flow">
         <div className="flow__inner">
           <Reveal className="flow__intro">
-            <h2>How a call-out works</h2>
-            <p>From a dead battery on the roadside to paid and done, in four steps.</p>
+            <h2>{t('How a call-out works')}</h2>
+            <p>{t('From a dead battery on the roadside to paid and done, in four steps.')}</p>
           </Reveal>
           <Reveal className="flow__grid" delay={0.1}>
             <ol className="flow__steps">
@@ -233,8 +235,8 @@ const HomePage = () => {
                     <span className="flow__num">{i + 1}</span>
                     {step === i && autoplay && <span className="flow__timer" aria-hidden="true" />}
                     <span className="flow__text">
-                      <strong>{s.title}</strong>
-                      <span>{s.body}</span>
+                      <strong>{t(s.title)}</strong>
+                      <span>{t(s.body)}</span>
                     </span>
                   </button>
                 </li>
@@ -253,10 +255,10 @@ const HomePage = () => {
           <div className="parts__inner">
             <Reveal className="parts__head">
               <div>
-                <h2>Spare parts, delivered</h2>
-                <p>Genuine parts for the cars on Pakistani roads. Cash on delivery.</p>
+                <h2>{t('Spare parts, delivered')}</h2>
+                <p>{t('Genuine parts for the cars on Pakistani roads. Cash on delivery.')}</p>
               </div>
-              <Link to="/spare-parts" className="parts__all">Browse all parts <ArrowUpRight size={18} /></Link>
+              <Link to="/spare-parts" className="parts__all">{t('Browse all parts')} <ArrowUpRight size={18} /></Link>
             </Reveal>
             <PartsCarousel3D parts={parts} />
           </div>
@@ -267,7 +269,7 @@ const HomePage = () => {
       <section className="join">
         <Reveal className="join__inner">
           <div>
-            <h2>Are you a mechanic?</h2>
+            <h2>{t('Are you a mechanic?')}</h2>
             <p>
               Get job requests from drivers near you, set your own price, and track your earnings
               in one place.

@@ -37,7 +37,7 @@ const pushIos = process.env.MOBILE_PUSH_IOS === 'true';
 
 console.log(`Building the website for the app. Backend: ${api}`);
 console.log(`Push notifications: Android ${pushAndroid ? 'on' : 'off (no google-services.json)'}, iPhone ${pushIos ? 'on' : 'off (MOBILE_PUSH_IOS not set)'}`);
-execSync('npx react-scripts build', {
+execSync('npx vite build', {
   cwd: frontend,
   stdio: 'inherit',
   env: {
@@ -47,8 +47,6 @@ execSync('npx react-scripts build', {
     REACT_APP_PUSH_ANDROID: String(pushAndroid),
     REACT_APP_PUSH_IOS: String(pushIos),
     BUILD_PATH: out,
-    GENERATE_SOURCEMAP: 'false',
-    DISABLE_ESLINT_PLUGIN: 'true',
   },
 });
 console.log(`Done: ${out}`);

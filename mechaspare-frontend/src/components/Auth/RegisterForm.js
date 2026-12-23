@@ -6,9 +6,11 @@ import InputField from '../UI/InputField';
 import Button from '../UI/Button';
 import './AuthForms.scss';
 import { User, Wrench } from 'lucide-react';
+import { useT } from '../../i18n';
 // validation helper not needed; inline checks used
 
-const RegisterForm = () => {
+const RegisterForm = ({ referralCode }) => {
+  const t = useT();
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -57,7 +59,8 @@ const RegisterForm = () => {
         email: email.trim(), 
         password, 
         role, 
-        phone: phone.trim() 
+        phone: phone.trim(),
+        ...(referralCode && role === 'customer' ? { referralCode } : {})
       });
       
       if (data && data.user) {
@@ -65,11 +68,9 @@ const RegisterForm = () => {
         
         // Small delay for better UX
         setTimeout(() => {
-          if (data.user.role === 'mechanic') {
-            navigate('/mechanic/onboarding'); 
-          } else {
-            navigate('/');
-          }
+          // Confirm the phone number next, then carry on where they were going.
+          const next = data.user.role === 'mechanic' ? '/mechanic/onboarding' : '/';
+          navigate(data.user.phoneVerified ? next : `/verify-phone?next=${encodeURIComponent(next)}`);
         }, 500);
       } else {
         throw new Error('Invalid response from server');
@@ -108,12 +109,12 @@ const RegisterForm = () => {
         </div>
       </div>
 
-      <InputField label="Full name" autoComplete="name" name="name" value={name} onChange={(e) => setName(e.target.value)} required />
-      <InputField label="Email" type="email" autoComplete="email" name="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
-      <InputField label="Password" helperText="At least 6 characters" autoComplete="new-password" name="password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} required />
-      <InputField label="Mobile number" type="tel" autoComplete="tel" placeholder="03001234567" name="phone" value={phone} onChange={(e) => setPhone(e.target.value)} required />
+      <InputField label={t('Full name')} autoComplete="name" name="name" value={name} onChange={(e) => setName(e.target.value)} required />
+      <InputField label={t('Email')} type="email" autoComplete="email" name="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
+      <InputField label={t('Password')} helperText="At least 6 characters" autoComplete="new-password" name="password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} required />
+      <InputField label={t('Mobile number')} type="tel" autoComplete="tel" placeholder="03001234567" name="phone" value={phone} onChange={(e) => setPhone(e.target.value)} required />
       <Button type="submit" variant="primary" fullWidth disabled={isLoading}>
-        {isLoading ? 'Creating account…' : 'Create account'}
+        {isLoading ? 'Creating account…' : t('Create account')}
       </Button>
     </form>
   );

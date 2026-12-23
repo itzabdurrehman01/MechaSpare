@@ -242,3 +242,40 @@ main.main-content-homepage { padding-top: 0; }
 
 // Anchor jumps and scrollIntoView land below the header.
 html { scroll-padding-top: calc(var(--header-h) + 12px); }
+
+// Keyboard users can jump past the navbar; hidden until focused.
+.skip-link {
+  position: fixed;
+  top: 0.5rem;
+  left: 0.5rem;
+  z-index: 2000;
+  padding: 0.6rem 1rem;
+  border-radius: 8px;
+  background: var(--safety, #f2b705);
+  color: var(--safety-ink, #1c2127);
+  font-weight: 700;
+  text-decoration: none;
+  transform: translateY(-150%);
+  transition: transform 0.15s ease;
+  &:focus { transform: none; outline: 2px solid var(--asphalt, #1c2127); outline-offset: 2px; }
+}
+
+
+// Focus lands here from the skip link; no ring around the whole page.
+#main-content:focus { outline: none; }
+
+// ---------- Urdu ----------
+// Nastaliq needs more line height; numbers and Latin text keep the main fonts.
+html[lang='ur'] {
+  --font-body: 'Plus Jakarta Sans Variable', 'Noto Nastaliq Urdu', system-ui, sans-serif;
+  --font-display: 'Bricolage Grotesque Variable', 'Noto Nastaliq Urdu', system-ui, sans-serif;
+  body { line-height: 2; }
+  h1, h2, h3, h4 { line-height: 1.7; letter-spacing: 0; }
+  // Nastaliq is tall; keep buttons and inputs from clipping.
+  button, input, select, textarea, .btn { line-height: 1.9; }
+}
+// Phone numbers, prices and codes stay left-to-right inside Urdu text.
+html[dir='rtl'] {
+  input[type='tel'], input[type='email'], input[type='number'], .phone-verify__code { direction: ltr; text-align: right; }
+}
+

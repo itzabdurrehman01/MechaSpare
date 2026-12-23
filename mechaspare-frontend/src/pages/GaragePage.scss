@@ -1,0 +1,31 @@
+.garage { max-width: 980px; margin: 0 auto; display: grid; gap: 1.25rem; }
+.garage__empty { display: grid; justify-items: center; gap: 0.5rem; padding: 2rem; border: 1px dashed var(--border-medium); border-radius: var(--radius-lg, 16px); text-align: center; color: var(--text-secondary); p { margin: 0; } }
+.garage__car {
+  padding: 1.25rem; border: 1px solid var(--border-color); border-radius: var(--radius-lg, 16px); background: var(--bg-surface, transparent);
+  > header { display: flex; align-items: center; gap: 0.8rem; flex-wrap: wrap; margin-bottom: 1rem;
+    > div { flex: 1; min-width: 12rem; }
+    h2 { margin: 0; font-size: 1.25rem; } p { margin: 0.15rem 0 0; color: var(--text-secondary); font-size: 0.92rem; } }
+  h3 { display: flex; align-items: center; gap: 0.4rem; margin: 0 0 0.6rem; font-size: 1rem; }
+}
+.garage__car-icon { display: grid; place-items: center; width: 2.6rem; height: 2.6rem; border-radius: 50%; background: var(--bg-secondary); color: var(--text-primary); flex-shrink: 0; }
+.garage__book { display: inline-flex; align-items: center; min-height: 38px; padding: 0 0.9rem; border-radius: 999px; background: var(--safety, #f2b705); color: var(--safety-ink, #1c2127); font-weight: 700; font-size: 0.88rem; text-decoration: none; &:hover { text-decoration: none; color: var(--safety-ink, #1c2127); } }
+.garage__cols { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; @media (max-width: 760px) { grid-template-columns: 1fr; } }
+.garage__muted { color: var(--text-secondary); margin: 0; }
+.garage__timeline { list-style: none; margin: 0; padding: 0 0 0 1rem; border-left: 2px solid var(--border-color); display: grid; gap: 0.8rem;
+  li { position: relative; display: grid; gap: 0.1rem;
+    &::before { content: ''; position: absolute; left: calc(-1rem - 6px); top: 0.35rem; width: 10px; height: 10px; border-radius: 50%; background: var(--safety, #f2b705); }
+    span { color: var(--text-secondary); font-size: 0.88rem; } a { color: var(--text-primary); } } }
+.garage__reminders { list-style: none; margin: 0 0 0.75rem; padding: 0; display: grid; gap: 0.4rem;
+  li { display: flex; align-items: center; gap: 0.5rem; padding: 0.55rem 0.7rem; border-radius: var(--radius-md, 12px); background: var(--bg-secondary);
+    > div { flex: 1; display: grid; } span { color: var(--text-secondary); font-size: 0.85rem; }
+    &.is-sent { opacity: 0.65; }
+    button { display: grid; place-items: center; width: 2rem; height: 2rem; border: none; border-radius: 50%; background: none; color: var(--text-secondary); cursor: pointer; &:hover { color: var(--status-danger, #c0392b); } } } }
+.garage__remind { display: grid; gap: 0.6rem; }
+.garage__quick { display: flex; flex-wrap: wrap; gap: 0.35rem; .chip { display: inline-flex; align-items: center; gap: 0.25rem; font-size: 0.82rem; } }
+.garage__form { display: flex; flex-wrap: wrap; gap: 0.5rem;
+  input { flex: 1 1 9rem; min-width: 0; padding: 0.55rem 0.7rem; border: 1px solid var(--border-medium); border-radius: var(--radius-sm, 8px); background: var(--input-bg); color: var(--text-primary); font: inherit; } }
+.garage .chip {
+  padding: 0.4rem 0.8rem; border-radius: 999px; border: 1px solid var(--border-medium);
+  background: var(--bg-surface); color: var(--text-primary); font: inherit; font-weight: 600; cursor: pointer;
+  &:hover { border-color: var(--text-primary); }
+}

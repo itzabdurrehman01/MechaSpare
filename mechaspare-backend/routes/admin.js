@@ -226,6 +226,17 @@ router.put('/mechanics/:id/verify', [
 ], validate, asyncHandler(async (req, res) => {
   const { status, reason } = req.body;
 
+  // Approval needs the ID documents checked (off with REQUIRE_MECHANIC_DOCS=false, and in tests).
+  const docsRequired = process.env.REQUIRE_MECHANIC_DOCS ? process.env.REQUIRE_MECHANIC_DOCS !== 'false' : process.env.NODE_ENV !== 'test';
+  if (status === 'approved' && docsRequired) {
+    const { REQUIRED } = require('./mechanicDocs');
+    const current = await Mechanic.findById(req.params.id).select('idDocuments').lean();
+    const missing = REQUIRED.filter((t) => !(current?.idDocuments || []).some((d) => d.type === t && d.status === 'approved'));
+    if (missing.length) {
+      return res.status(400).json({ message: `Approve these documents first: ${missing.map((t) => t.replace('_', ' ')).join(', ')}` });
+    }
+  }
+
   const mechanic = await Mechanic.findByIdAndUpdate(
     req.params.id,
     {
@@ -239,6 +250,10 @@ router.put('/mechanics/:id/verify', [
   if (!mechanic) {
     return res.status(404).json({ message: 'Mechanic not found' });
   }
+
+  require('../services/pushService').toUser(mechanic.user?._id, status === 'approved'
+    ? { title: 'You’re approved', body: 'Go online to start getting requests near you.', url: '/mechanic/dashboard', tag: 'verification' }
+    : { title: 'Your application needs changes', body: reason || 'Check your documents and try again.', url: '/mechanic/onboarding', tag: 'verification' });
 
   // Update Elasticsearch index
   await elasticsearchService.indexMechanic(mechanic);
@@ -337,12 +352,19 @@ router.put('/orders/:id/status', [
   }
 
   const { status } = req.body;
+  // Online orders ship only once paid; cash-on-delivery orders are paid on arrival.
+  if (['shipped', 'delivered'].includes(status) && order.paymentMethod && order.paymentMethod !== 'cod' && order.paymentStatus !== 'paid') {
+    return res.status(400).json({ message: 'This order is waiting for its online payment. Ship it once it’s paid.' });
+  }
   if (status === 'cancelled') {
     await Promise.all(order.items.map((i) => SparePart.updateOne({ _id: i.part }, { $inc: { stock: i.quantity } })));
+    require('../middleware/cacheResponse').clearPartsCache();
+    await require('../utils/orderExtras').restoreOrderExtras(order);
   }
   order.orderStatus = status;
   if (status === 'delivered' && order.paymentStatus === 'pending') {
     order.paymentStatus = 'paid'; // cash on delivery collected
+    require('../utils/referrals').maybeRewardReferral(order.user);
   }
   await order.save();
   await cacheService.del('admin:dashboard:stats');
@@ -576,6 +598,82 @@ router.post('/backups', asyncHandler(async (req, res) => {
   res.status(201).json({
     message: 'Backup written',
     backup: { name: b.name, collections: b.collections, bytes: b.bytes }
+  });
+}));
+
+// ---------------------------------------------------------------------------
+// Platform settings
+// ---------------------------------------------------------------------------
+const Settings = require('../models/Settings');
+const SETTING_RULES = {
+  commissionPercent: [0, 50], shippingFee: [0, 10000], freeShippingOver: [0, 1000000], referralReward: [0, 5000], minCustomerOffer: [0, 100000]
+};
+
+router.get('/settings', asyncHandler(async (req, res) => {
+  res.json({ settings: await Settings.current() });
+}));
+
+router.put('/settings', Object.entries(SETTING_RULES).map(([k, [min, max]]) => body(k).optional().isFloat({ min, max }).withMessage(`${k} must be between ${min} and ${max}`)), validate, asyncHandler(async (req, res) => {
+  const update = {};
+  Object.keys(SETTING_RULES).forEach((k) => { if (req.body[k] !== undefined) update[k] = Number(req.body[k]); });
+  const settings = await Settings.findOneAndUpdate({ key: 'platform' }, { $set: { ...update, updatedBy: req.user._id } }, { new: true, upsert: true, setDefaultsOnInsert: true }).lean();
+  Settings.clearCache();
+  res.json({ settings });
+}));
+
+// ---------------------------------------------------------------------------
+// Analytics overview for charts
+// ---------------------------------------------------------------------------
+router.get('/analytics/overview', [query('days').optional().isInt({ min: 7, max: 180 })], validate, asyncHandler(async (req, res) => {
+  const days = Number(req.query.days || 30);
+  const since = new Date(Date.now() - days * 86400_000);
+  const dayKey = { $dateToString: { format: '%Y-%m-%d', date: '$createdAt', timezone: '+05:00' } };
+
+  const [jobsByDay, ordersByDay, statusCounts, responseTimes, topMechanics, byHour, byCity] = await Promise.all([
+    ServiceRequest.aggregate([{ $match: { createdAt: { $gte: since } } }, { $group: {
+      _id: dayKey, requests: { $sum: 1 },
+      completed: { $sum: { $cond: [{ $eq: ['$status', 'completed'] }, 1, 0] } },
+      revenue: { $sum: { $cond: [{ $eq: ['$payment.status', 'paid'] }, '$payment.amount', 0] } }
+    } }]),
+    Order.aggregate([{ $match: { createdAt: { $gte: since }, orderStatus: { $ne: 'cancelled' } } }, { $group: {
+      _id: dayKey, orders: { $sum: 1 }, revenue: { $sum: { $cond: [{ $eq: ['$paymentStatus', 'paid'] }, '$total', 0] } }
+    } }]),
+    ServiceRequest.aggregate([{ $match: { createdAt: { $gte: since } } }, { $group: { _id: '$status', count: { $sum: 1 } } }]),
+    // Minutes from request to first offer.
+    ServiceRequest.aggregate([
+      { $match: { createdAt: { $gte: since }, 'bids.0': { $exists: true } } },
+      { $project: { mins: { $divide: [{ $subtract: [{ $min: '$bids.createdAt' }, '$createdAt'] }, 60000] } } },
+      { $group: { _id: null, avg: { $avg: '$mins' }, n: { $sum: 1 } } }
+    ]),
+    ServiceRequest.aggregate([
+      { $match: { createdAt: { $gte: since }, status: 'completed', mechanic: { $ne: null } } },
+      { $group: { _id: '$mechanic', jobs: { $sum: 1 }, revenue: { $sum: { $ifNull: ['$payment.amount', '$pricing.finalPrice'] } }, rating: { $avg: '$rating.customerRating' } } },
+      { $sort: { jobs: -1 } }, { $limit: 5 },
+      { $lookup: { from: 'mechanics', localField: '_id', foreignField: '_id', as: 'm' } },
+      { $lookup: { from: 'users', localField: 'm.user', foreignField: '_id', as: 'u' } },
+      { $project: { jobs: 1, revenue: 1, rating: 1, name: { $arrayElemAt: ['$u.name', 0] } } }
+    ]),
+    ServiceRequest.aggregate([{ $match: { createdAt: { $gte: since } } }, { $group: { _id: { $hour: { date: '$createdAt', timezone: '+05:00' } }, count: { $sum: 1 } } }]),
+    ServiceRequest.aggregate([{ $match: { createdAt: { $gte: since } } }, { $group: { _id: { $ifNull: ['$location.city', { $trim: { input: { $arrayElemAt: [{ $split: [{ $ifNull: ['$location.address', 'Unknown'] }, ','] }, -1] } } }] }, count: { $sum: 1 } } }, { $sort: { count: -1 } }, { $limit: 8 }])
+  ]);
+
+  const series = [];
+  for (let d = 0; d < days; d += 1) {
+    const date = new Date(Date.now() - (days - 1 - d) * 86400_000 + 5 * 3600_000).toISOString().slice(0, 10);
+    const j = jobsByDay.find((x) => x._id === date) || {};
+    const o = ordersByDay.find((x) => x._id === date) || {};
+    series.push({ date, requests: j.requests || 0, completed: j.completed || 0, jobRevenue: j.revenue || 0, orders: o.orders || 0, orderRevenue: o.revenue || 0 });
+  }
+  const totals = series.reduce((t, x) => ({ requests: t.requests + x.requests, completed: t.completed + x.completed, revenue: t.revenue + x.jobRevenue + x.orderRevenue, orders: t.orders + x.orders }), { requests: 0, completed: 0, revenue: 0, orders: 0 });
+  const hours = Array.from({ length: 24 }, (_, h) => ({ hour: h, count: byHour.find((x) => x._id === h)?.count || 0 }));
+  res.json({
+    days, series, totals,
+    completionRate: totals.requests ? Math.round((totals.completed / totals.requests) * 100) : 0,
+    avgMinutesToFirstOffer: responseTimes[0] ? Math.round(responseTimes[0].avg * 10) / 10 : null,
+    statusCounts: Object.fromEntries(statusCounts.map((s) => [s._id, s.count])),
+    topMechanics: topMechanics.map((m) => ({ name: m.name || 'Mechanic', jobs: m.jobs, revenue: m.revenue || 0, rating: m.rating ? Math.round(m.rating * 10) / 10 : null })),
+    hours,
+    cities: byCity.map((c) => ({ city: c._id, count: c.count }))
   });
 }));
 

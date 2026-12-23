@@ -12,6 +12,7 @@ import CountUp from '../../components/Motion/CountUp';
 import './MechanicJobsPage.scss';
 import './MechanicDashboardPage.scss';
 import NotificationsCard from '../../components/UI/NotificationsCard';
+import PhoneVerify from '../../components/Auth/PhoneVerify';
 
 const STATUS_TEXT = { accepted: 'Booked, not started', assigned: 'Waiting for you to accept', on_the_way: 'Driving to customer', arrived: 'At the customer', in_progress: 'Working' };
 
@@ -65,6 +66,8 @@ const MechanicDashboardPage = () => {
         </div>
         {!online && <button type="button" className="req__accept mdash__go" onClick={goOnline}>Go online</button>}
       </div>
+
+      <PhoneVerify compact title="Confirm your number to send offers" reason="Customers need to reach you. We’ll text a code to" />
 
       <NotificationsCard
         variant="prompt"

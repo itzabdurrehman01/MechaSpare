@@ -67,6 +67,16 @@ const serviceRequestSchema = new mongoose.Schema({
     type: Date,
     default: Date.now
   },
+  // Booked for later (scheduleDate is then the agreed time), not "now".
+  isScheduled: { type: Boolean, default: false },
+  // "Share my trip" link (routes/share.js).
+  share: {
+    token: { type: String, index: true, sparse: true },
+    createdAt: Date
+  },
+  scheduleReminderSent: { type: Boolean, default: false },
+  // Fitting parts bought in this order.
+  fitOrder: { type: mongoose.Schema.Types.ObjectId, ref: 'Order' },
   estimatedArrival: Date,
   actualArrival: Date,
   completionTime: Date,

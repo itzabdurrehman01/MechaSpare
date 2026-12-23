@@ -20,6 +20,8 @@ import { useToast } from '../../contexts/ToastContext';
 import AdminPartsPanel from '../../components/Admin/AdminPartsPanel';
 import AdminSupportPanel from '../../components/Admin/AdminSupportPanel';
 import './AdminDashboard.scss';
+import DocReview from '../../components/Admin/DocReview';
+import { AnalyticsPanel, DisputesPanel, PromosPanel, SettingsPanel } from '../../components/Admin/AdminTools';
 
 const ORDER_STEPS = ['pending', 'processing', 'shipped', 'delivered'];
 
@@ -161,6 +163,9 @@ const AdminDashboard = () => {
         ))}
       </div>
 
+      <AnalyticsPanel />
+      <DisputesPanel />
+
       <div className="admin-dashboard__section admin-dashboard__section--full">
         <div className="section-header">
           <h2><ShieldCheck size={20} /> Mechanic approvals</h2>
@@ -183,6 +188,7 @@ const AdminDashboard = () => {
                     <th>Experience</th>
                     <th>Min. price</th>
                     <th>Signed up</th>
+                    <th>Documents</th>
                     <th>Actions</th>
                   </tr>
                 </thead>
@@ -198,6 +204,7 @@ const AdminDashboard = () => {
                       <td>{m.experience} yrs</td>
                       <td>{formatPKR(m.minPrice)}</td>
                       <td>{formatDate(m.createdAt)}</td>
+                      <td><DocReview mechanicId={m._id} /></td>
                       <td>
                         <div className="row-actions">
                           <Button size="small" loading={busyId === m._id} onClick={() => handleVerify(m, 'approved')}>
@@ -316,6 +323,8 @@ const AdminDashboard = () => {
           </Card>
         </div>
       </div>
+      <PromosPanel />
+      <SettingsPanel />
     </div>
   );
 };

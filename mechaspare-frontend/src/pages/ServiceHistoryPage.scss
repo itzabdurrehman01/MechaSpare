@@ -61,3 +61,13 @@
   .hist-item__end { width: 100%; grid-auto-flow: column; justify-content: space-between; padding-left: 3.4rem; }
   .hist-item__chev { display: none; }
 }
+
+.hist-item__pay { font-size: 0.85rem; color: var(--text-secondary); }
+.hist-item__actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.4rem; }
+.hist-item__btn {
+  display: inline-flex; align-items: center; min-height: 34px; padding: 0 0.85rem;
+  border: 1.5px solid var(--border-medium); border-radius: 999px; background: var(--bg-surface, transparent);
+  color: var(--text-primary); font: inherit; font-size: 0.85rem; font-weight: 700; text-decoration: none; cursor: pointer;
+  &:hover { border-color: var(--text-primary); text-decoration: none; color: var(--text-primary); }
+}
+

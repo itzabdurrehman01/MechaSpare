@@ -8,8 +8,10 @@ import InputField from '../UI/InputField';
 import Button from '../UI/Button';
 import { User, Wrench } from 'lucide-react';
 import './AuthForms.scss';
+import { useT } from '../../i18n';
 
 const LoginForm = ({ adminOnly = false }) => {
+  const t = useT();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [role, setRole] = useState(adminOnly ? 'admin' : 'customer');
@@ -66,22 +68,22 @@ const LoginForm = ({ adminOnly = false }) => {
 
   return (
     <form onSubmit={handleSubmit} className="auth-form">
-      <h2 className="auth-form__title">{adminOnly ? 'Admin sign-in' : 'Welcome back'}</h2>
+      <h2 className="auth-form__title">{adminOnly ? 'Admin sign-in' : t('Welcome back')}</h2>
       {adminOnly ? (
         <p className="auth-form__note">For MechaSpare staff. Customers and mechanics log in from the main page.</p>
       ) : (
       <div className="role-selector">
-        <p>Log in as</p>
+        <p>{t('Log in as')}</p>
         <div className="role-options">
-          <button type="button" className={role === 'customer' ? 'active' : ''} aria-pressed={role === 'customer'} onClick={() => setRole('customer')}><User size={18} /> Customer</button>
-          <button type="button" className={role === 'mechanic' ? 'active' : ''} aria-pressed={role === 'mechanic'} onClick={() => setRole('mechanic')}><Wrench size={18} /> Mechanic</button>
+          <button type="button" className={role === 'customer' ? 'active' : ''} aria-pressed={role === 'customer'} onClick={() => setRole('customer')}><User size={18} /> {t('Customer')}</button>
+          <button type="button" className={role === 'mechanic' ? 'active' : ''} aria-pressed={role === 'mechanic'} onClick={() => setRole('mechanic')}><Wrench size={18} /> {t('Mechanic')}</button>
         </div>
       </div>
       )}
-      <InputField label="Email" type="email" autoComplete="email" name="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
-      <InputField label="Password" type="password" autoComplete="current-password" name="password" value={password} onChange={(e) => setPassword(e.target.value)} required />
+      <InputField label={t('Email')} type="email" autoComplete="email" name="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
+      <InputField label={t('Password')} type="password" autoComplete="current-password" name="password" value={password} onChange={(e) => setPassword(e.target.value)} required />
       <Button type="submit" variant="primary" fullWidth disabled={isLoading}>
-        {isLoading ? 'Logging in…' : 'Log in'}
+        {isLoading ? 'Logging in…' : t('Log in')}
       </Button>
     </form>
   );

@@ -1,0 +1,108 @@
+name: CI
+
+# Every push and pull request: backend tests, browser tests through the real
+# website, and the production Docker images.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Backend tests
+    runs-on: ubuntu-latest
+    services:
+      mongo:
+        image: mongo:7.0
+        ports: ['27018:27017']
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: mechaspare-backend/package-lock.json
+      - run: npm ci
+        working-directory: mechaspare-backend
+      - run: npm test -- --forceExit
+        working-directory: mechaspare-backend
+        env:
+          MONGODB_TEST_URI: mongodb://localhost:27018/mechaspare-test
+          JWT_SECRET: ci-only-secret-not-used-anywhere-else-1234567890
+
+  website:
+    name: Website lint and unit tests
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mechaspare-frontend
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: mechaspare-frontend/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+
+  e2e:
+    name: Browser tests
+    runs-on: ubuntu-latest
+    services:
+      mongo:
+        image: mongo:7.0
+        ports: ['27018:27017']
+    env:
+      MONGODB_URI: mongodb://localhost:27018/mechaspare
+      JWT_SECRET: ci-only-secret-not-used-anywhere-else-1234567890
+      FRONTEND_URL: http://localhost:3000
+      BACKUP_ENABLED: 'false'
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Install
+        run: |
+          npm ci --prefix mechaspare-backend
+          npm ci --prefix mechaspare-frontend
+          npm ci --prefix e2e
+          cd e2e && npx playwright install --with-deps chromium
+      - name: Seed demo data
+        run: npm run seed --prefix mechaspare-backend
+      - name: Start the API
+        run: |
+          (cd mechaspare-backend && nohup node server.js > ../api.log 2>&1 &)
+          curl -sf --retry 30 --retry-delay 2 --retry-all-errors http://localhost:5000/api/health
+      - name: Build and serve the website
+        run: |
+          REACT_APP_API_BASE_URL=http://localhost:5000/api npm run build --prefix mechaspare-frontend
+          (cd mechaspare-frontend && nohup npx vite preview > ../web.log 2>&1 &)
+          curl -sf --retry 30 --retry-delay 2 --retry-all-errors -o /dev/null http://localhost:3000
+      - name: Browser tests
+        working-directory: e2e
+        run: npx playwright test
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-report
+          path: |
+            e2e/playwright-report
+            e2e/test-results
+            api.log
+          retention-days: 7
+
+  docker:
+    name: Production images
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker build -t mechaspare-backend ./mechaspare-backend
+      - run: docker build -t mechaspare-frontend ./mechaspare-frontend

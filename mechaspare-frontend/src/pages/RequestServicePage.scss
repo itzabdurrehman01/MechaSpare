@@ -485,3 +485,6 @@
 [data-theme='dark'] .book .chip.is-on { background: var(--safety); border-color: var(--safety); color: var(--safety-ink); }
 
 .book__saved-cars { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-bottom: 0.25rem; }
+
+.offer__fav { color: var(--safety-ink, #8a6a00); background: color-mix(in srgb, var(--safety) 30%, transparent); border-radius: 999px; padding: 0 0.4rem; font-size: 0.75rem; margin-left: 0.3rem; white-space: nowrap; }
+[data-theme='dark'] .offer__fav { color: var(--safety); }

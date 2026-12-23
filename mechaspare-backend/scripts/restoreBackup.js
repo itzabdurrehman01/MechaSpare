@@ -5,6 +5,8 @@
 //   npm run restore -- --list                 show the backups you have
 //   npm run restore -- --yes                  restore the newest backup
 //   npm run restore -- <backup-name> --yes    restore a specific one
+//   npm run restore -- --list-offsite         backups copied to cloud storage
+//   npm run restore -- <backup-name> --from-offsite --yes   download one, then restore it
 //
 // Each collection in the backup replaces the collection of the same name.
 // Collections that aren't in the backup are left alone. The current data is
@@ -14,13 +16,23 @@ require('dotenv').config();
 const fs = require('fs');
 const path = require('path');
 const mongoose = require('mongoose');
-const { createBackup, listBackups, readCollection, BACKUP_DIR } = require('../utils/backup');
+const { createBackup, listBackups, readCollection, BACKUP_DIR, listOffsite, downloadOffsite, offsiteEnabled } = require('../utils/backup');
 
 const args = process.argv.slice(2);
 const wanted = args.find((a) => !a.startsWith('--'));
 const fmt = (b) => `${b.name}  (${b.documents} documents, ${b.reason}, ${new Date(b.createdAt).toLocaleString()})`;
 
 (async () => {
+  if (args.includes('--list-offsite')) {
+    if (!offsiteEnabled()) { console.log('Off-site backups are off (set BACKUP_S3_BUCKET).'); return; }
+    (await listOffsite()).forEach((b) => console.log(b.name));
+    return;
+  }
+  if (args.includes('--from-offsite') && wanted) {
+    if (!offsiteEnabled()) { console.error('Off-site backups are off (set BACKUP_S3_BUCKET).'); process.exitCode = 1; return; }
+    console.log(`Downloading ${wanted}…`);
+    await downloadOffsite(wanted);
+  }
   const backups = listBackups();
   if (args.includes('--list') || backups.length === 0) {
     if (backups.length === 0) console.log(`No backups found in ${BACKUP_DIR}`);

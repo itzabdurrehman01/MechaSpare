@@ -1,0 +1,92 @@
+// routes/mechanicDocs.js
+// Mechanic ID documents (CNIC, licence, workshop photo): uploaded privately,
+// seen only by the mechanic and admins, approved or rejected by an admin.
+
+const express = require('express');
+const { body, param, query } = require('express-validator');
+const { verifyToken, authorize } = require('../middleware/auth');
+const { validate, asyncHandler } = require('../middleware/errorHandler');
+const Mechanic = require('../models/Mechanic');
+const storage = require('../services/storage');
+
+const router = express.Router();
+const TYPES = ['cnic_front', 'cnic_back', 'license', 'workshop'];
+const REQUIRED = ['cnic_front', 'cnic_back', 'license'];
+
+const view = (docs = []) => TYPES.map((type) => {
+  const d = docs.find((x) => x.type === type);
+  return { type, required: REQUIRED.includes(type), ...(d ? { _id: d._id, status: d.status, note: d.note, uploadedAt: d.uploadedAt, key: d.key } : { status: 'missing' }) };
+});
+
+// @route   GET /api/mechanic-docs/mine
+router.get('/mine', verifyToken, authorize('mechanic'), asyncHandler(async (req, res) => {
+  const m = await Mechanic.findOne({ user: req.user._id }).select('idDocuments verificationStatus').lean();
+  if (!m) return res.status(404).json({ message: 'Mechanic profile not found' });
+  res.json({ documents: view(m.idDocuments), verificationStatus: m.verificationStatus });
+}));
+
+// @route   PUT /api/mechanic-docs/mine/:type  { key }  (key from POST /api/uploads/mechanic-document)
+router.put('/mine/:type', verifyToken, authorize('mechanic'), [
+  param('type').isIn(TYPES),
+  body('key').isString().matches(/^private\/documents\/[\w.-]+$/)
+], validate, asyncHandler(async (req, res) => {
+  const key = req.body.key;
+  if (!key.startsWith(`private/documents/${req.user._id}-`)) return res.status(403).json({ message: 'Upload the file from your own account' });
+  const m = await Mechanic.findOne({ user: req.user._id });
+  if (!m) return res.status(404).json({ message: 'Mechanic profile not found' });
+  const old = m.idDocuments.find((d) => d.type === req.params.type);
+  if (old) {
+    storage.remove(old.key);
+    m.idDocuments.pull(old._id);
+  }
+  m.idDocuments.push({ type: req.params.type, key, status: 'pending' });
+  // A changed document needs a fresh look if they were rejected.
+  if (m.verificationStatus === 'rejected') m.verificationStatus = 'pending';
+  await m.save();
+  res.json({ documents: view(m.idDocuments) });
+}));
+
+// @route   GET /api/mechanic-docs/file?key=...   the owner mechanic or an admin
+router.get('/file', verifyToken, [query('key').isString().matches(/^private\/documents\/[\w.-]+$/)], validate, asyncHandler(async (req, res) => {
+  const key = req.query.key;
+  if (req.user.role !== 'admin' && !key.startsWith(`private/documents/${req.user._id}-`)) {
+    return res.status(403).json({ message: 'Not allowed' });
+  }
+  const file = await storage.read(key);
+  if (!file) return res.status(404).json({ message: 'File not found' });
+  res.set({ 'Content-Type': file.contentType, 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff', 'Content-Disposition': 'inline' });
+  file.stream.pipe(res);
+}));
+
+// @route   GET /api/mechanic-docs/review/:mechanicId   admin
+router.get('/review/:mechanicId', verifyToken, authorize('admin'), [param('mechanicId').isMongoId()], validate, asyncHandler(async (req, res) => {
+  const m = await Mechanic.findById(req.params.mechanicId).select('idDocuments verificationStatus').lean();
+  if (!m) return res.status(404).json({ message: 'Mechanic not found' });
+  res.json({ documents: view(m.idDocuments), verificationStatus: m.verificationStatus });
+}));
+
+// @route   PUT /api/mechanic-docs/review/:mechanicId/:docId  { status, note }   admin
+router.put('/review/:mechanicId/:docId', verifyToken, authorize('admin'), [
+  param('mechanicId').isMongoId(), param('docId').isMongoId(),
+  body('status').isIn(['approved', 'rejected']),
+  body('note').optional().trim().isLength({ max: 200 })
+], validate, asyncHandler(async (req, res) => {
+  const m = await Mechanic.findById(req.params.mechanicId);
+  const doc = m?.idDocuments.id(req.params.docId);
+  if (!doc) return res.status(404).json({ message: 'Document not found' });
+  doc.status = req.body.status;
+  doc.note = req.body.status === 'rejected' ? (req.body.note || 'Please upload a clearer copy') : undefined;
+  doc.reviewedAt = new Date();
+  await m.save();
+  if (req.body.status === 'rejected') {
+    require('../services/pushService').toUser(m.user, {
+      title: 'A document needs another look',
+      body: `${doc.type.replace('_', ' ')}: ${doc.note}`,
+      url: '/mechanic/onboarding',
+      tag: `doc-${doc._id}`
+    });
+  }
+  res.json({ documents: view(m.idDocuments) });
+}));
+
+module.exports = { router, REQUIRED, view };

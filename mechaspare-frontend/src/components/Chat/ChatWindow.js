@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import Button from '../UI/Button';
 import InputField from '../UI/InputField';
 import './ChatWindow.scss';

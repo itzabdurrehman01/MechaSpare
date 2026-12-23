@@ -1,0 +1,74 @@
+# Production: database, API, website and HTTPS on one server.
+#   1. Point your domain's DNS (A record) at the server.
+#   2. Create mechaspare-backend/.env.production (see DEPLOY.md).
+#   3. DOMAIN=mechaspare.pk docker compose -f docker-compose.prod.yml up -d --build
+services:
+  mongo:
+    image: mongo:7.0
+    restart: unless-stopped
+    volumes:
+      - mongo-data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "128mb", "--maxmemory-policy", "allkeys-lru"]
+
+  backend:
+    build: ./mechaspare-backend
+    restart: unless-stopped
+    env_file: ./mechaspare-backend/.env.production
+    environment:
+      NODE_ENV: production
+      PORT: "5000"
+      MONGODB_URI: mongodb://mongo:27017/mechaspare
+      REDIS_URL: redis://redis:6379
+      FRONTEND_URL: https://${DOMAIN:?Set DOMAIN, e.g. DOMAIN=mechaspare.pk}
+      BACKEND_PUBLIC_URL: https://${DOMAIN}
+    volumes:
+      - uploads:/app/uploads
+      - private-uploads:/app/private_uploads
+      - backups:/app/backups
+    depends_on:
+      mongo:
+        condition: service_healthy
+      redis:
+        condition: service_started
+
+  frontend:
+    build:
+      context: ./mechaspare-frontend
+      args:
+        SITE_URL: https://${DOMAIN}
+        REACT_APP_SENTRY_DSN: ${SENTRY_DSN_WEB:-}
+    restart: unless-stopped
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      DOMAIN: ${DOMAIN}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      - backend
+      - frontend
+
+volumes:
+  mongo-data:
+  uploads:
+  private-uploads:
+  backups:
+  caddy-data:
+  caddy-config:

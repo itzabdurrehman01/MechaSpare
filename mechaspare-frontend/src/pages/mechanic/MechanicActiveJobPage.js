@@ -6,7 +6,7 @@
 
 import React, { useMemo, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
-import { Phone, MessageCircle, Navigation, MapPin, Car, Wrench, Loader2, CheckCircle2 } from 'lucide-react';
+import { MessageCircle, Navigation, MapPin, Car, Wrench, Loader2, CheckCircle2 } from 'lucide-react';
 import LiveMap from '../../components/Map/LiveMap';
 import JobChat from '../../components/Booking/JobChat';
 import useLiveJob from '../../hooks/useLiveJob';
@@ -17,6 +17,34 @@ import { useToast } from '../../contexts/ToastContext';
 import '../RequestServicePage.scss';
 import '../TrackingPage.scss';
 import './MechanicActiveJobPage.scss';
+import api from '../../services/apiService';
+import JobCall from '../../components/Booking/JobCall';
+
+// Mechanics rate customers too, so other mechanics know who they're working for.
+const RateCustomer = ({ jobId, firstName, already }) => {
+  const [stars, setStars] = React.useState(0);
+  const [comment, setComment] = React.useState('');
+  const [done, setDone] = React.useState(!!already);
+  const [err, setErr] = React.useState('');
+  if (done) return <p className="mjob__rated">Thanks for rating {firstName}.</p>;
+  const send = async () => {
+    try { await api.post(`/mechanics/jobs/${jobId}/rate-customer`, { rating: stars, comment: comment.trim() || undefined }); setDone(true); }
+    catch (e) { setErr(e.response?.data?.message || 'Could not save your rating'); }
+  };
+  return (
+    <div className="mjob__rate">
+      <strong>How was {firstName} as a customer?</strong>
+      <div className="mjob__stars" role="radiogroup" aria-label="Rating">
+        {[1, 2, 3, 4, 5].map((n) => (
+          <button key={n} type="button" role="radio" aria-checked={stars === n} aria-label={`${n} star${n > 1 ? 's' : ''}`} className={n <= stars ? 'is-on' : ''} onClick={() => setStars(n)}>★</button>
+        ))}
+      </div>
+      <input maxLength={300} placeholder="Anything other mechanics should know? (optional)" value={comment} onChange={(e) => setComment(e.target.value)} />
+      <button type="button" className="book__raise-btn" disabled={!stars} onClick={send}>Send rating</button>
+      {err && <p className="mjob__err" role="alert">{err}</p>}
+    </div>
+  );
+};
 
 const NEXT = {
   assigned: { status: 'on_the_way', label: 'Start driving to the customer' },
@@ -134,7 +162,7 @@ const MechanicActiveJobPage = () => {
             <span className="offer__meta"><span>{job.isEmergency ? 'Roadside help' : 'Service visit'}</span></span>
           </div>
           <div className="trip-mech__actions">
-            {job.customer?.phone && <a className="trip-icon-btn" href={`tel:${job.customer.phone}`} aria-label={`Call ${firstName}`}><Phone size={18} /></a>}
+            {!['completed', 'cancelled'].includes(status) && <JobCall serviceId={jobId} otherName={firstName} className="trip-icon-btn" iconOnly />}
             {live && (
               <button type="button" className="trip-icon-btn" onClick={() => { setChatOpen(true); setUnread(0); }} aria-label={`Chat with ${firstName}`}>
                 <MessageCircle size={18} />
@@ -179,6 +207,8 @@ const MechanicActiveJobPage = () => {
             <div className="mjob__collect">Collect <strong>{pkr(agreed)}</strong> from {firstName}, or wait for them to pay in the app.</div>
           )
         )}
+
+        {status === 'completed' && <RateCustomer jobId={jobId} firstName={firstName} already={job.rating?.mechanicRating} />}
 
         {['completed', 'cancelled'].includes(status) && <Link to="/mechanic/jobs" className="book__raise-btn mjob__back">Back to requests</Link>}
 

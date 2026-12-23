@@ -5,7 +5,7 @@ import { motion } from 'framer-motion';
 import Modal from '../UI/Modal';
 import Button from '../UI/Button';
 import InputField from '../UI/InputField';
-import { MapPin, Wrench, DollarSign, User } from 'lucide-react';
+import { MapPin, Wrench, User } from 'lucide-react';
 import './JobOfferModal.scss';
 
 const JobOfferModal = ({ job, isOpen, onClose, onAccept, onCounter }) => {

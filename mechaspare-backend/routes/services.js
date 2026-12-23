@@ -1,5 +1,6 @@
 const express = require('express');
 const push = require('../services/pushService');
+const { requirePhoneVerified } = require('../middleware/requirePhone');
 
 const pkr = (n) => `PKR ${Number(n || 0).toLocaleString('en-US')}`;
 const { body } = require('express-validator');
@@ -8,6 +9,9 @@ const { validate, asyncHandler } = require('../middleware/errorHandler');
 const ServiceRequest = require('../models/ServiceRequest');
 const Mechanic = require('../models/Mechanic');
 const User = require('../models/User');
+// Customers and mechanics reach each other through in-app calls and chat, so
+// their phone numbers aren't shared (MASK_PHONE_NUMBERS=false to share them).
+const PHONE = process.env.MASK_PHONE_NUMBERS === 'false' ? ' phone' : '';
 const {
   getServiceAccess,
   findMechanicIdForUser,
@@ -52,15 +56,34 @@ const serviceRequestValidation = [
     .withMessage('Coordinates must be numbers'),
   body('pricing.customerOffer')
     .isFloat({ min: 0 })
-    .withMessage('Customer offer must be a positive number')
+    .withMessage('Customer offer must be a positive number'),
+  body('scheduleDate').optional({ values: 'falsy' }).isISO8601().withMessage('Pick a valid date and time')
+    .custom((v) => {
+      const t = new Date(v).getTime();
+      if (t < Date.now() + 25 * 60_000) throw new Error('Book at least 30 minutes ahead, or ask for help now');
+      if (t > Date.now() + 14 * 24 * 3600_000) throw new Error('You can book up to 14 days ahead');
+      return true;
+    }),
+  body('images').optional().isArray({ max: 4 }).withMessage('Add up to 4 photos'),
+  body('images.*').custom((v) => require('../services/storage').isOurPublicUrl(v, 'requests')).withMessage('Upload photos through MechaSpare'),
+  body('fitOrder').optional().isMongoId()
 ];
 
 // @route   POST /api/services/request
 // @desc    Create a new service request
 // @access  Private (Customer only)
-router.post('/request', serviceRequestValidation, validate, verifyToken, authorize('customer'), asyncHandler(async (req, res) => {
-  const { serviceType, vehicle, issue, details, location, pricing, scheduleDate, images, isEmergency } = req.body;
+router.post('/request', serviceRequestValidation, validate, verifyToken, authorize('customer'), requirePhoneVerified, asyncHandler(async (req, res) => {
+  const { serviceType, vehicle, issue, details, location, pricing, scheduleDate, images, isEmergency, fitOrder } = req.body;
+  let linkedOrder = null;
+  if (fitOrder) {
+    linkedOrder = await require('../models/Order').findOne({ _id: fitOrder, user: req.user._id, orderStatus: { $ne: 'cancelled' } });
+    if (!linkedOrder) return res.status(400).json({ message: 'That order wasn’t found' });
+  }
   const customerOffer = Number(pricing.customerOffer);
+  const { minCustomerOffer } = await require('../models/Settings').current();
+  if (customerOffer < minCustomerOffer) {
+    return res.status(400).json({ message: `The lowest offer is PKR ${minCustomerOffer.toLocaleString('en-US')}` });
+  }
 
   // Only client-owned fields are accepted; status, bids, payment and rating are server-controlled.
   const serviceData = {
@@ -79,13 +102,16 @@ router.post('/request', serviceRequestValidation, validate, verifyToken, authori
       type: 'Point',
       coordinates: location.coordinates.map(Number),
       address: location.address,
-      city: location.city,
+      // Address ends with the city ("F-7 Markaz, Islamabad") when the app didn't send one.
+      city: location.city || (typeof location.address === 'string' && location.address.includes(',') ? location.address.split(',').pop().trim().slice(0, 60) : undefined),
       province: location.province
     },
     pricing: { customerOffer },
-    scheduleDate: scheduleDate || req.body.schedule || undefined,
-    images: Array.isArray(images) ? images : undefined,
-    isEmergency: serviceType === 'emergency' || !!isEmergency,
+    scheduleDate: scheduleDate ? new Date(scheduleDate) : undefined,
+    isScheduled: !!scheduleDate,
+    images: Array.isArray(images) ? images.slice(0, 4) : undefined,
+    fitOrder: linkedOrder?._id,
+    isEmergency: !scheduleDate && (serviceType === 'emergency' || !!isEmergency),
     status: 'pending'
   };
 
@@ -110,9 +136,13 @@ router.post('/request', serviceRequestValidation, validate, verifyToken, authori
 
   const serviceRequest = new ServiceRequest(serviceData);
   await serviceRequest.save();
+  if (linkedOrder) {
+    linkedOrder.fitting = { requested: true, serviceRequest: serviceRequest._id };
+    await linkedOrder.save();
+  }
 
   // Populate customer data for response
-  await serviceRequest.populate('customer', 'name phone');
+  await serviceRequest.populate('customer', `name${PHONE}`);
   
   // Open request: send it to nearby online mechanics so they can make offers.
   let notifiedMechanics = 0;
@@ -122,7 +152,7 @@ router.post('/request', serviceRequestValidation, validate, verifyToken, authori
 
   // If mechanic is assigned, populate mechanic data and notify
   if (serviceRequest.mechanic) {
-    await serviceRequest.populate({ path: 'mechanic', select: 'user', populate: { path: 'user', select: 'name phone' } });
+    await serviceRequest.populate({ path: 'mechanic', select: 'user', populate: { path: 'user', select: `name${PHONE}` } });
 
     // Notify mechanic via Socket.io
     const io = req.app.get('io');
@@ -177,7 +207,7 @@ router.post('/nearby-mechanics', [
     'availability.isAvailable': true,
     'verificationStatus': 'approved',
     'isActive': true
-  }).populate('user', 'name phone avatar location');
+  }).populate('user', `name${PHONE} avatar location`);
 
   // Filter mechanics based on customer offer and add pricing logic
   const availableMechanics = mechanics.map(mechanic => {
@@ -295,7 +325,7 @@ router.post('/:serviceId/assign-mechanic', [
   await serviceRequest.save();
 
   // Populate mechanic data
-  await serviceRequest.populate({ path: 'mechanic', select: 'user', populate: { path: 'user', select: 'name phone' } });
+  await serviceRequest.populate({ path: 'mechanic', select: 'user', populate: { path: 'user', select: `name${PHONE}` } });
 
   // Notify mechanic via Socket.io
   const io = req.app.get('io');
@@ -314,13 +344,13 @@ router.post('/:serviceId/assign-mechanic', [
 // @access  Private
 router.get('/:serviceId/status', verifyToken, asyncHandler(async (req, res) => {
   const serviceRequest = await ServiceRequest.findById(req.params.serviceId)
-    .populate('customer', 'name phone')
-    .populate({ path: 'mechanic', select: 'user rating specialties', populate: { path: 'user', select: 'name phone location' } })
+    .populate('customer', `name${PHONE}`)
+    .populate({ path: 'mechanic', select: 'user rating specialties', populate: { path: 'user', select: `name${PHONE} location` } })
     .populate({
       path: 'bids.mechanic',
       populate: {
         path: 'user',
-        select: 'name phone avatar location'
+        select: `name${PHONE} avatar location`
       }
     });
 
@@ -367,10 +397,13 @@ router.get('/:serviceId/offers', verifyToken, authorize('customer'), asyncHandle
   const job = await populateOffers(ServiceRequest.findOne({ _id: req.params.serviceId, customer: req.user._id }));
   if (!job) return res.status(404).json({ message: 'Service request not found' });
 
+  const me = await User.findById(req.user._id).select('favoriteMechanics').lean();
+  const favs = new Set((me?.favoriteMechanics || []).map(String));
+  // Favourite mechanics first, then cheapest, then closest.
   const offers = job.bids
     .filter((b) => b.status === 'pending' && b.mechanic)
-    .map((b) => formatOffer(b, job))
-    .sort((a, b) => a.price - b.price || (a.eta ?? 99) - (b.eta ?? 99));
+    .map((b) => ({ ...formatOffer(b, job), isFavorite: favs.has(String(b.mechanic._id || b.mechanic)) }))
+    .sort((a, b) => (b.isFavorite - a.isFavorite) || a.price - b.price || (a.eta ?? 99) - (b.eta ?? 99));
 
   res.json({ status: job.status, customerOffer: job.pricing.customerOffer, offers });
 }));
@@ -383,6 +416,10 @@ router.put('/:serviceId/offer', [
 ], validate, verifyToken, authorize('customer'), asyncHandler(async (req, res) => {
   const job = await ServiceRequest.findOne({ _id: req.params.serviceId, customer: req.user._id, status: 'pending' });
   if (!job) return res.status(404).json({ message: 'Open request not found' });
+  const { minCustomerOffer } = await require('../models/Settings').current();
+  if (Number(req.body.amount) < minCustomerOffer) {
+    return res.status(400).json({ message: `The lowest offer is PKR ${minCustomerOffer.toLocaleString('en-US')}` });
+  }
 
   job.pricing.customerOffer = Math.round(Number(req.body.amount));
   await job.save();

@@ -12,6 +12,7 @@ import logo from "../../assets/images/logo.PNG";
 import MiniCart from '../Cart/MiniCart';
 import ScrollProgress from '../Motion/ScrollProgress';
 import "./Header.scss";
+import { useT, useLanguageStore } from "../../i18n";
 
 // The two things people come for are always visible, signed in or not.
 const NAV = [
@@ -23,6 +24,9 @@ const NAV = [
 
 const Header = () => {
   const { isAuthenticated, user, logout } = useAuth();
+  const t = useT();
+  const { lang, setLang } = useLanguageStore();
+  const otherLang = lang === 'ur' ? 'en' : 'ur';
   const { theme, toggleTheme } = useThemeStore();
   const cartCount = useCartStore((s) => s.items.reduce((n, i) => n + (i.quantity || 1), 0));
   const toggleCart = useCartStore((s) => s.toggleCart);
@@ -61,10 +65,10 @@ const Header = () => {
         <nav className="site-header__nav" aria-label="Main">
           {NAV.map((item) => (
             <NavLink key={item.to} to={item.to} className="site-header__link">
-              {item.label}
+              {t(item.label)}
             </NavLink>
           ))}
-          {isAdmin && <NavLink to="/admin" className="site-header__link">Admin</NavLink>}
+          {isAdmin && <NavLink to="/admin" className="site-header__link">{t('Admin')}</NavLink>}
         </nav>
 
         <div className="site-header__actions">
@@ -72,12 +76,22 @@ const Header = () => {
             type="button"
             onClick={toggleTheme}
             className="icon-btn site-header__theme"
-            aria-label={theme === 'light' ? 'Switch to dark theme' : 'Switch to light theme'}
+            aria-label={theme === 'light' ? t('Switch to dark theme') : t('Switch to light theme')}
           >
             {theme === 'light' ? <Moon size={19} /> : <Sun size={19} />}
           </button>
 
-          <button type="button" className="icon-btn icon-btn--cart" onClick={toggleCart} aria-label="Open cart">
+          <button
+            type="button"
+            onClick={() => setLang(otherLang)}
+            className="icon-btn site-header__lang"
+            aria-label={otherLang === 'ur' ? 'اردو میں دیکھیں (Urdu)' : 'View in English'}
+            lang={otherLang}
+          >
+            {otherLang === 'ur' ? 'اردو' : 'EN'}
+          </button>
+
+          <button type="button" className="icon-btn icon-btn--cart" onClick={toggleCart} aria-label={t('Open cart')}>
             <ShoppingCart size={19} />
             {cartCount > 0 && <span className="icon-btn__badge" aria-label={`${cartCount} items in cart`}>{cartCount}</span>}
           </button>
@@ -88,13 +102,13 @@ const Header = () => {
             <>
               <NavLink to="/admin/login" className="site-header__login site-header__admin">
                 <ShieldCheck size={16} aria-hidden="true" />
-                Admin
+                {t('Admin')}
               </NavLink>
-              <NavLink to="/auth" className="site-header__login">Log in</NavLink>
+              <NavLink to="/auth" className="site-header__login">{t('Log in')}</NavLink>
             </>
           )}
 
-          <Link to="/request-service" className="site-header__cta">Request a mechanic</Link>
+          <Link to="/request-service" className="site-header__cta">{t('Request a mechanic')}</Link>
 
           <button
             type="button"
@@ -121,32 +135,36 @@ const Header = () => {
           >
             <nav aria-label="Mobile">
               {NAV.map((item) => (
-                <NavLink key={item.to} to={item.to} className="mobile-menu__link">{item.label}</NavLink>
+                <NavLink key={item.to} to={item.to} className="mobile-menu__link">{t(item.label)}</NavLink>
               ))}
-              {isAdmin && <NavLink to="/admin" className="mobile-menu__link">Admin</NavLink>}
+              {isAdmin && <NavLink to="/admin" className="mobile-menu__link">{t('Admin')}</NavLink>}
               <button type="button" className="mobile-menu__link" onClick={toggleTheme}>
-                {theme === 'light' ? 'Switch to dark theme' : 'Switch to light theme'}
+                {theme === 'light' ? t('Switch to dark theme') : t('Switch to light theme')}
+              </button>
+              <button type="button" className="mobile-menu__link" onClick={() => setLang(otherLang)} lang={otherLang}>
+                {otherLang === 'ur' ? 'اردو میں دیکھیں' : 'View in English'}
               </button>
               {isAuthenticated ? (
                 <>
-                  <NavLink to="/history" className="mobile-menu__link">My services & orders</NavLink>
-                  <NavLink to="/settings" className="mobile-menu__link">Account settings</NavLink>
+                  <NavLink to="/history" className="mobile-menu__link">{t('My services & orders')}</NavLink>
+                  {user?.role === 'customer' && <NavLink to="/garage" className="mobile-menu__link">{t('My cars')}</NavLink>}
+                  <NavLink to="/settings" className="mobile-menu__link">{t('Account settings')}</NavLink>
                   <button
                     type="button"
                     className="mobile-menu__link mobile-menu__logout"
                     onClick={() => { logout(); navigate('/'); }}
                   >
-                    Log out
+                    {t('Log out')}
                   </button>
                 </>
               ) : (
                 <>
-                  <NavLink to="/auth" className="mobile-menu__link">Log in or sign up</NavLink>
-                  <NavLink to="/admin/login" className="mobile-menu__link">Admin portal</NavLink>
+                  <NavLink to="/auth" className="mobile-menu__link">{t('Log in or sign up')}</NavLink>
+                  <NavLink to="/admin/login" className="mobile-menu__link">{t('Admin portal')}</NavLink>
                 </>
               )}
             </nav>
-            <Link to="/request-service" className="site-header__cta site-header__cta--block">Request a mechanic</Link>
+            <Link to="/request-service" className="site-header__cta site-header__cta--block">{t('Request a mechanic')}</Link>
           </motion.div>
         )}
       </AnimatePresence>

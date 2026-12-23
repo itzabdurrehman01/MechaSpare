@@ -13,21 +13,25 @@ const SparePart = require('../models/SparePart');
 const { buildSpareParts, sampleMechanics } = require('./catalog');
 
 const DEMO_PASSWORD = 'password123';
+// The demo logins are public knowledge, so they never go on a live server.
+// There: `npm run seed` adds the parts only, `npm run create-admin` makes the admin.
+const WITH_DEMO = process.env.NODE_ENV !== 'production';
 
 const ensureUser = async (data) => {
   const existing = await User.findOne({ email: data.email });
-  if (existing) return { user: existing, created: false };
-  const user = await new User({ ...data, password: DEMO_PASSWORD, isVerified: true }).save();
+  if (existing) {
+    // Demo accounts have made-up numbers, so they count as confirmed.
+    if (!existing.phoneVerified && data.email.endsWith('@example.com')) {
+      await User.updateOne({ _id: existing._id }, { $set: { phoneVerified: true, phoneVerifiedAt: new Date() } });
+    }
+    return { user: existing, created: false };
+  }
+  const user = await new User({ ...data, password: DEMO_PASSWORD, isVerified: true, phoneVerified: true, phoneVerifiedAt: new Date() }).save();
   return { user, created: true };
 };
 
-const run = async () => {
-  const uri = process.env.MONGODB_URI || 'mongodb://localhost:27018/mechaspare';
-  await mongoose.connect(uri);
-  console.log(`Connected to ${uri.replace(/\/\/[^@]*@/, '//')}`);
-  const report = { users: 0, mechanics: 0, partsAdded: 0, partsUpdated: 0 };
-
-  // Demo accounts
+// Demo customer, admin and mechanics
+const seedDemoAccounts = async (report) => {
   const islamabad = { type: 'Point', coordinates: [33.6844, 73.0479], address: 'Blue Area, Islamabad', city: 'Islamabad', province: 'Federal' };
   for (const u of [
     { name: 'Demo Customer', email: 'user@example.com', phone: '+923001234567', role: 'customer', location: islamabad },
@@ -67,12 +71,22 @@ const run = async () => {
     }).save();
     report.mechanics++;
   }
+};
+
+const run = async () => {
+  const uri = process.env.MONGODB_URI || 'mongodb://localhost:27018/mechaspare';
+  await mongoose.connect(uri);
+  console.log(`Connected to ${uri.replace(/\/\/[^@]*@/, '//')}`);
+  const report = { users: 0, mechanics: 0, partsAdded: 0, partsUpdated: 0 };
+
+  if (WITH_DEMO) await seedDemoAccounts(report);
 
   // Parts: add missing ones; refresh descriptive details on existing ones
   // (price, stock and ratings are left as they are).
   for (const p of buildSpareParts()) {
     const existing = await SparePart.findOne({ partNumber: p.partNumber });
     if (!existing) {
+      if (!WITH_DEMO) { delete p.rating; delete p.reviews; } // no invented ratings on a live shop
       await new SparePart(p).save();
       report.partsAdded++;
       continue;
@@ -97,6 +111,7 @@ const run = async () => {
   console.log('Catalogue seeded (nothing deleted):');
   console.log(`  ${report.users} demo users added, ${report.mechanics} mechanic profiles added`);
   console.log(`  ${report.partsAdded} parts added, ${report.partsUpdated} parts refreshed`);
+  if (!WITH_DEMO) { console.log('Production: no demo accounts. Create your admin with:  npm run create-admin -- you@example.com'); return; }
   console.log(`Demo logins use the password "${DEMO_PASSWORD}": user@example.com, mechanic@example.com (to mechanic4@), admin@example.com`);
 };
 

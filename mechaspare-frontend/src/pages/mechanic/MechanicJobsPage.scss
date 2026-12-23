@@ -239,3 +239,24 @@
   span { display: inline-flex; align-items: center; gap: 0.4rem; }
   button { border: 0; background: none; color: var(--primary); font: inherit; font-weight: 700; cursor: pointer; }
 }
+
+.req__booked {
+  display: inline-flex; align-items: center; margin-bottom: 0.3rem; padding: 0.15rem 0.55rem;
+  border-radius: 999px; background: color-mix(in srgb, var(--primary) 14%, transparent);
+  color: var(--text-primary); font-size: 0.8rem; font-weight: 700;
+}
+.req .photo-strip { margin-top: 0.5rem; }
+
+.jobs-feed__map { position: relative; }
+.jobs-feed__heat {
+  position: absolute; top: 0.75rem; left: 50%; transform: translateX(-50%); z-index: 600;
+  display: inline-flex; align-items: center; gap: 0.35rem; min-height: 38px; padding: 0 0.9rem;
+  border: none; border-radius: 999px; background: var(--bg-surface, #fff); color: var(--text-primary);
+  font: inherit; font-size: 0.88rem; font-weight: 700; box-shadow: 0 6px 18px -8px rgba(0, 0, 0, 0.4); cursor: pointer; white-space: nowrap;
+  &.is-on { background: var(--safety, #f2b705); color: var(--safety-ink, #1c2127); }
+}
+.jobs-feed__peak {
+  position: absolute; top: 3.4rem; left: 50%; transform: translateX(-50%); z-index: 600; margin: 0;
+  padding: 0.3rem 0.7rem; border-radius: 999px; background: rgba(28, 33, 39, 0.85); color: #fff; font-size: 0.8rem; white-space: nowrap;
+}
+

@@ -61,6 +61,15 @@ const mechanicSchema = new mongoose.Schema({
     comment: String,
     createdAt: { type: Date, default: Date.now }
   }],
+  // ID checks: uploaded privately, reviewed by an admin (routes/mechanicDocs.js).
+  idDocuments: [{
+    type: { type: String, enum: ['cnic_front', 'cnic_back', 'license', 'workshop'], required: true },
+    key: { type: String, required: true }, // private storage key
+    status: { type: String, enum: ['pending', 'approved', 'rejected'], default: 'pending' },
+    note: String, // admin's reason when rejected
+    uploadedAt: { type: Date, default: Date.now },
+    reviewedAt: Date
+  }],
   documents: {
     cnic: String,
     license: String,

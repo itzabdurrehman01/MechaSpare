@@ -14,6 +14,8 @@ const SupportPage = lazy(() => import('../pages/SupportPage'));
 const SparePartsPage = lazy(() => import('../pages/SparePartsPage'));
 const ProductDetailPage = lazy(() => import('../pages/ProductDetailPage'));
 const AboutPage = lazy(() => import('../pages/AboutPage'));
+const CityPage = lazy(() => import('../pages/CityPage'));
+const CityIndexPage = lazy(() => import('../pages/CityPage').then((m) => ({ default: m.CityIndexPage })));
 const CareersPage = lazy(() => import('../pages/CareersPage'));
 const ContactPage = lazy(() => import('../pages/ContactPage'));
 const DownloadAppPage = lazy(() => import('../pages/DownloadAppPage'));
@@ -27,6 +29,11 @@ const DiagnosticsPage = lazy(() => import('../pages/DiagnosticsPage'));
 const NotFoundPage = lazy(() => import('../pages/NotFoundPage'));
 const AdminDashboard = lazy(() => import('../pages/admin/AdminDashboard'));
 const AdminLoginPage = lazy(() => import('../pages/AdminLoginPage'));
+const VerifyPhonePage = lazy(() => import('../pages/VerifyPhonePage'));
+const SharePage = lazy(() => import('../pages/SharePage'));
+const GaragePage = lazy(() => import('../pages/GaragePage'));
+const PaymentResultPage = lazy(() => import('../pages/PaymentPages').then((m) => ({ default: m.PaymentResultPage })));
+const TestPaymentPage = lazy(() => import('../pages/PaymentPages').then((m) => ({ default: m.TestPaymentPage })));
 const ResetPasswordPage = lazy(() => import('../pages/AccountActionPages').then((m) => ({ default: m.ResetPasswordPage })));
 const VerifyEmailPage = lazy(() => import('../pages/AccountActionPages').then((m) => ({ default: m.VerifyEmailPage })));
 
@@ -84,6 +91,8 @@ const AppRoutes = () => {
         <Route path="/admin/login" element={<AdminLoginPage />} />
         <Route path="/contact" element={<ContactPage />} />
         <Route path="/about" element={<AboutPage />} />
+        <Route path="/car-mechanic" element={<CityIndexPage />} />
+        <Route path="/car-mechanic/:city" element={<CityPage />} />
         <Route path="/support" element={<SupportPage />} />
         <Route path="/careers" element={<CareersPage />} />
         <Route path="/download-app" element={<DownloadAppPage />} />
@@ -96,6 +105,7 @@ const AppRoutes = () => {
 
         {/* Customer-Only Protected Routes (requires login as a customer) */}
         <Route element={<ProtectedRoute allowedRoles={['customer']} />}>
+          <Route path="/garage" element={<GaragePage />} />
           <Route path="/request-service" element={<RequestServicePage />} />
           <Route path="/track/:serviceId" element={<TrackingPage />} />
           <Route path="/history" element={<ServiceHistoryPage />} />
@@ -106,6 +116,13 @@ const AppRoutes = () => {
         </Route>
       </Route>
 
+      {/* Any signed-in person */}
+      <Route element={<ProtectedRoute allowedRoles={['customer', 'mechanic', 'admin']} />}>
+        <Route path="/verify-phone" element={<VerifyPhonePage />} />
+        <Route path="/payment/result/:id" element={<PaymentResultPage />} />
+        <Route path="/payment/test/:id" element={<TestPaymentPage />} />
+      </Route>
+
       {/* === ADMIN (role 'admin' only) === */}
       <Route element={<ProtectedRoute allowedRoles={['admin']} />}>
         <Route path="/admin" element={<AdminDashboard />} />
@@ -114,6 +131,7 @@ const AppRoutes = () => {
       {/* Links from account emails; open to everyone */}
       <Route path="/reset-password" element={<ResetPasswordPage />} />
       <Route path="/verify-email" element={<VerifyEmailPage />} />
+      <Route path="/share/:token" element={<SharePage />} />
 
       {/* Fallback 404 Route */}
       <Route path="*" element={<NotFoundPage />} />

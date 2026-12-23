@@ -1,5 +1,6 @@
 const express = require('express');
 const push = require('../services/pushService');
+const { requirePhoneVerified } = require('../middleware/requirePhone');
 
 const pkr = (n) => `PKR ${Number(n || 0).toLocaleString('en-US')}`;
 const { body } = require('express-validator');
@@ -10,6 +11,9 @@ const User = require('../models/User');
 const ServiceRequest = require('../models/ServiceRequest');
 const { applyStatusChange, distanceKm } = require('../utils/serviceLifecycle');
 const { REQUEST_TTL_MS, ACTIVE_STATUSES, jobSummary, formatOffer, hasActiveJob } = require('../utils/jobDispatch');
+// Customers and mechanics reach each other through in-app calls and chat, so
+// their phone numbers aren't shared (MASK_PHONE_NUMBERS=false to share them).
+const PHONE = process.env.MASK_PHONE_NUMBERS === 'false' ? ' phone' : '';
 
 const router = express.Router();
 
@@ -180,7 +184,11 @@ router.get('/available-jobs', verifyToken, authorize('mechanic'), asyncHandler(a
   // Find recent open requests within maxDistance
   const jobs = await ServiceRequest.find({
     status: 'pending',
-    createdAt: { $gte: new Date(Date.now() - REQUEST_TTL_MS) },
+    // Fresh "now" requests, and bookings for later that haven't happened yet.
+    $or: [
+      { createdAt: { $gte: new Date(Date.now() - REQUEST_TTL_MS) } },
+      { isScheduled: true, scheduleDate: { $gte: new Date() } }
+    ],
     location: {
       $near: {
         $geometry: {
@@ -190,7 +198,7 @@ router.get('/available-jobs', verifyToken, authorize('mechanic'), asyncHandler(a
         $maxDistance: Number(maxDistance) * 1000 // meters
       }
     }
-  }).populate('customer', 'name');
+  }).populate('customer', 'name customerRating');
 
   // Calculate distance for each job
   const jobsWithDistance = jobs
@@ -200,6 +208,7 @@ router.get('/available-jobs', verifyToken, authorize('mechanic'), asyncHandler(a
         ...jobSummary(job, mechanic.user.location.coordinates),
         vehicleType: job.vehicle.make,
         customerName: job.customer?.name,
+        customerRating: job.customer?.customerRating?.count ? { average: Math.round(job.customer.customerRating.average * 10) / 10, count: job.customer.customerRating.count } : null,
         myBid: myBid ? myBid.price : null,
         myBidStatus: myBid ? myBid.status : null
       };
@@ -217,7 +226,7 @@ router.post('/jobs/:jobId/bid', [
   body('amount')
     .isFloat({ min: 0 })
     .withMessage('Amount must be a positive number')
-], validate, verifyToken, authorize('mechanic'), asyncHandler(async (req, res) => {
+], validate, verifyToken, authorize('mechanic'), requirePhoneVerified, asyncHandler(async (req, res) => {
   const { amount } = req.body;
   const mechanic = await Mechanic.findOne({ user: req.user._id });
 
@@ -298,7 +307,7 @@ router.get('/jobs', verifyToken, authorize('mechanic'), asyncHandler(async (req,
   if (status) query.status = status;
 
   const jobs = await ServiceRequest.find(query)
-    .populate('customer', 'name phone location')
+    .populate('customer', `name${PHONE} location`)
     .sort({ createdAt: -1 })
     .limit(limit * 1)
     .skip((page - 1) * limit);
@@ -327,7 +336,7 @@ router.get('/jobs/:jobId', verifyToken, authorize('mechanic'), asyncHandler(asyn
   const job = await ServiceRequest.findOne({
     _id: req.params.jobId,
     mechanic: mechanic._id
-  }).populate('customer', 'name phone location');
+  }).populate('customer', `name${PHONE} location`);
 
   if (!job) {
     return res.status(404).json({ message: 'Job not found' });
@@ -387,7 +396,7 @@ router.put('/jobs/:jobId/counter-offer', [
   body('amount')
     .isFloat({ min: 0 })
     .withMessage('Amount must be a positive number')
-], validate, verifyToken, authorize('mechanic'), asyncHandler(async (req, res) => {
+], validate, verifyToken, authorize('mechanic'), requirePhoneVerified, asyncHandler(async (req, res) => {
   const mechanic = await Mechanic.findOne({ user: req.user._id });
   if (!mechanic) {
     return res.status(404).json({ message: 'Mechanic profile not found' });
@@ -598,9 +607,112 @@ router.get('/active-job', verifyToken, authorize('mechanic'), asyncHandler(async
   const mechanic = await Mechanic.findOne({ user: req.user._id }).select('_id');
   if (!mechanic) return res.status(404).json({ message: 'Mechanic profile not found' });
   const job = await ServiceRequest.findOne({ mechanic: mechanic._id, status: { $in: ACTIVE_STATUSES } })
-    .populate('customer', 'name phone')
+    .populate('customer', `name${PHONE}`)
     .sort({ updatedAt: -1 });
   res.json({ job });
+}));
+
+// @route   GET /api/mechanics/statement?from=YYYY-MM-DD&to=YYYY-MM-DD&format=csv|json
+// @desc    Finished jobs and earnings for a period (CSV for accounts / tax)
+router.get('/statement', verifyToken, authorize('mechanic'), asyncHandler(async (req, res) => {
+  const mechanic = await Mechanic.findOne({ user: req.user._id }).populate('user', 'name');
+  if (!mechanic) return res.status(404).json({ message: 'Mechanic profile not found' });
+  const from = req.query.from ? new Date(`${req.query.from}T00:00:00+05:00`) : new Date(Date.now() - 30 * 86400_000);
+  const to = req.query.to ? new Date(`${req.query.to}T23:59:59+05:00`) : new Date();
+  if (Number.isNaN(from.getTime()) || Number.isNaN(to.getTime()) || from > to) return res.status(400).json({ message: 'Pick a valid date range' });
+  if (to - from > 366 * 86400_000) return res.status(400).json({ message: 'Pick at most one year' });
+
+  const jobs = await ServiceRequest.find({ mechanic: mechanic._id, status: 'completed', updatedAt: { $gte: from, $lte: to } })
+    .select('issue vehicle pricing payment updatedAt completionTime customer location')
+    .populate('customer', 'name').sort({ updatedAt: 1 }).lean();
+  const commissionRate = Number((await require('../models/Settings').current()).commissionPercent || 0) / 100;
+  const rows = jobs.map((j) => {
+    const price = j.payment?.amount ?? j.pricing?.finalPrice ?? 0;
+    const fee = Math.round(price * commissionRate);
+    return {
+      date: (j.completionTime || j.updatedAt).toISOString().slice(0, 10),
+      job: j.issue,
+      car: [j.vehicle?.make, j.vehicle?.model].filter(Boolean).join(' '),
+      customer: (j.customer?.name || '').split(' ')[0],
+      area: j.location?.address || '',
+      price,
+      fee,
+      earned: price - fee,
+      paid: j.payment?.status === 'paid' ? (j.payment.method === 'cash' ? 'cash' : 'online') : 'unpaid'
+    };
+  });
+  const totals = rows.reduce((t, r) => ({ jobs: t.jobs + 1, price: t.price + r.price, fee: t.fee + r.fee, earned: t.earned + r.earned }), { jobs: 0, price: 0, fee: 0, earned: 0 });
+
+  if (req.query.format === 'csv') {
+    const esc = (v) => {
+      const str = String(v ?? '');
+      // Stop spreadsheet formula injection, then quote.
+      const safe = /^[=+\-@\t\r]/.test(str) ? `'${str}` : str;
+      return `"${safe.replace(/"/g, '""')}"`;
+    };
+    const lines = [
+      ['MechaSpare statement', mechanic.user?.name, `${from.toISOString().slice(0, 10)} to ${to.toISOString().slice(0, 10)}`].map(esc).join(','),
+      '',
+      ['Date', 'Job', 'Car', 'Customer', 'Area', 'Price (PKR)', 'MechaSpare fee (PKR)', 'You earned (PKR)', 'Paid'].map(esc).join(','),
+      ...rows.map((r) => [r.date, r.job, r.car, r.customer, r.area, r.price, r.fee, r.earned, r.paid].map(esc).join(',')),
+      '',
+      ['Total', `${totals.jobs} jobs`, '', '', '', totals.price, totals.fee, totals.earned, ''].map(esc).join(',')
+    ];
+    res.set({ 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': `attachment; filename="mechaspare-statement-${from.toISOString().slice(0, 10)}-to-${to.toISOString().slice(0, 10)}.csv"` });
+    return res.send(`\uFEFF${lines.join('\r\n')}\r\n`);
+  }
+  return res.json({ from, to, rows, totals });
+}));
+
+// @route   POST /api/mechanics/jobs/:jobId/rate-customer  { rating 1-5, comment }
+router.post('/jobs/:jobId/rate-customer', verifyToken, authorize('mechanic'), [
+  body('rating').isInt({ min: 1, max: 5 }),
+  body('comment').optional().trim().isLength({ max: 300 })
+], validate, asyncHandler(async (req, res) => {
+  const mechanic = await Mechanic.findOne({ user: req.user._id }).select('_id');
+  const job = await ServiceRequest.findOne({ _id: req.params.jobId, mechanic: mechanic?._id, status: 'completed' });
+  if (!job) return res.status(404).json({ message: 'Finished job not found' });
+  if (job.rating?.mechanicRating) return res.status(400).json({ message: 'You already rated this customer' });
+  job.rating = { ...(job.rating?.toObject?.() || job.rating || {}), mechanicRating: Number(req.body.rating), mechanicComment: req.body.comment };
+  await job.save();
+  // Recalculate the customer's average from every rating they've had.
+  const agg = await ServiceRequest.aggregate([
+    { $match: { customer: job.customer, 'rating.mechanicRating': { $gte: 1 } } },
+    { $group: { _id: null, average: { $avg: '$rating.mechanicRating' }, count: { $sum: 1 } } }
+  ]);
+  await User.updateOne({ _id: job.customer }, { $set: { customerRating: { average: agg[0]?.average || 0, count: agg[0]?.count || 0 } } });
+  res.json({ message: 'Thanks for rating your customer' });
+}));
+
+// @route   GET /api/mechanics/demand?days=14
+// @desc    Where and when requests came from recently, for the demand map
+router.get('/demand', verifyToken, authorize('mechanic'), asyncHandler(async (req, res) => {
+  const days = Math.min(30, Math.max(1, Number(req.query.days) || 14));
+  const mechanic = await Mechanic.findOne({ user: req.user._id }).populate('user', 'location');
+  const center = mechanic?.user?.location?.coordinates;
+  if (!Array.isArray(center)) return res.status(404).json({ message: 'Set your location first' });
+  const since = new Date(Date.now() - days * 86400_000);
+  const jobs = await ServiceRequest.find({
+    createdAt: { $gte: since },
+    location: { $geoWithin: { $centerSphere: [center, 40 / 6378.1] } } // 40 km
+  }).select('location.coordinates createdAt').lean();
+
+  // ~1 km cells; only counts, never individual addresses.
+  const cells = new Map();
+  const hours = Array(24).fill(0);
+  jobs.forEach((j) => {
+    const [lat, lng] = j.location.coordinates;
+    const key = `${(Math.round(lat * 100) / 100).toFixed(2)},${(Math.round(lng * 100) / 100).toFixed(2)}`;
+    cells.set(key, (cells.get(key) || 0) + 1);
+    const pkHour = (new Date(j.createdAt).getUTCHours() + 5) % 24;
+    hours[pkHour] += 1;
+  });
+  res.json({
+    days,
+    total: jobs.length,
+    cells: [...cells.entries()].map(([k, count]) => ({ position: k.split(',').map(Number), count })).sort((a, b) => b.count - a.count).slice(0, 200),
+    hours
+  });
 }));
 
 module.exports = router;

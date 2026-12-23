@@ -14,6 +14,7 @@ const { createBackup, listBackups, BACKUP_DIR } = require('../utils/backup');
     console.log(`Backup written: ${b.dir}`);
     console.log(`  ${docs} documents in ${Object.keys(b.collections).length} collections, ${(b.bytes / 1024).toFixed(1)} KB`);
     console.log(`  ${listBackups().length} backups kept in ${BACKUP_DIR}`);
+    console.log(b.offsite ? '  Copied off-site.' : '  Not copied off-site (set BACKUP_S3_BUCKET to do that).');
   } catch (err) {
     console.error('Backup failed:', err.message);
     process.exitCode = 1;

@@ -524,3 +524,20 @@
 
 .join__side { display: flex; align-items: center; gap: 1.5rem; flex-wrap: wrap; }
 .join__wheel { .wheel3d { --size: 150px; } @media (max-width: 640px) { display: none; } }
+
+// ---------- Right-to-left (Urdu) ----------
+// The 3D city sits on the side away from the text.
+html[dir='rtl'] .hero__visual:has(.hero__scene),
+html[dir='rtl'] .hero__visual:has(.hero__scene-loading) {
+  right: auto;
+  left: 0;
+  -webkit-mask-image: linear-gradient(to left, transparent 0, #000 22%);
+  mask-image: linear-gradient(to left, transparent 0, #000 22%);
+  @media (max-width: 920px) { left: auto; -webkit-mask-image: none; mask-image: none; }
+}
+// Nastaliq is much taller than Latin type.
+html[lang='ur'] {
+  .hero__copy h1 { line-height: 1.75; font-size: clamp(2.1rem, 4.6vw, 3.6rem); }
+  .hero__lead { line-height: 2.1; }
+  .hero__facts li { line-height: 2; }
+}

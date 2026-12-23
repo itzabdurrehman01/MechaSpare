@@ -6,6 +6,7 @@ import { Phone, Mail, MapPin, Clock } from 'lucide-react';
 import logo from '../../assets/images/logo.PNG';
 import { SITE } from '../../config/site';
 import './Footer.scss';
+import { useT } from '../../i18n';
 
 const COLUMNS = [
   {
@@ -26,6 +27,16 @@ const COLUMNS = [
     ],
   },
   {
+    title: 'Cities',
+    links: [
+      ['/car-mechanic/islamabad', 'Islamabad'],
+      ['/car-mechanic/rawalpindi', 'Rawalpindi'],
+      ['/car-mechanic/lahore', 'Lahore'],
+      ['/car-mechanic/karachi', 'Karachi'],
+      ['/car-mechanic', 'All cities'],
+    ],
+  },
+  {
     title: 'Company',
     links: [
       ['/about', 'About MechaSpare'],
@@ -36,7 +47,9 @@ const COLUMNS = [
   },
 ];
 
-const Footer = () => (
+const Footer = () => {
+  const t = useT();
+  return (
   <footer className="site-footer">
     <div className="hazard-band" role="presentation" />
     <div className="site-footer__inner">
@@ -45,7 +58,7 @@ const Footer = () => (
           <img src={logo} alt="" width="34" height="34" loading="lazy" decoding="async" />
           <span>MechaSpare</span>
         </Link>
-        <p>Mechanics who come to you, and spare parts delivered across Pakistan.</p>
+        <p>{t('Mechanics who come to you, and spare parts delivered across Pakistan.')}</p>
         <ul className="site-footer__contact">
           <li><Phone size={16} /> <a href={SITE.supportPhoneHref}>{SITE.supportPhone}</a></li>
           <li><Mail size={16} /> <a href={`mailto:${SITE.supportEmail}`}>{SITE.supportEmail}</a></li>
@@ -55,10 +68,10 @@ const Footer = () => (
       </div>
 
       {COLUMNS.map((col) => (
-        <nav key={col.title} className="site-footer__col" aria-label={col.title}>
-          <h2>{col.title}</h2>
+        <nav key={col.title} className="site-footer__col" aria-label={t(col.title)}>
+          <h2>{t(col.title)}</h2>
           <ul>
-            {col.links.map(([to, label]) => <li key={to}><Link to={to}>{label}</Link></li>)}
+            {col.links.map(([to, label]) => <li key={to}><Link to={to}>{t(label)}</Link></li>)}
           </ul>
         </nav>
       ))}
@@ -67,12 +80,13 @@ const Footer = () => (
     <div className="site-footer__bottom">
       <span>© {new Date().getFullYear()} MechaSpare</span>
       <nav aria-label="Legal">
-        <Link to="/privacy">Privacy</Link>
-        <Link to="/terms">Terms</Link>
-        <Link to="/cookie-policy">Cookies</Link>
+        <Link to="/privacy">{t('Privacy')}</Link>
+        <Link to="/terms">{t('Terms')}</Link>
+        <Link to="/cookie-policy">{t('Cookies')}</Link>
       </nav>
     </div>
   </footer>
-);
+  );
+};
 
 export default Footer;

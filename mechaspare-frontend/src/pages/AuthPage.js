@@ -7,6 +7,7 @@ import LoginForm from '../components/Auth/LoginForm';
 import RegisterForm from '../components/Auth/RegisterForm';
 import ForgotPasswordForm from '../components/Auth/ForgotPasswordForm';
 import './AuthPage.scss';
+import { useT } from '../i18n';
 
 const POINTS = [
   { icon: MapPin, title: 'Help where you are', text: 'Drop a pin and nearby mechanics see your request straight away.' },
@@ -16,44 +17,50 @@ const POINTS = [
 ];
 
 const AuthPage = () => {
+  const t = useT();
   const location = useLocation();
-  const [mode, setMode] = useState(location.state?.isRegister ? 'register' : 'login');
+  // Invite links look like /auth?ref=CODE and open on sign-up.
+  const referralCode = (new URLSearchParams(location.search).get('ref') || '').replace(/[^A-Za-z0-9]/g, '').slice(0, 12);
+  const [mode, setMode] = useState(location.state?.isRegister || referralCode ? 'register' : 'login');
 
   useEffect(() => {
-    setMode(location.state?.isRegister ? 'register' : 'login');
-  }, [location.state]);
+    setMode(location.state?.isRegister || referralCode ? 'register' : 'login');
+  }, [location.state, referralCode]);
 
   return (
     <div className="auth">
       <section className="auth__form-side">
         {mode !== 'forgot' && (
           <div className="tabs auth__tabs" role="tablist" aria-label="Account">
-            <button type="button" role="tab" aria-selected={mode === 'login'} className={mode === 'login' ? 'is-on' : ''} onClick={() => setMode('login')}>Log in</button>
-            <button type="button" role="tab" aria-selected={mode === 'register'} className={mode === 'register' ? 'is-on' : ''} onClick={() => setMode('register')}>Sign up</button>
+            <button type="button" role="tab" aria-selected={mode === 'login'} className={mode === 'login' ? 'is-on' : ''} onClick={() => setMode('login')}>{t('Log in')}</button>
+            <button type="button" role="tab" aria-selected={mode === 'register'} className={mode === 'register' ? 'is-on' : ''} onClick={() => setMode('register')}>{t('Sign up')}</button>
           </div>
         )}
 
         <div className="auth__form" key={mode}>
           {mode === 'forgot' && <ForgotPasswordForm onBackToLogin={() => setMode('login')} />}
           {mode === 'login' && <LoginForm />}
-          {mode === 'register' && <RegisterForm />}
+          {mode === 'register' && referralCode && (
+            <p className="auth__invite">A friend invited you. Sign up as a customer and you’ll both get MechaSpare credit after your first booking.</p>
+          )}
+          {mode === 'register' && <RegisterForm referralCode={referralCode} />}
         </div>
 
         {mode === 'login' && (
           <p className="auth__alt">
-            <button type="button" className="auth__link" onClick={() => setMode('forgot')}>Forgot your password?</button>
+            <button type="button" className="auth__link" onClick={() => setMode('forgot')}>{t('Forgot your password?')}</button>
           </p>
         )}
         {mode === 'login' && (
-          <p className="auth__alt">New to MechaSpare? <button type="button" className="auth__link" onClick={() => setMode('register')}>Create an account</button></p>
+          <p className="auth__alt">{t('New to MechaSpare?')} <button type="button" className="auth__link" onClick={() => setMode('register')}>{t('Create an account')}</button></p>
         )}
         {mode === 'register' && (
-          <p className="auth__alt">Already have an account? <button type="button" className="auth__link" onClick={() => setMode('login')}>Log in</button></p>
+          <p className="auth__alt">{t('Already have an account?')} <button type="button" className="auth__link" onClick={() => setMode('login')}>{t('Log in')}</button></p>
         )}
       </section>
 
       <aside className="auth__story" aria-label="How MechaSpare works">
-        <h2>Roadside help, priced by you.</h2>
+        <h2>{t('Roadside help, priced by you.')}</h2>
         <ul>
           {POINTS.map(({ icon: Icon, title, text }) => (
             <li key={title}>

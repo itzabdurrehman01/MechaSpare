@@ -28,6 +28,16 @@ const orderSchema = new mongoose.Schema({
   currency: { type: String, default: 'PKR' },
   shippingAddress: { type: addressSchema, required: true },
   paymentStatus: { type: String, enum: ['pending', 'paid', 'failed', 'refunded'], default: 'pending' },
+  // cod = cash on delivery; the others are paid online before shipping.
+  paymentMethod: { type: String, enum: ['cod', 'jazzcash', 'easypaisa', 'card', 'sandbox'], default: 'cod' },
+  promoCode: String,
+  promoDiscount: { type: Number, default: 0 },
+  creditUsed: { type: Number, default: 0 },
+  // "Get it fitted": the customer wants a mechanic to install these parts.
+  fitting: {
+    requested: { type: Boolean, default: false },
+    serviceRequest: { type: mongoose.Schema.Types.ObjectId, ref: 'ServiceRequest' }
+  },
   orderStatus: { type: String, enum: ['pending', 'processing', 'shipped', 'delivered', 'cancelled'], default: 'pending' },
   notes: { type: String }
 }, { timestamps: true });

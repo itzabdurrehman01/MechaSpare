@@ -34,13 +34,21 @@ router.post('/register', registerValidation, validate, asyncHandler(async (req, 
     return badRequest(res, 'Invalid role. Must be either customer or mechanic.');
   }
 
+  // Invited by a friend? (customers only; unknown codes are ignored)
+  let referredBy;
+  if (role === 'customer' && typeof req.body.referralCode === 'string' && /^[A-Za-z0-9]{3,12}$/.test(req.body.referralCode)) {
+    const inviter = await User.findOne({ referralCode: req.body.referralCode.toUpperCase() }).select('_id');
+    referredBy = inviter?._id;
+  }
+
   // Create user
   const user = new User({
     name: name.trim(),
     email: normalizedEmail,
     password,
     phone: phone.trim(),
-    role
+    role,
+    referredBy
   });
 
   try {
@@ -106,6 +114,7 @@ router.post('/register', registerValidation, validate, asyncHandler(async (req, 
       name: user.name,
       email: user.email,
       phone: user.phone,
+      phoneVerified: !!user.phoneVerified,
       role: user.role,
       isVerified: user.isVerified
     }
@@ -159,6 +168,7 @@ router.post('/login', loginValidation, validate, asyncHandler(async (req, res) =
       name: user.name,
       email: user.email,
       phone: user.phone,
+      phoneVerified: !!user.phoneVerified,
       role: user.role,
       isVerified: user.isVerified,
       avatar: user.avatar
@@ -185,6 +195,7 @@ router.get('/me', verifyToken, asyncHandler(async (req, res) => {
       name: user.name,
       email: user.email,
       phone: user.phone,
+      phoneVerified: !!user.phoneVerified,
       role: user.role,
       isVerified: user.isVerified,
       avatar: user.avatar,

@@ -10,6 +10,7 @@ import PrivacyBanner from './components/UI/PrivacyBanner';
 import ErrorBoundary from './components/Layout/ErrorBoundary';
 import FloatingCartButton from './components/Cart/FloatingCartButton';
 import ScrollToTop from './components/UI/ScrollToTop';
+import ConnectionBanner from './components/UI/ConnectionBanner';
 
 import { useThemeStore } from './stores/themeStore';
 
@@ -86,6 +87,7 @@ function App() {
   return (
     <MotionConfig reducedMotion="user">
     <div className="app-container">
+      <a href="#main-content" className="skip-link">Skip to content</a>
       <ScrollToTop />
       {!isMechanicPortal && <Header />}
       {/* Route changes used to wait for a 0.4s exit animation before the next
@@ -94,6 +96,7 @@ function App() {
       <main
         key={isMechanicPortal ? 'mechanic-portal' : location.pathname}
         id="main-content"
+        tabIndex={-1}
         className={`${mainClass} route-enter`}
       >
         <ErrorBoundary>
@@ -106,6 +109,7 @@ function App() {
       {showFloatingCart && <FloatingCartButton />}
       
       <PrivacyBanner />
+      <ConnectionBanner />
     </div>
     </MotionConfig>
   );

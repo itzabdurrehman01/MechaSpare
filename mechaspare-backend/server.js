@@ -1,3 +1,5 @@
+// Error tracking must load before everything else.
+require('./instrument');
 const express = require('express');
 const mongoose = require('mongoose');
 const cors = require('cors');
@@ -10,6 +12,18 @@ const redis = require('redis');
 const winston = require('winston');
 require('dotenv').config();
 process.env.NODE_ENV = process.env.NODE_ENV || 'development';
+
+// Refuse to run in production with settings that would make it unsafe.
+if (process.env.NODE_ENV === 'production') {
+  const problems = [];
+  if (!process.env.JWT_SECRET || process.env.JWT_SECRET.length < 32 || /change|secret|example/i.test(process.env.JWT_SECRET)) problems.push('JWT_SECRET must be a long random string (32+ characters)');
+  if (!process.env.MONGODB_URI) problems.push('MONGODB_URI is not set');
+  if (!process.env.FRONTEND_URL) problems.push('FRONTEND_URL is not set (the website address, for CORS and payment returns)');
+  if (problems.length) {
+    console.error(`\nMechaSpare will not start in production:\n  - ${problems.join('\n  - ')}\n`);
+    process.exit(1);
+  }
+}
 
 // Import routes
 const authRoutes = require('./routes/auth');
@@ -24,6 +38,14 @@ const orderRoutes = require('./routes/orders');
 const cartRoutes = require('./routes/cart');
 const supportRoutes = require('./routes/support');
 const pushRoutes = require('./routes/push');
+const phoneRoutes = require('./routes/phone');
+const uploadRoutes = require('./routes/uploads');
+const garageRoutes = require('./routes/garage');
+const shareRoutes = require('./routes/share');
+const mechanicDocRoutes = require('./routes/mechanicDocs').router;
+const promoRoutes = require('./routes/promos');
+const disputeRoutes = require('./routes/disputes');
+const callRoutes = require('./routes/calls');
 const partImageRoutes = require('./routes/partImages');
 const path = require('path');
 
@@ -81,6 +103,17 @@ const io = socketIo(server, {
   }
 });
 
+// With several server instances behind a load balancer, Socket.IO events are
+// shared through Redis so a customer and a mechanic on different instances still connect.
+if (process.env.REDIS_URL) {
+  const { createAdapter } = require('@socket.io/redis-adapter');
+  const pub = redis.createClient({ url: process.env.REDIS_URL });
+  const sub = pub.duplicate();
+  Promise.all([pub.connect(), sub.connect()])
+    .then(() => io.adapter(createAdapter(pub, sub)))
+    .catch((err) => console.error(`Socket.IO Redis adapter off: ${err.message}`));
+}
+
 // Initialize Redis client (optional)
 const enableRedis = String(process.env.ENABLE_REDIS || '').toLowerCase() === 'true' || !!process.env.REDIS_URL;
 let redisClient = null;
@@ -95,6 +128,7 @@ if (enableRedis) {
 
 // Make io and redisClient available globally
 app.set('io', io);
+app.set('allowedOrigins', ALLOWED_ORIGINS);
 app.set('redisClient', redisClient);
 
 // Security middleware
@@ -121,6 +155,22 @@ const authLimiter = rateLimit({
 });
 app.use('/api/', limiter);
 app.use(['/api/auth/login', '/api/auth/register', '/api/auth/forgot-password', '/api/support/tickets'], authLimiter);
+
+// Actions that create work for other people (requests, offers, price changes).
+// Per signed-in person when possible, so people sharing an IP don't block each other.
+const actionLimiter = rateLimit({
+  windowMs: 10 * 60 * 1000,
+  max: Number(process.env.ACTION_RATE_LIMIT_MAX) || (isProduction ? 60 : 1000),
+  standardHeaders: true,
+  legacyHeaders: false,
+  keyGenerator: (req) => {
+    const auth = req.get('authorization') || '';
+    return auth.startsWith('Bearer ') ? `t:${auth.slice(-24)}` : req.ip;
+  },
+  skip: (req) => req.method === 'GET',
+  message: { success: false, message: 'You’re doing that too often. Please wait a few minutes.' }
+});
+app.use(['/api/services/request', '/api/services/:serviceId/offer', '/api/mechanics/jobs/:jobId/bid', '/api/mechanics/jobs/:jobId/counter-offer', '/api/orders'], actionLimiter);
 
 // CORS configuration
 app.use(cors({
@@ -157,6 +207,10 @@ mongoose.connect(process.env.MONGODB_URI || 'mongodb://localhost:27018/mechaspar
 
 // Notifications for people who don't have MechaSpare open.
 require('./services/pushService').init(logger);
+require('./services/smsService').setLogger(logger);
+require('./utils/staleOrders').scheduleStaleOrderCleanup(logger);
+require('./utils/scheduledJobs').scheduleReminders(logger);
+require('./utils/carReminders').scheduleCarReminders(logger);
 
 // Daily database backups (plus one at startup if the last is over a day old).
 require('./utils/backup').scheduleBackups(logger);
@@ -171,10 +225,13 @@ mongoose.connection.on('disconnected', () => {
 });
 
 // Routes
+app.use('/api/auth/phone', phoneRoutes);
 app.use('/api/auth', authRoutes);
 app.use('/api/users', userRoutes);
 app.use('/api/mechanics', mechanicRoutes);
 app.use('/api/services', serviceRoutes);
+// Catalogue reads are cached for 30 seconds (cleared when parts or stock change).
+app.use('/api/spare-parts', require('./middleware/cacheResponse').cacheResponse('parts:', 30));
 app.use('/api/spare-parts', sparePartsRoutes);
 app.use('/api/payments', paymentRoutes);
 app.use('/api/locations', locationRoutes);
@@ -183,6 +240,20 @@ app.use('/api/orders', orderRoutes);
 app.use('/api/cart', cartRoutes);
 app.use('/api/support', supportRoutes);
 app.use('/api/push', pushRoutes);
+app.use('/api/uploads', uploadRoutes);
+app.use('/api/garage', garageRoutes);
+app.use('/api/share', shareRoutes);
+app.use('/api/mechanic-docs', mechanicDocRoutes);
+app.use('/api/promos', promoRoutes);
+// Prices the website shows before checkout (delivery fee etc.).
+app.get('/api/settings/public', async (req, res, next) => {
+  try {
+    const s = await require('./models/Settings').current();
+    res.json({ shippingFee: s.shippingFee, freeShippingOver: s.freeShippingOver, referralReward: s.referralReward, minCustomerOffer: s.minCustomerOffer });
+  } catch (err) { next(err); }
+});
+app.use('/api/disputes', disputeRoutes);
+app.use('/api/calls', callRoutes);
 app.use('/api/spare-parts', partImageRoutes);
 
 // Uploaded part photos. The frontend runs on another origin, so allow cross-origin image loads.
@@ -195,6 +266,11 @@ app.use('/uploads', (req, res, next) => {
 app.get('/api/health', async (req, res) => {
   const states = ['disconnected', 'connected', 'connecting', 'disconnecting'];
   const conn = mongoose.connection;
+  // Public address: in production say only whether it's up (details are in the admin panel).
+  if (process.env.NODE_ENV === 'production') {
+    const ok = conn.readyState === 1;
+    return res.status(ok ? 200 : 503).json({ status: ok ? 'OK' : 'DATABASE_UNAVAILABLE' });
+  }
   const database = { state: states[conn.readyState] || 'unknown', name: conn.name, host: conn.host, port: conn.port };
   if (conn.readyState === 1) {
     try {
@@ -204,7 +280,7 @@ app.get('/api/health', async (req, res) => {
       database.records = Object.fromEntries(names.map((n, i) => [n, counts[i]]));
     } catch (e) { /* counts are best-effort */ }
   }
-  res.status(conn.readyState === 1 ? 200 : 503).json({
+  return res.status(conn.readyState === 1 ? 200 : 503).json({
     status: conn.readyState === 1 ? 'OK' : 'DATABASE_UNAVAILABLE',
     timestamp: new Date().toISOString(),
     environment: process.env.NODE_ENV,
@@ -223,6 +299,7 @@ app.use('*', (req, res) => {
 });
 
 // Error handling middleware (must be last)
+if (process.env.SENTRY_DSN) require('@sentry/node').setupExpressErrorHandler(app);
 app.use(errorHandler);
 
 // Socket.io: JWT auth on connect, then per-room access checks

@@ -156,7 +156,7 @@ router.get('/nearby-mechanics', [
     'availability.isAvailable': true,
     verificationStatus: 'approved',
     isActive: true
-  }).populate('user', 'name phone avatar location');
+  }).populate('user', 'name avatar location');
 
   const nearbyMechanics = mechanics.map(mechanic => {
     const distance = mechanic.user.location ?
@@ -165,14 +165,18 @@ router.get('/nearby-mechanics', [
 
     return {
       id: mechanic._id,
-      name: mechanic.user.name,
-      phone: mechanic.user.phone,
+      name: (mechanic.user.name || 'Mechanic').split(' ')[0],
       avatar: mechanic.user.avatar,
-      rating: mechanic.rating,
+      rating: { average: mechanic.rating?.average || 0, count: mechanic.rating?.count || 0 },
       specialties: mechanic.specialties,
       experience: mechanic.experience,
-      location: mechanic.user.location,
-      distance: Math.round(distance * 100) / 100,
+      // This list is public: approximate position only (~1 km), no phone or address.
+      location: mechanic.user.location?.coordinates?.length === 2 ? {
+        type: 'Point',
+        coordinates: mechanic.user.location.coordinates.map((n) => Math.round(n * 100) / 100),
+        city: mechanic.user.location.city
+      } : null,
+      distance: Math.max(0.5, Math.round(distance * 2) / 2),
       eta: Math.round(distance * 2), // Rough estimate: 2 minutes per km
       minPrice: mechanic.minPrice,
       hourlyRate: mechanic.hourlyRate

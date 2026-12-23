@@ -109,3 +109,14 @@
 }
 
 .mjob__back { text-decoration: none; min-height: 46px; &:hover { color: var(--safety-ink); text-decoration: none; } }
+
+.mjob__rate {
+  display: grid; gap: 0.5rem; margin: 0.75rem 0; padding: 0.9rem; border: 1px solid var(--border-color); border-radius: var(--radius-md, 12px);
+  input { padding: 0.55rem 0.7rem; border: 1px solid var(--border-medium); border-radius: var(--radius-sm, 8px); background: var(--input-bg); color: var(--text-primary); font: inherit; }
+}
+.mjob__stars { display: flex; gap: 0.2rem;
+  button { width: 2.4rem; height: 2.4rem; border: none; background: none; font-size: 1.7rem; line-height: 1; color: var(--border-medium); cursor: pointer;
+    &.is-on { color: var(--safety, #f2b705); } &:focus-visible { outline: 2px solid var(--text-primary); border-radius: 6px; } } }
+.mjob__rated { color: var(--text-secondary); margin: 0.5rem 0; }
+.mjob__err { color: var(--status-danger, #c0392b); margin: 0; font-weight: 600; }
+

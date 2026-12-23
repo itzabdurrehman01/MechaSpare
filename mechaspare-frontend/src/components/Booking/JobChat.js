@@ -4,7 +4,9 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Send, X } from 'lucide-react';
+import { Send, X, Mic, Square, Trash2, Loader2 } from 'lucide-react';
+import { customerService } from '../../services/customerService';
+import { resolveAssetUrl } from '../../services/sparePartsService';
 import { emit, useRealtime } from '../../services/realtime';
 import './JobChat.scss';
 
@@ -13,13 +15,72 @@ const QUICK = {
   mechanic: ["I'm on my way", "I've arrived", 'Can you share a landmark?'],
 };
 
+const MAX_SECONDS = 120;
+const canRecord = () => typeof window !== 'undefined' && !!(navigator.mediaDevices?.getUserMedia && window.MediaRecorder);
+
+// Tap to record, tap again to send. Uses whatever audio format the browser records.
+const useVoiceRecorder = (onDone) => {
+  const [state, setState] = useState('idle'); // idle | recording | sending
+  const [seconds, setSeconds] = useState(0);
+  const rec = useRef(null);
+  const timer = useRef(null);
+  const cancelled = useRef(false);
+
+  const stopTracks = () => rec.current?.stream?.getTracks().forEach((t) => t.stop());
+  const start = async () => {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const type = ['audio/webm;codecs=opus', 'audio/ogg;codecs=opus', 'audio/mp4'].find((t) => window.MediaRecorder.isTypeSupported?.(t));
+      const mr = new window.MediaRecorder(stream, type ? { mimeType: type } : undefined);
+      const chunks = [];
+      const startedAt = Date.now();
+      cancelled.current = false;
+      mr.ondataavailable = (e) => e.data.size && chunks.push(e.data);
+      mr.onstop = async () => {
+        clearInterval(timer.current);
+        stopTracks();
+        const duration = Math.max(1, Math.round((Date.now() - startedAt) / 1000));
+        if (cancelled.current || !chunks.length) { setState('idle'); return; }
+        setState('sending');
+        const blob = new Blob(chunks, { type: mr.mimeType || 'audio/webm' });
+        const ext = /mp4/.test(blob.type) ? 'm4a' : /ogg/.test(blob.type) ? 'ogg' : 'webm';
+        try { await onDone(new File([blob], `voice.${ext}`, { type: blob.type }), Math.min(duration, MAX_SECONDS)); } finally { setState('idle'); }
+      };
+      rec.current = mr;
+      mr.start();
+      setSeconds(0);
+      setState('recording');
+      timer.current = setInterval(() => setSeconds((n) => {
+        if (n + 1 >= MAX_SECONDS) mr.state === 'recording' && mr.stop();
+        return n + 1;
+      }), 1000);
+    } catch (e) {
+      setState('idle');
+      throw new Error('Allow the microphone to send voice messages.');
+    }
+  };
+  const stop = () => rec.current?.state === 'recording' && rec.current.stop();
+  const cancel = () => { cancelled.current = true; stop(); };
+  useEffect(() => () => { clearInterval(timer.current); stopTracks(); }, []);
+  return { state, seconds, start, stop, cancel };
+};
+
 const JobChat = ({ serviceId, selfId, role, otherName, open, onClose, onUnread }) => {
   const key = `mechaspare-chat-${serviceId}`;
   const [messages, setMessages] = useState(() => {
     try { return JSON.parse(sessionStorage.getItem(key)) || []; } catch { return []; }
   });
   const [text, setText] = useState('');
+  const [voiceError, setVoiceError] = useState('');
   const listRef = useRef(null);
+  const voice = useVoiceRecorder(async (file, duration) => {
+    try {
+      const { url } = await customerService.upload('voice-note', file);
+      emit('chat-message', { serviceId, voice: { url, duration } });
+    } catch (e) {
+      setVoiceError(e.message || 'Could not send the voice message');
+    }
+  });
 
   useEffect(() => { sessionStorage.setItem(key, JSON.stringify(messages.slice(-100))); }, [key, messages]);
   useEffect(() => { if (open && listRef.current) listRef.current.scrollTop = listRef.current.scrollHeight; }, [open, messages]);
@@ -59,7 +120,9 @@ const JobChat = ({ serviceId, selfId, role, otherName, open, onClose, onUnread }
               const mine = String(m.senderId) === String(selfId);
               return (
                 <div key={`${m.timestamp}-${i}`} className={`job-chat__msg ${mine ? 'is-mine' : ''}`}>
-                  <span>{m.message}</span>
+                  {m.voice ? (
+                    <audio className="job-chat__voice" controls preload="none" src={resolveAssetUrl(m.voice.url)} aria-label={`Voice message, ${m.voice.duration} seconds`} />
+                  ) : <span>{m.message}</span>}
                   <time>{new Date(m.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</time>
                 </div>
               );
@@ -68,10 +131,26 @@ const JobChat = ({ serviceId, selfId, role, otherName, open, onClose, onUnread }
           <div className="job-chat__quick">
             {(QUICK[role] || []).map((q) => <button type="button" key={q} onClick={() => send(q)}>{q}</button>)}
           </div>
-          <form className="job-chat__form" onSubmit={(e) => { e.preventDefault(); send(); }}>
-            <input value={text} onChange={(e) => setText(e.target.value)} placeholder="Write a message" aria-label="Message" maxLength={500} />
-            <button type="submit" aria-label="Send" disabled={!text.trim()}><Send size={18} /></button>
-          </form>
+          {voiceError && <p className="job-chat__error" role="alert">{voiceError}</p>}
+          {voice.state === 'recording' ? (
+            <div className="job-chat__recording" role="status">
+              <button type="button" onClick={voice.cancel} aria-label="Delete recording"><Trash2 size={18} /></button>
+              <span className="job-chat__rec-dot" />
+              <span>{`${Math.floor(voice.seconds / 60)}:${String(voice.seconds % 60).padStart(2, '0')}`}</span>
+              <button type="button" className="job-chat__rec-send" onClick={voice.stop} aria-label="Stop and send"><Square size={16} /> Send</button>
+            </div>
+          ) : (
+            <form className="job-chat__form" onSubmit={(e) => { e.preventDefault(); send(); }}>
+              <input value={text} onChange={(e) => setText(e.target.value)} placeholder="Write a message" aria-label="Message" maxLength={500} />
+              {!text.trim() && canRecord() ? (
+                <button type="button" aria-label="Record a voice message" disabled={voice.state === 'sending'} onClick={() => { setVoiceError(''); voice.start().catch((e) => setVoiceError(e.message)); }}>
+                  {voice.state === 'sending' ? <Loader2 className="spin" size={18} /> : <Mic size={18} />}
+                </button>
+              ) : (
+                <button type="submit" aria-label="Send" disabled={!text.trim()}><Send size={18} /></button>
+              )}
+            </form>
+          )}
         </motion.section>
       )}
     </AnimatePresence>

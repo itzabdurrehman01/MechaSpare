@@ -9,9 +9,30 @@ import { ToastProvider } from './contexts/ToastContext';
 import { ServiceProvider } from './contexts/ServiceContext';
 
 // Import global styles
+// Fonts ship with the site (no Google Fonts request): faster first paint, no font swap flash.
+import '@fontsource-variable/bricolage-grotesque/opsz.css';
+import '@fontsource-variable/plus-jakarta-sans';
+// Urdu (Nastaliq); only downloaded when Urdu text is on screen.
+import '@fontsource/noto-nastaliq-urdu/400.css';
+import '@fontsource/noto-nastaliq-urdu/700.css';
+import './i18n';
+
 import './assets/styles/index.scss';
 import { setupNativeApp } from './native';
 import { useThemeStore } from './stores/themeStore';
+
+// Crash reporting (Sentry), only when REACT_APP_SENTRY_DSN is set at build time.
+if (process.env.REACT_APP_SENTRY_DSN) {
+  import('@sentry/react').then((Sentry) => {
+    Sentry.init({
+      dsn: process.env.REACT_APP_SENTRY_DSN,
+      environment: process.env.NODE_ENV,
+      release: process.env.REACT_APP_VERSION,
+      tracesSampleRate: Number(process.env.REACT_APP_SENTRY_TRACES_SAMPLE_RATE || 0),
+    });
+    window.__sentry = Sentry;
+  });
+}
 
 // No-op in browsers; inside the mobile app it wires up the back button and status bar.
 setupNativeApp({
@@ -30,6 +51,7 @@ function initAnalytics() {
   script2.innerHTML = `window.dataLayer = window.dataLayer || []; function gtag(){dataLayer.push(arguments);} gtag('js', new Date()); gtag('config', '${id}');`;
   document.head.appendChild(script2);
 }
+
 
 initAnalytics();
 

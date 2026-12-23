@@ -1,0 +1,61 @@
+// src/components/Booking/Booking.scss
+.saved-places {
+  display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 0.6rem;
+  .chip { display: inline-flex; align-items: center; gap: 0.3rem; }
+  .chip--ghost { border-style: dashed; }
+}
+.saved-places__form {
+  display: flex; align-items: center; gap: 0.35rem;
+  input {
+    width: 9.5rem; padding: 0.4rem 0.6rem; border: 1px solid var(--border-medium); border-radius: 999px;
+    background: var(--input-bg); color: var(--text-primary); font: inherit; font-size: 0.88rem;
+  }
+}
+.saved-places__x {
+  display: grid; place-items: center; width: 1.8rem; height: 1.8rem; border: none; border-radius: 50%;
+  background: none; color: var(--text-secondary); cursor: pointer;
+  &:hover { background: var(--bg-secondary); }
+}
+
+.when { display: grid; gap: 0.6rem; }
+.when__toggle {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 0.25rem; padding: 0.25rem;
+  border-radius: var(--radius-md, 12px); background: var(--bg-secondary);
+  button {
+    display: inline-flex; align-items: center; justify-content: center; gap: 0.35rem;
+    min-height: 40px; border: none; border-radius: calc(var(--radius-md, 12px) - 3px);
+    background: none; color: var(--text-secondary); font: inherit; font-weight: 700; cursor: pointer;
+    &.is-on { background: var(--bg-surface, #fff); color: var(--text-primary); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12); }
+    &:focus-visible { outline: 2px solid var(--text-primary); outline-offset: 1px; }
+  }
+}
+.when__time {
+  display: grid; gap: 0.3rem;
+  span { font-weight: 600; font-size: 0.9rem; }
+  input {
+    padding: 0.6rem 0.75rem; border: 1px solid var(--border-medium); border-radius: var(--radius-sm, 8px);
+    background: var(--input-bg); color: var(--text-primary); font: inherit;
+  }
+  small { color: var(--text-secondary); line-height: 1.4; }
+}
+
+.photos { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.photos__item {
+  position: relative; width: 64px; height: 64px; border-radius: var(--radius-sm, 8px); overflow: hidden;
+  img { width: 100%; height: 100%; object-fit: cover; }
+  button {
+    position: absolute; top: 3px; right: 3px; display: grid; place-items: center;
+    width: 22px; height: 22px; border: none; border-radius: 50%; background: rgba(0, 0, 0, 0.6); color: #fff; cursor: pointer;
+  }
+}
+.photos__add {
+  display: grid; place-items: center; align-content: center; gap: 0.15rem;
+  width: 64px; height: 64px; border: 1.5px dashed var(--border-medium); border-radius: var(--radius-sm, 8px);
+  background: none; color: var(--text-secondary); font: inherit; font-size: 0.72rem; font-weight: 700; cursor: pointer;
+  &:hover:not(:disabled) { border-color: var(--text-primary); color: var(--text-primary); }
+}
+.photo-strip {
+  display: flex; gap: 0.4rem; overflow-x: auto;
+  a { flex-shrink: 0; }
+  img { width: 72px; height: 72px; border-radius: var(--radius-sm, 8px); object-fit: cover; display: block; }
+}

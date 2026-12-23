@@ -21,6 +21,15 @@ export const AuthProvider = ({ children }) => {
       }).catch(err => console.warn('Failed to load cart:', err));
       // Keep this device's notifications linked to the signed-in person.
       import('../services/notifications').then((n) => n.resyncNotifications()).catch(() => {});
+      // Refresh the saved profile (e.g. phone confirmed on another device).
+      authService.getCurrentUser().then((data) => {
+        if (!data?.user) return;
+        setUser((u) => {
+          const next = { ...u, ...data.user };
+          localStorage.setItem('user', JSON.stringify(next));
+          return next;
+        });
+      }).catch(() => {});
     }
     setLoading(false);
   }, []);

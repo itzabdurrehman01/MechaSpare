@@ -34,3 +34,18 @@
 }
 
 .transaction-amount { font-family: var(--font-display); color: var(--status-success); white-space: nowrap; }
+
+.earnings-statement {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem;
+  padding: 1rem 1.2rem; margin-bottom: 1.25rem; border: 1px solid var(--border-color); border-radius: var(--radius-lg, 16px); background: var(--bg-surface, transparent);
+  h3 { margin: 0 0 0.2rem; font-size: 1.05rem; }
+  p { margin: 0; color: var(--text-secondary); font-size: 0.9rem; max-width: 46ch; }
+}
+.earnings-statement__row {
+  display: flex; gap: 0.5rem; flex-wrap: wrap;
+  select { padding: 0.55rem 0.7rem; border: 1px solid var(--border-medium); border-radius: var(--radius-sm, 8px); background: var(--input-bg); color: var(--text-primary); font: inherit; }
+  button { display: inline-flex; align-items: center; gap: 0.35rem; min-height: 40px; padding: 0 1rem; border: none; border-radius: var(--radius-sm, 8px);
+    background: var(--safety, #f2b705); color: var(--safety-ink, #1c2127); font: inherit; font-weight: 700; cursor: pointer; &:disabled { opacity: 0.6; } }
+}
+.earnings-statement__err { color: var(--status-danger, #c0392b) !important; font-weight: 600; width: 100%; }
+

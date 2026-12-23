@@ -184,6 +184,7 @@ router.put('/:id([0-9a-fA-F]{24})', sparePartValidation, validate, verifyToken, 
     req.body,
     { new: true, runValidators: true }
   );
+    require('../middleware/cacheResponse').clearPartsCache();
 
   if (!sparePart) {
     return res.status(404).json({ message: 'Spare part not found' });
@@ -204,6 +205,7 @@ router.delete('/:id([0-9a-fA-F]{24})', verifyToken, authorize('admin'), asyncHan
     { isActive: false },
     { new: true }
   );
+    require('../middleware/cacheResponse').clearPartsCache();
 
   if (!sparePart) {
     return res.status(404).json({ message: 'Spare part not found' });

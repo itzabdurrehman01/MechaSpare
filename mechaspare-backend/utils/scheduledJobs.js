@@ -1,0 +1,32 @@
+// utils/scheduledJobs.js
+// Bookings made for later: remind both sides 30 minutes before.
+
+const ServiceRequest = require('../models/ServiceRequest');
+const Mechanic = require('../models/Mechanic');
+
+const remindUpcoming = async () => {
+  const push = require('../services/pushService');
+  const now = Date.now();
+  const due = await ServiceRequest.find({
+    isScheduled: true,
+    scheduleReminderSent: { $ne: true },
+    status: { $in: ['assigned', 'accepted'] },
+    scheduleDate: { $gt: new Date(now), $lte: new Date(now + 35 * 60_000) }
+  }).select('customer mechanic scheduleDate issue location');
+  for (const job of due) {
+    const claimed = await ServiceRequest.updateOne({ _id: job._id, scheduleReminderSent: { $ne: true } }, { $set: { scheduleReminderSent: true } });
+    if (!claimed.modifiedCount) continue;
+    const mins = Math.max(1, Math.round((job.scheduleDate.getTime() - now) / 60_000));
+    push.toUser(job.customer, { title: `Your mechanic is booked in ${mins} min`, body: 'They’ll set off soon. You can track them on the map.', url: `/track/${job._id}`, tag: `job-${job._id}` });
+    const m = await Mechanic.findById(job.mechanic).select('user').lean();
+    if (m) push.toUser(m.user, { title: `Booked job in ${mins} min`, body: `${job.issue || 'Job'} at ${job.location?.address || 'the pinned location'}. Time to head over.`, url: '/mechanic/jobs', tag: `job-${job._id}` });
+  }
+  return due.length;
+};
+
+const scheduleReminders = (logger = console) => {
+  if (process.env.NODE_ENV === 'test') return null;
+  return setInterval(() => remindUpcoming().catch((err) => logger.error(`Booking reminders failed: ${err.message}`)), 5 * 60_000);
+};
+
+module.exports = { remindUpcoming, scheduleReminders };

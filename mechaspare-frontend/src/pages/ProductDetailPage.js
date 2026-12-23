@@ -11,6 +11,7 @@ import { useToast } from '../contexts/ToastContext';
 import { useCartStore } from '../stores/cartStore';
 import { useWishlistStore } from '../stores/wishlistStore';
 import useAuth from '../hooks/useAuth';
+import { usePageMeta } from '../hooks/usePageMeta';
 import './ProductDetailPage.scss';
 
 const pkr = (n) => `PKR ${Math.round(Number(n) || 0).toLocaleString('en-PK')}`;
@@ -40,6 +41,10 @@ const ProductDetailPage = () => {
   const { addToWishlist, removeFromWishlist, items: wishlistItems } = useWishlistStore();
 
   const [part, setPart] = useState(undefined);
+  usePageMeta(part && {
+    title: `${part.name} – PKR ${Number(part.price || 0).toLocaleString('en-US')} | MechaSpare`,
+    desc: `${part.name}${part.brand ? ` by ${part.brand}` : ''}. ${part.stock > 0 ? 'In stock' : 'Out of stock'}, cash on delivery across Pakistan.`,
+  });
   const [imageIdx, setImageIdx] = useState(0);
   const [qty, setQty] = useState(1);
   const [adding, setAdding] = useState(false);

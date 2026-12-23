@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { motion } from 'framer-motion';
-import { Star, Clock } from 'lucide-react';
+import { Star } from 'lucide-react';
 import Button from '../UI/Button';
 import './MechanicListItem.scss';
 

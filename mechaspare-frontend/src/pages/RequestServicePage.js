@@ -5,7 +5,7 @@
 //   2. The request goes to nearby mechanics; they accept your price or offer their own.
 //   3. Accept the offer you like (or raise your price) and track the mechanic.
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
@@ -18,6 +18,12 @@ import { useRealtime, joinServiceRoom } from '../services/realtime';
 import { useToast } from '../contexts/ToastContext';
 import useAuth from '../hooks/useAuth';
 import { useGarageStore } from '../stores/garageStore';
+import PhoneVerify from '../components/Auth/PhoneVerify';
+import SavedPlaces from '../components/Booking/SavedPlaces';
+import WhenPicker from '../components/Booking/WhenPicker';
+import PhotoPicker from '../components/Booking/PhotoPicker';
+import { orderService } from '../services/orderService';
+import { useT } from '../i18n';
 import NotificationsCard from '../components/UI/NotificationsCard';
 import './RequestServicePage.scss';
 
@@ -49,6 +55,7 @@ const RequestServicePage = () => {
   const navigate = useNavigate();
   const { showToast } = useToast();
   const { user } = useAuth();
+  const t = useT();
 
   // ---- where ----
   const savedCoords = user?.location?.coordinates;
@@ -72,6 +79,18 @@ const RequestServicePage = () => {
   const [problem, setProblem] = useState(presetProblem);
   const [vehicle, setVehicle] = useState({ make: lastVehicle.make || 'Suzuki', model: lastVehicle.model || '', year: lastVehicle.year || '' });
   const [notes, setNotes] = useState('');
+  const [when, setWhen] = useState(null); // null = now, else ISO time
+  const [photos, setPhotos] = useState([]);
+  // "Get it fitted": arriving from a parts order (?fit=<orderId>).
+  const fitOrderId = new URLSearchParams(routerLocation.search).get('fit');
+  useEffect(() => {
+    if (!fitOrderId || !/^[a-f\d]{24}$/i.test(fitOrderId)) return;
+    orderService.getOrderById?.(fitOrderId).then((o) => {
+      if (!o) return;
+      setProblem(PROBLEMS.find((p) => p.id === 'other') || PROBLEMS[PROBLEMS.length - 1]);
+      setNotes(`Fit parts from order #${String(o._id).slice(-6).toUpperCase()}: ${o.items.map((i) => `${i.quantity} x ${i.name}`).join(', ')}`.slice(0, 400));
+    }).catch(() => {});
+  }, [fitOrderId]);
   const savedCars = useGarageStore((st) => st.vehicles);
   const [offer, setOffer] = useState(presetProblem ? presetProblem.price : 1500);
   const [offerTouched, setOfferTouched] = useState(false);
@@ -174,6 +193,11 @@ const RequestServicePage = () => {
 
   // ---- send request ----
   const submit = async () => {
+    if (user && !user.phoneVerified) {
+      showToast('Confirm your phone number first. It’s just above the button.', 'error');
+      document.getElementById('book-phone')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      return;
+    }
     if (!problem) { showToast('Pick what the problem is first.', 'error'); return; }
     if (!vehicle.model.trim()) { showToast('Add your car model so the mechanic brings the right tools.', 'error'); return; }
     const year = Number(vehicle.year);
@@ -190,6 +214,9 @@ const RequestServicePage = () => {
         details: notes.trim() || undefined,
         location: { coordinates: center, address: place.address, city: place.city, province: place.province },
         pricing: { customerOffer: Math.round(offer) },
+        scheduleDate: when || undefined,
+        images: photos.length ? photos : undefined,
+        fitOrder: fitOrderId || undefined,
       });
       setJob(data.serviceRequest);
       setOffers([]);
@@ -203,6 +230,17 @@ const RequestServicePage = () => {
       setSubmitting(false);
     }
   };
+
+  // A tap while the address is still loading (GPS just moved the pin) isn't lost:
+  // it's sent as soon as the address is ready.
+  const [queued, setQueued] = useState(false);
+  const submitRef = useRef(submit);
+  submitRef.current = submit;
+  useEffect(() => {
+    if (!queued || placeLoading) return;
+    setQueued(false);
+    submitRef.current();
+  }, [queued, placeLoading]);
 
   // ---- live offers ----
   const jobId = job?._id;
@@ -232,8 +270,9 @@ const RequestServicePage = () => {
     if (!payload || String(payload.serviceRequestId) !== String(jobId)) return;
     setOffers((list) => {
       const rest = list.filter((o) => String(o._id) !== String(payload.offer._id) && String(o.mechanic._id) !== String(payload.offer.mechanic._id));
-      return [...rest, payload.offer].sort((a, b) => a.price - b.price);
+      return [...rest, payload.offer].sort((a, b) => (!!b.isFavorite - !!a.isFavorite) || a.price - b.price);
     });
+    loadOffers(); // the server knows which mechanics are favourites
   });
 
   const acceptOffer = async (o) => {
@@ -323,16 +362,16 @@ const RequestServicePage = () => {
         <AnimatePresence mode="wait" initial={false}>
           {!job ? (
             <motion.div key="compose" className="book__panel" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -12 }} transition={{ duration: 0.2 }}>
-              <h1 className="book__title">Get a mechanic</h1>
+              <h1 className="book__title">{t('Get a mechanic')}</h1>
 
               {/* Where */}
               <section className="book__block">
                 <div className="book__where">
                   <MapPin size={18} />
                   <div>
-                    <span className="book__label">Help needed at</span>
+                    <span className="book__label">{t('Help needed at')}</span>
                     <strong className={placeLoading ? 'is-loading' : ''}>
-                      {dragging ? 'Move the map to your spot' : placeLoading ? 'Finding address…' : (place.address || 'Pinned location')}
+                      {dragging ? t('Move the map to your spot') : placeLoading ? t('Finding address…') : (place.address || t('Pinned location'))}
                     </strong>
                   </div>
                 </div>
@@ -340,13 +379,18 @@ const RequestServicePage = () => {
                   <Search size={17} />
                   <input
                     type="search"
-                    placeholder="Search an address or landmark"
-                    aria-label="Search an address or landmark"
+                    placeholder={t('Search an address or landmark')}
+                    aria-label={t('Search an address or landmark')}
                     value={query}
                     onChange={(e) => setQuery(e.target.value)}
                   />
                   {searching && <Loader2 className="spin" size={16} />}
                 </div>
+                <SavedPlaces
+                  center={center}
+                  place={place}
+                  onPick={(p) => { setCenter(p.coordinates); setFlyTo({ to: p.coordinates, key: Date.now() }); setPlace({ address: p.address || p.label, city: p.city, province: p.province }); }}
+                />
                 {results.length > 0 && (
                   <ul className="book__results" role="listbox">
                     {results.map((r) => (
@@ -363,7 +407,7 @@ const RequestServicePage = () => {
 
               {/* What */}
               <section className="book__block">
-                <h2 className="book__h">What's wrong?</h2>
+                <h2 className="book__h">{t("What's wrong?")}</h2>
                 <div className="book__problems">
                   {PROBLEMS.map((p) => {
                     const Icon = p.icon;
@@ -376,7 +420,7 @@ const RequestServicePage = () => {
                         onClick={() => chooseProblem(p)}
                       >
                         <Icon size={20} />
-                        <span>{p.label}</span>
+                        <span>{t(p.label)}</span>
                       </button>
                     );
                   })}
@@ -385,14 +429,20 @@ const RequestServicePage = () => {
                   className="book__notes"
                   rows={2}
                   maxLength={400}
-                  placeholder="Anything the mechanic should know? (optional)"
+                  placeholder={t('Anything the mechanic should know? (optional)')}
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
                 />
+                <PhotoPicker value={photos} onChange={setPhotos} />
               </section>
 
               <section className="book__block">
-                <h2 className="book__h">Your car</h2>
+                <h2 className="book__h">{t('When?')}</h2>
+                <WhenPicker value={when} onChange={setWhen} />
+              </section>
+
+              <section className="book__block">
+                <h2 className="book__h">{t('Your car')}</h2>
                 {savedCars.length > 0 && (
                   <div className="book__saved-cars">
                     {savedCars.map((v) => (
@@ -418,7 +468,7 @@ const RequestServicePage = () => {
 
               {/* Price */}
               <section className="book__block">
-                <h2 className="book__h">Your offer</h2>
+                <h2 className="book__h">{t('Your offer')}</h2>
                 <div className="book__price">
                   <button type="button" onClick={() => nudgeOffer(-100)} aria-label="Lower offer by 100"><Minus size={18} /></button>
                   <label>
@@ -438,10 +488,18 @@ const RequestServicePage = () => {
                 </p>
               </section>
 
-              <button type="button" className="book__cta" disabled={submitting || placeLoading} onClick={submit}>
-                {submitting ? <Loader2 className="spin" size={20} /> : `Find a mechanic for ${pkr(offer)}`}
+              {user && !user.phoneVerified && (
+                <div id="book-phone">
+                  <PhoneVerify compact title="Confirm your number to book" reason="Your mechanic needs to reach you. We’ll text a code to" />
+                </div>
+              )}
+
+              <button type="button" className="book__cta" disabled={submitting || queued} onClick={() => (placeLoading ? setQueued(true) : submit())}>
+                {submitting || queued ? <Loader2 className="spin" size={20} /> : when
+                  ? `Book for ${new Date(when).toLocaleString('en-PK', { weekday: 'short', hour: 'numeric', minute: '2-digit' })}, ${pkr(offer)}`
+                  : t('Find a mechanic for {price}', { price: pkr(offer) })}
               </button>
-              <p className="book__safety"><ShieldCheck size={15} /> You only pay once the job is done.</p>
+              <p className="book__safety"><ShieldCheck size={15} /> {t('You only pay once the job is done.')}</p>
             </motion.div>
           ) : (
             <motion.div key="search" className="book__panel" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -12 }} transition={{ duration: 0.2 }}>
@@ -482,7 +540,7 @@ const RequestServicePage = () => {
                       <div className="offer__top">
                         <span className="offer__avatar">{initials(o.mechanic.name)}</span>
                         <div className="offer__who">
-                          <strong>{o.mechanic.name}</strong>
+                          <strong>{o.mechanic.name}{o.isFavorite && <span className="offer__fav" title="One of your favourites"> ★ Favourite</span>}</strong>
                           <span className="offer__meta">
                             <span><Star size={13} /> {o.mechanic.rating || 'New'}{o.mechanic.ratingCount ? ` (${o.mechanic.ratingCount})` : ''}</span>
                             <span>{o.mechanic.completedJobs} jobs</span>
@@ -510,7 +568,7 @@ const RequestServicePage = () => {
               {offers.length === 0 && (
                 <div className="book__waiting">
                   <div className="book__waiting-bar"><span /></div>
-                  <p>Nearby mechanics can see your request. Offers appear here as soon as they reply.</p>
+                  <p>{t('Nearby mechanics can see your request. Offers appear here as soon as they reply.')}</p>
                   {elapsed > 60 && <p className="book__hint">No offers yet. Raising your price usually gets a faster reply.</p>}
                 </div>
               )}
@@ -526,6 +584,7 @@ const RequestServicePage = () => {
                 <span><MapPin size={14} /> {job.location.address || 'Pinned location'}</span>
                 <span>{job.vehicle.make} {job.vehicle.model}</span>
                 <span>{job.issue}</span>
+                {job.isScheduled && <span>Booked for {new Date(job.scheduleDate).toLocaleString('en-PK', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}</span>}
               </div>
             </motion.div>
           )}

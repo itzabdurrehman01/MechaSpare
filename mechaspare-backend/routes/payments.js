@@ -4,6 +4,9 @@ const { verifyToken, authorize } = require('../middleware/auth');
 const { validate, asyncHandler } = require('../middleware/errorHandler');
 const ServiceRequest = require('../models/ServiceRequest');
 const Mechanic = require('../models/Mechanic');
+const crypto = require('crypto');
+const Payment = require('../models/Payment');
+const payments = require('../services/payments');
 
 const router = express.Router();
 
@@ -103,6 +106,7 @@ router.post('/confirm-payment', paymentValidation, validate, verifyToken, author
   };
 
   await serviceRequest.save();
+  require('../utils/referrals').maybeRewardReferral(serviceRequest.customer);
 
   // Update mechanic earnings
   if (serviceRequest.mechanic) {
@@ -257,6 +261,128 @@ router.get('/stats', verifyToken, authorize('admin'), asyncHandler(async (req, r
     stats: stats[0] || { totalRevenue: 0, totalTransactions: 0, averageTransaction: 0 },
     paymentMethods
   });
+}));
+
+// ---------------------------------------------------------------------------
+// Online payments (JazzCash, Easypaisa, card, and a test page in development)
+// ---------------------------------------------------------------------------
+
+// A page that posts a form to the payment provider straight away.
+const sendAutoPostForm = (res, action) => {
+  const nonce = crypto.randomBytes(16).toString('base64');
+  const esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+  const inputs = Object.entries(action.fields).map(([k, v]) => `<input type="hidden" name="${esc(k)}" value="${esc(v)}">`).join('');
+  res.set('Content-Security-Policy', `default-src 'none'; script-src 'nonce-${nonce}'; style-src 'unsafe-inline'; form-action https: http://localhost:*`);
+  res.type('html').send(`<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Taking you to payment…</title></head>
+<body style="font-family:system-ui;padding:2rem;text-align:center"><p>Taking you to the payment page…</p>
+<form id="f" method="POST" action="${esc(action.action)}">${inputs}<noscript><button type="submit">Continue to payment</button></noscript></form>
+<script nonce="${nonce}">document.getElementById('f').submit();</script></body></html>`);
+};
+
+// @route   GET /api/payments/methods
+// @desc    Online payment methods available on this server
+router.get('/methods', (req, res) => {
+  res.json({ methods: payments.availableMethods() });
+});
+
+// @route   POST /api/payments/checkout
+// @desc    Start paying for a finished job or a parts order
+router.post('/checkout', verifyToken, [
+  body('kind').isIn(['service', 'order']),
+  body('ref').isMongoId(),
+  body('provider').isIn(['jazzcash', 'easypaisa', 'card', 'sandbox'])
+], validate, asyncHandler(async (req, res) => {
+  const { kind, ref, provider } = req.body;
+  try {
+    // Come back to the website or app that started the payment, if it's one of ours.
+    const origin = req.get('origin');
+    const returnOrigin = origin && (req.app.get('allowedOrigins') || []).includes(origin) ? origin : undefined;
+    const result = await payments.startPayment({ user: req.user, kind, ref, provider, returnOrigin });
+    if (result.error) return res.status(400).json({ message: result.error });
+    return res.status(201).json({ paymentId: result.payment._id, action: result.action });
+  } catch (err) {
+    return res.status(502).json({ message: 'The payment provider didn’t respond. Try again or pick another method.' });
+  }
+}));
+
+// @route   POST /api/payments/test/:id/complete
+// @desc    Finish a test payment (development / demo only)
+router.post('/test/:id/complete', verifyToken, [
+  body('outcome').isIn(['paid', 'failed'])
+], validate, asyncHandler(async (req, res) => {
+  if (!payments.providers.sandbox.enabled()) return res.status(404).json({ message: 'Not found' });
+  const payment = await Payment.findOne({ _id: req.params.id, user: req.user._id, provider: 'sandbox' });
+  if (!payment) return res.status(404).json({ message: 'Payment not found' });
+  const settled = await payments.settle({
+    reference: payment.reference,
+    paid: req.body.outcome === 'paid',
+    providerRef: `TEST-${Date.now()}`,
+    reason: 'Test payment declined',
+    event: 'test-page'
+  });
+  res.json({ status: settled.status });
+}));
+
+// JazzCash posts the result here.
+router.post('/return/jazzcash', asyncHandler(async (req, res) => {
+  const r = payments.providers.jazzcash.verifyReturn(req.body || {});
+  const payment = r.ok
+    ? await payments.settle({ ...r, event: 'jazzcash-return', data: { code: req.body.pp_ResponseCode } })
+    : await Payment.findOne({ reference: r.reference });
+  res.redirect(303, payments.resultUrl(payment));
+}));
+
+// Easypaisa: first with an auth_token (continue to Confirm.jsf), then with the result.
+router.get('/return/easypaisa', asyncHandler(async (req, res) => {
+  const adapter = payments.providers.easypaisa;
+  if (req.query.step === 'token' && req.query.auth_token) {
+    return sendAutoPostForm(res, adapter.continueWithToken({ authToken: req.query.auth_token, returnUrl: `${payments.backendUrl()}/api/payments/return/easypaisa` }));
+  }
+  const r = await adapter.verifyReturn(req.query);
+  let payment = null;
+  if (r.ok && r.unconfirmed) {
+    // Easypaisa said paid, but we couldn't confirm it: leave it pending for an admin.
+    payment = await Payment.findOne({ reference: r.reference });
+    if (payment && payment.status !== 'paid') {
+      payment.log.push({ event: 'easypaisa-return-unconfirmed', data: { status: req.query.status } });
+      payment.failureReason = 'Waiting for Easypaisa to confirm this payment';
+      await payment.save();
+    }
+  } else if (r.ok) {
+    payment = await payments.settle({ ...r, event: 'easypaisa-return', data: { status: req.query.status } });
+  }
+  return res.redirect(303, payments.resultUrl(payment));
+}));
+
+// Stripe Checkout comes back with ?session_id=...
+router.get('/return/card', asyncHandler(async (req, res) => {
+  let payment = null;
+  try {
+    const r = await payments.providers.card.verifyReturn(req.query);
+    payment = await payments.settle({ ...r, event: 'card-return' });
+  } catch (err) { /* shown as not paid */ }
+  res.redirect(303, payments.resultUrl(payment));
+}));
+
+// The customer backed out on the provider's page.
+router.get('/return/:provider/cancel', asyncHandler(async (req, res) => {
+  const payment = await Payment.findOne({ reference: String(req.query.ref || '') });
+  if (payment && ['initiated', 'pending'].includes(payment.status)) {
+    payment.status = 'cancelled';
+    payment.log.push({ event: 'cancelled' });
+    await payment.save();
+  }
+  res.redirect(303, payments.resultUrl(payment));
+}));
+
+// @route   GET /api/payments/:id
+// @desc    A payment's status (for the result page)
+router.get('/:id', verifyToken, asyncHandler(async (req, res) => {
+  if (!/^[a-f\d]{24}$/i.test(req.params.id)) return res.status(404).json({ message: 'Payment not found' });
+  const filter = req.user.role === 'admin' ? { _id: req.params.id } : { _id: req.params.id, user: req.user._id };
+  const p = await Payment.findOne(filter).select('-log');
+  if (!p) return res.status(404).json({ message: 'Payment not found' });
+  res.json({ payment: p });
 }));
 
 module.exports = router;

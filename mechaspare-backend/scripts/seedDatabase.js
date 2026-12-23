@@ -58,7 +58,8 @@ const seedDatabase = async () => {
         city: 'Islamabad',
         province: 'Federal'
       },
-      isVerified: true
+      isVerified: true,
+      phoneVerified: true
     });
 
     const mechanicUser = new User({
@@ -74,7 +75,8 @@ const seedDatabase = async () => {
         city: 'Islamabad',
         province: 'Federal'
       },
-      isVerified: true
+      isVerified: true,
+      phoneVerified: true
     });
 
     const adminUser = new User({
@@ -90,7 +92,8 @@ const seedDatabase = async () => {
         city: 'Islamabad',
         province: 'Federal'
       },
-      isVerified: true
+      isVerified: true,
+      phoneVerified: true
     });
 
     await customer.save();
@@ -149,7 +152,8 @@ const seedDatabase = async () => {
         phone: m.phone,
         role: 'mechanic',
         location: { type: 'Point', coordinates: m.coords, address: m.address, city: m.address.split(', ').pop(), province: m.address.includes('Rawalpindi') ? 'Punjab' : 'Federal' },
-        isVerified: true
+        isVerified: true,
+        phoneVerified: true
       }).save();
       await new Mechanic({
         user: u._id,

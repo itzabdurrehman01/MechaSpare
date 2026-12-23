@@ -1,0 +1,64 @@
+// src/components/Auth/PhoneVerify.scss
+.phone-verify {
+  display: grid;
+  gap: 0.9rem;
+  padding: 1.1rem 1.2rem;
+  border: 1px solid color-mix(in srgb, var(--safety, #f2b705) 45%, var(--border-color));
+  border-radius: var(--radius-md, 12px);
+  background: color-mix(in srgb, var(--safety, #f2b705) 7%, var(--bg-surface, transparent));
+  color: var(--text-primary);
+
+  &.is-done {
+    display: flex; align-items: center; gap: 0.6rem;
+    border-color: var(--border-color); background: var(--bg-secondary);
+    svg { color: var(--status-success, #1f8a4c); flex-shrink: 0; }
+    p { margin: 0; }
+  }
+  &.is-compact { padding: 0.9rem 1rem; }
+}
+
+.phone-verify__head {
+  display: flex; gap: 0.75rem; align-items: flex-start;
+  h3 { margin: 0 0 0.2rem; font-size: 1.05rem; }
+  p { margin: 0; color: var(--text-secondary); line-height: 1.45; }
+  strong { color: var(--text-primary); white-space: nowrap; }
+}
+
+.phone-verify__icon {
+  display: grid; place-items: center; flex-shrink: 0;
+  width: 2.3rem; height: 2.3rem; border-radius: 50%;
+  background: var(--safety, #f2b705); color: var(--safety-ink, #1c2127);
+}
+
+.phone-verify__row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; }
+.phone-verify__form { display: grid; gap: 0.5rem; label { font-weight: 600; font-size: 0.92rem; } }
+
+.phone-verify__code {
+  width: 10.5rem;
+  padding: 0.65rem 0.8rem;
+  border: 1.5px solid var(--border-medium);
+  border-radius: var(--radius-sm, 8px);
+  background: var(--input-bg);
+  color: var(--text-primary);
+  font: 700 1.35rem/1 var(--font-body);
+  letter-spacing: 0.4em;
+  text-align: center;
+  &:focus { outline: none; border-color: var(--text-primary); box-shadow: 0 0 0 3px color-mix(in srgb, var(--safety, #f2b705) 35%, transparent); }
+  &[aria-invalid='true'] { border-color: var(--status-danger, #c0392b); }
+}
+
+.phone-verify__link, .phone-verify__resend {
+  background: none; border: none; padding: 0;
+  color: var(--primary); font-weight: 600; font-size: 0.92rem; cursor: pointer; text-decoration: none;
+  justify-self: start;
+  &:hover:not(:disabled) { text-decoration: underline; }
+  &:disabled { color: var(--text-tertiary, #888); cursor: default; }
+}
+
+.phone-verify__dev {
+  margin: 0; padding: 0.5rem 0.7rem; border-radius: var(--radius-sm, 8px);
+  background: var(--bg-secondary); color: var(--text-secondary); font-size: 0.88rem;
+  strong { color: var(--text-primary); letter-spacing: 0.15em; }
+}
+
+.phone-verify__error { margin: 0; color: var(--status-danger, #c0392b); font-weight: 600; font-size: 0.92rem; }

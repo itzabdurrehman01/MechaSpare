@@ -1,57 +1,56 @@
+// src/services/paymentService.js
 import api from './apiService';
 
-const createPaymentIntent = async (amount, serviceRequestId) => {
-  try {
-    const response = await api.post('/payments/create-payment-intent', {
-      amount,
-      serviceRequestId
-    });
-    return response.data.paymentIntent;
-  } catch (error) {
-    console.error('Create payment intent error:', error.response?.data?.message || error.message);
-    throw new Error(error.response?.data?.message || "Failed to create payment intent");
-  }
-};
+const fail = (e, fallback) => new Error(e.response?.data?.errors?.[0]?.msg || e.response?.data?.message || fallback);
 
-const confirmPayment = async (paymentData) => {
-  try {
-    const response = await api.post('/payments/confirm-payment', paymentData);
-    return response.data.payment;
-  } catch (error) {
-    console.error('Confirm payment error:', error.response?.data?.message || error.message);
-    throw new Error(error.response?.data?.message || "Failed to confirm payment");
+// Send the browser to the provider: a plain redirect, or a signed form post.
+const perform = (action) => {
+  if (action.type === 'redirect') {
+    window.location.assign(action.url);
+    return;
   }
-};
-
-const getPaymentHistory = async (page = 1, limit = 10) => {
-  try {
-    const response = await api.get('/payments/history', {
-      params: { page, limit }
-    });
-    return response.data;
-  } catch (error) {
-    console.error('Get payment history error:', error.response?.data?.message || error.message);
-    throw new Error(error.response?.data?.message || "Failed to fetch payment history");
-  }
-};
-
-// Placeholder for order payment processing (for spare parts orders)
-const processOrderPayment = async (orderId, paymentDetails) => {
-  try {
-    // For now, this is a placeholder
-    // In production, integrate with payment gateway
-    console.log("Processing order payment:", orderId, paymentDetails);
-    await new Promise(resolve => setTimeout(resolve, 1500));
-    return { success: true, transactionId: `txn_${Date.now()}` };
-  } catch (error) {
-    console.error('Process order payment error:', error);
-    throw new Error("Failed to process payment");
-  }
+  const form = document.createElement('form');
+  form.method = 'POST';
+  form.action = action.action;
+  Object.entries(action.fields || {}).forEach(([name, value]) => {
+    const input = document.createElement('input');
+    input.type = 'hidden';
+    input.name = name;
+    input.value = value ?? '';
+    form.appendChild(input);
+  });
+  document.body.appendChild(form);
+  form.submit();
 };
 
 export const paymentService = {
-  createPaymentIntent,
-  confirmPayment,
-  getPaymentHistory,
-  processOrderPayment
+  /** Online methods the server accepts right now: [{ id, label }] */
+  methods: async () => {
+    try { return (await api.get('/payments/methods')).data.methods || []; } catch { return []; }
+  },
+
+  /** Start an online payment and leave for the provider's page. */
+  payOnline: async ({ kind, ref, provider }) => {
+    let data;
+    try { data = (await api.post('/payments/checkout', { kind, ref, provider })).data; } catch (e) { throw fail(e, 'Could not start the payment'); }
+    perform(data.action);
+    return data.paymentId;
+  },
+
+  status: async (id) => {
+    try { return (await api.get(`/payments/${id}`)).data.payment; } catch (e) { throw fail(e, 'Could not load the payment'); }
+  },
+
+  completeTest: async (id, outcome) => {
+    try { return (await api.post(`/payments/test/${id}/complete`, { outcome })).data; } catch (e) { throw fail(e, 'Could not finish the test payment'); }
+  },
+
+  /** Cash, or a transfer the customer already made: record it against the job. */
+  confirmPayment: async (paymentData) => {
+    try { return (await api.post('/payments/confirm-payment', paymentData)).data.payment; } catch (e) { throw fail(e, 'Failed to confirm payment'); }
+  },
+
+  getPaymentHistory: async (page = 1, limit = 10) => {
+    try { return (await api.get('/payments/history', { params: { page, limit } })).data; } catch (e) { throw fail(e, 'Failed to fetch payment history'); }
+  },
 };

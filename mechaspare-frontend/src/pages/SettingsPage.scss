@@ -133,3 +133,25 @@
   .settings__theme--light & { background: #efede8; span { background: #cbc6bc; } }
   .settings__theme--dark & { background: #14181d; span { background: #3a424b; } }
 }
+
+.settings__list {
+  list-style: none; margin: 0; padding: 0; display: grid; gap: 0.5rem;
+  li {
+    display: flex; align-items: center; gap: 0.75rem; padding: 0.8rem 0.9rem;
+    border: 1px solid var(--border-color); border-radius: var(--radius-md, 12px);
+    > svg { flex-shrink: 0; color: var(--text-secondary); }
+    > div { flex: 1; min-width: 0; display: grid; gap: 0.1rem; }
+    span { color: var(--text-secondary); font-size: 0.88rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: flex; align-items: center; gap: 0.25rem; }
+    button {
+      display: grid; place-items: center; width: 2.2rem; height: 2.2rem; border: none; border-radius: 50%;
+      background: none; color: var(--text-secondary); cursor: pointer;
+      &:hover { background: var(--bg-secondary); color: var(--status-danger, #c0392b); }
+    }
+  }
+}
+
+.settings__langs { display: flex; gap: 0.5rem;
+  button { min-height: 44px; min-width: 7rem; padding: 0 1rem; border: 2px solid var(--border-color); border-radius: var(--radius-md, 12px); background: none; color: var(--text-primary); font: inherit; font-weight: 700; cursor: pointer;
+    &.is-on { border-color: var(--safety); background: color-mix(in srgb, var(--safety) 12%, transparent); }
+    &[lang='ur'] { font-family: 'Noto Nastaliq Urdu', serif; } } }
+

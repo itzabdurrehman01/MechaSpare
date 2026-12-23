@@ -102,3 +102,16 @@
     &:disabled { opacity: 0.5; cursor: default; }
   }
 }
+
+.job-chat__voice { width: 220px; max-width: 100%; height: 36px; }
+.job-chat__error { margin: 0 0.75rem; color: var(--status-danger, #c0392b); font-size: 0.85rem; font-weight: 600; }
+.job-chat__recording {
+  display: flex; align-items: center; gap: 0.6rem; padding: 0.6rem 0.75rem; border-top: 1px solid var(--border-color);
+  button { display: grid; place-items: center; width: 2.4rem; height: 2.4rem; border: none; border-radius: 50%; background: var(--bg-secondary); color: var(--text-secondary); cursor: pointer; }
+  > span:nth-of-type(2) { flex: 1; font-variant-numeric: tabular-nums; font-weight: 700; }
+}
+.job-chat__rec-dot { width: 10px; height: 10px; border-radius: 50%; background: #e03131; animation: rec-pulse 1s ease-in-out infinite; }
+.job-chat__recording .job-chat__rec-send { display: inline-flex; gap: 0.3rem; width: auto; padding: 0 0.9rem; border-radius: 999px; background: var(--safety, #f2b705); color: var(--safety-ink, #1c2127); font: inherit; font-weight: 700; }
+@keyframes rec-pulse { 50% { opacity: 0.3; } }
+@media (prefers-reduced-motion: reduce) { .job-chat__rec-dot { animation: none; } }
+

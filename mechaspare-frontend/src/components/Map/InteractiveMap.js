@@ -7,14 +7,17 @@ import { LocateFixed } from 'lucide-react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { Car, MapPin, User } from 'lucide-react';
 import 'leaflet/dist/leaflet.css';
+import markerIcon2x from 'leaflet/dist/images/marker-icon-2x.png';
+import markerIcon from 'leaflet/dist/images/marker-icon.png';
+import markerShadow from 'leaflet/dist/images/marker-shadow.png';
 import './InteractiveMap.scss';
 
-// ✅ Fix Leaflet marker icon paths for Webpack
+// ✅ Fix Leaflet marker icon paths (bundled files)
 delete L.Icon.Default.prototype._getIconUrl;
 L.Icon.Default.mergeOptions({
-  iconRetinaUrl: require('leaflet/dist/images/marker-icon-2x.png'),
-  iconUrl: require('leaflet/dist/images/marker-icon.png'),
-  shadowUrl: require('leaflet/dist/images/marker-shadow.png'),
+  iconRetinaUrl: markerIcon2x,
+  iconUrl: markerIcon,
+  shadowUrl: markerShadow,
 });
 
 // Custom Icons

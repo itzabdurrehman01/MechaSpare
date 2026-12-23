@@ -1,0 +1,63 @@
+// src/components/UI/ReportProblem.js
+// "Report a problem" with a finished job or an order.
+import React, { useState } from 'react';
+import Modal from './Modal';
+import Button from './Button';
+import api from '../../services/apiService';
+import { useToast } from '../../contexts/ToastContext';
+import './ReportProblem.scss';
+
+const REASONS = {
+  service: [['not_fixed', 'The problem wasn’t fixed'], ['overcharged', 'I was charged more than agreed'], ['no_show', 'The mechanic didn’t come'], ['damage', 'Something was damaged'], ['behaviour', 'The mechanic behaved badly'], ['other', 'Something else']],
+  order: [['not_delivered', 'It didn’t arrive'], ['wrong_part', 'Wrong or damaged part'], ['overcharged', 'I was charged wrongly'], ['other', 'Something else']],
+};
+
+const ReportProblem = ({ kind, refId, label = 'Report a problem', className = '' }) => {
+  const { showToast } = useToast();
+  const [open, setOpen] = useState(false);
+  const [reason, setReason] = useState(REASONS[kind][0][0]);
+  const [details, setDetails] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  const send = async () => {
+    setBusy(true);
+    setError('');
+    try {
+      await api.post('/disputes', { kind, ref: refId, reason, details: details.trim() });
+      setOpen(false);
+      setDetails('');
+      showToast('Thanks. Our team will look into it and reply here and by notification.', 'success');
+    } catch (e) {
+      setError(e.response?.data?.errors?.[0]?.msg || e.response?.data?.message || 'Could not send your report');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <>
+      <button type="button" className={`report-link ${className}`} onClick={() => setOpen(true)}>{label}</button>
+      <Modal isOpen={open} onClose={busy ? undefined : () => setOpen(false)} title="Report a problem">
+        <div className="report">
+          <fieldset>
+            <legend>What went wrong?</legend>
+            {REASONS[kind].map(([id, text]) => (
+              <label key={id} className={reason === id ? 'is-on' : ''}>
+                <input type="radio" name="reason" value={id} checked={reason === id} onChange={() => setReason(id)} /> {text}
+              </label>
+            ))}
+          </fieldset>
+          <label className="report__details">
+            <span>Tell us what happened</span>
+            <textarea rows={4} maxLength={2000} value={details} onChange={(e) => setDetails(e.target.value)} placeholder="What happened, and what would put it right?" />
+          </label>
+          {error && <p className="report__error" role="alert">{error}</p>}
+          <Button fullWidth onClick={send} loading={busy} disabled={details.trim().length < 10}>Send report</Button>
+        </div>
+      </Modal>
+    </>
+  );
+};
+
+export default ReportProblem;

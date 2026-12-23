@@ -75,3 +75,5 @@
   background: rgba(242, 183, 5, 0.14);
   color: var(--safety);
 }
+
+.auth__invite { margin: 0 0 1rem; padding: 0.75rem 0.9rem; border-radius: var(--radius-md, 12px); background: color-mix(in srgb, var(--safety) 14%, var(--bg-surface)); font-size: 0.92rem; line-height: 1.5; }

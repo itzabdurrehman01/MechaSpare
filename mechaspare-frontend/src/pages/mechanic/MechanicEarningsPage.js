@@ -2,10 +2,63 @@
 
 import React, { useState, useEffect } from 'react';
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from 'recharts';
-import { DollarSign, ArrowUp, CheckCircle } from 'lucide-react';
+import { DollarSign, ArrowUp, CheckCircle, Download } from 'lucide-react';
 import { mechanicService } from '../../services/mechanicService';
 import LoadingSpinner from '../../components/UI/LoadingSpinner';
+import api from '../../services/apiService';
 import './MechanicEarningsPage.scss';
+
+// Last 12 months, newest first: [{ label, from, to }]
+const MONTHS = Array.from({ length: 12 }, (_, i) => {
+    const d = new Date();
+    d.setDate(1);
+    d.setMonth(d.getMonth() - i);
+    const from = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-01`;
+    const end = new Date(d.getFullYear(), d.getMonth() + 1, 0);
+    const to = `${end.getFullYear()}-${String(end.getMonth() + 1).padStart(2, '0')}-${String(end.getDate()).padStart(2, '0')}`;
+    return { label: d.toLocaleDateString('en-PK', { month: 'long', year: 'numeric' }), from, to };
+});
+
+const Statement = () => {
+    const [month, setMonth] = useState(0);
+    const [busy, setBusy] = useState(false);
+    const [error, setError] = useState('');
+    const download = async () => {
+        setBusy(true);
+        setError('');
+        try {
+            const m = MONTHS[month];
+            const res = await api.get('/mechanics/statement', { params: { from: m.from, to: m.to, format: 'csv' }, responseType: 'blob' });
+            const url = URL.createObjectURL(res.data);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `mechaspare-statement-${m.from.slice(0, 7)}.csv`;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 10_000);
+        } catch (e) {
+            setError('Could not download the statement. Try again.');
+        } finally {
+            setBusy(false);
+        }
+    };
+    return (
+        <section className="earnings-statement">
+            <div>
+                <h3>Monthly statement</h3>
+                <p>Every finished job with the price, MechaSpare’s fee and what you earned. Opens in Excel or Google Sheets.</p>
+            </div>
+            <div className="earnings-statement__row">
+                <select aria-label="Month" value={month} onChange={(e) => setMonth(Number(e.target.value))}>
+                    {MONTHS.map((m, i) => <option key={m.from} value={i}>{m.label}</option>)}
+                </select>
+                <button type="button" onClick={download} disabled={busy}><Download size={16} /> {busy ? 'Preparing…' : 'Download CSV'}</button>
+            </div>
+            {error && <p className="earnings-statement__err" role="alert">{error}</p>}
+        </section>
+    );
+};
 
 const MechanicEarningsPage = () => {
     const [earningsData, setEarningsData] = useState([]);
@@ -111,6 +164,7 @@ const MechanicEarningsPage = () => {
 
     return (
         <div className="mechanic-earnings-page">
+            <Statement />
             <div className="dashboard-stats">
                 <div className="stat-card">
                     <div className="icon-wrapper"><DollarSign/></div>

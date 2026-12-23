@@ -3,15 +3,18 @@ import React, { useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { Clock, CheckCircle2, XCircle } from 'lucide-react';
 import { useMechanicStore } from '../../stores/mechanicStore';
+import IdDocuments from '../../components/Mechanic/IdDocuments';
 import './MechanicOnboardingPage.scss';
 
-const STEPS = ['Create your account', 'Add licence and specialties', 'Approval by our team', 'Go online and take jobs'];
+const STEPS = ['Create your account', 'Add licence and specialties', 'Upload CNIC and licence', 'Approval by our team', 'Go online and take jobs'];
 
 const MechanicOnboardingPage = () => {
   const { profile, load } = useMechanicStore();
   useEffect(() => { load(); }, [load]);
   const status = profile?.verificationStatus || 'pending';
-  const done = status === 'approved' ? 4 : profile?.licenseNumber && !profile.licenseNumber.startsWith('PENDING-') ? 2 : 1;
+  const docsUp = ['cnic_front', 'cnic_back', 'license'].every((t) => (profile?.idDocuments || []).some((d) => d.type === t));
+  const profileDone = profile?.licenseNumber && !profile.licenseNumber.startsWith('PENDING-');
+  const done = status === 'approved' ? 5 : profileDone && docsUp ? 3 : profileDone ? 2 : 1;
 
   return (
     <div className="onboard">
@@ -23,7 +26,7 @@ const MechanicOnboardingPage = () => {
         <p>
           {status === 'approved' && 'Go online and nearby requests will start arriving.'}
           {status === 'rejected' && 'Check your licence number and details in your profile, or message support to find out why.'}
-          {status === 'pending' && 'Our team checks every mechanic before they can send offers. Make sure your licence number and specialties are filled in.'}
+          {status === 'pending' && 'Our team checks every mechanic before they can send offers. Fill in your licence and specialties, and upload your CNIC and licence below.'}
         </p>
         <ol className="onboard__steps">
           {STEPS.map((s, i) => <li key={s} className={i < done ? 'is-done' : i === done ? 'is-now' : ''}><span>{i + 1}</span>{s}</li>)}
@@ -31,6 +34,7 @@ const MechanicOnboardingPage = () => {
         <Link to={status === 'approved' ? '/mechanic/jobs' : '/mechanic/profile'} className="req__accept onboard__cta">
           {status === 'approved' ? 'See requests near you' : 'Complete your profile'}
         </Link>
+        {status !== 'approved' && <IdDocuments />}
       </div>
     </div>
   );

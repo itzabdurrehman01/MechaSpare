@@ -6,13 +6,18 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
-import { MapPin, Clock, Car, Users, Loader2, Navigation, AlertTriangle, Power } from 'lucide-react';
+import { MapPin, Clock, Car, Users, Loader2, Navigation, AlertTriangle, Power, Star, Flame } from 'lucide-react';
+import { Circle } from 'react-leaflet';
+import api from '../../services/apiService';
 import LiveMap from '../../components/Map/LiveMap';
 import useMechanicLocation from '../../hooks/useMechanicLocation';
 import { bookingService, pkr } from '../../services/bookingService';
 import { useRealtime } from '../../services/realtime';
 import { useToast } from '../../contexts/ToastContext';
 import { useMechanicStore } from '../../stores/mechanicStore';
+import PhoneVerify from '../../components/Auth/PhoneVerify';
+import { resolveAssetUrl } from '../../services/sparePartsService';
+import '../../components/Booking/Booking.scss';
 import './MechanicJobsPage.scss';
 
 const ago = (date) => {
@@ -58,7 +63,13 @@ const JobCard = ({ job, selected, onSelect, onOffer, busy }) => {
       <div className="req__top">
         <div>
           {job.isEmergency && <span className="req__urgent"><AlertTriangle size={13} /> Roadside</span>}
+          {job.isScheduled && <span className="req__booked">Booked for {new Date(job.scheduleDate).toLocaleString('en-PK', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}</span>}
           <h3 className="req__issue">{job.issue}</h3>
+          {job.images?.length > 0 && (
+            <div className="photo-strip" onClick={(e) => e.stopPropagation()}>
+              {job.images.map((u) => <a key={u} href={resolveAssetUrl(u)} target="_blank" rel="noreferrer"><img src={resolveAssetUrl(u)} alt="Problem" loading="lazy" /></a>)}
+            </div>
+          )}
         </div>
         <div className="req__offer">
           <span>Customer offers</span>
@@ -71,6 +82,7 @@ const JobCard = ({ job, selected, onSelect, onOffer, busy }) => {
         <li><MapPin size={14} /> {job.location}</li>
         <li><Navigation size={14} /> {job.distance != null ? `${job.distance} km, about ${job.eta} min` : 'Distance unknown'}</li>
         <li><Clock size={14} /> {ago(job.createdAt)}</li>
+        {job.customerRating && <li><Star size={14} /> Customer rated {job.customerRating.average} by {job.customerRating.count} {job.customerRating.count === 1 ? 'mechanic' : 'mechanics'}</li>}
         {job.offersCount > 0 && <li><Users size={14} /> {job.offersCount} {job.offersCount === 1 ? 'offer' : 'offers'} so far</li>}
       </ul>
 
@@ -116,6 +128,19 @@ const MechanicJobsPage = () => {
   const [loadError, setLoadError] = useState(null);
   const [busyId, setBusyId] = useState(null);
   const [selectedId, setSelectedId] = useState(null);
+  const [demand, setDemand] = useState(null);
+  const toggleDemand = async () => {
+    if (demand) { setDemand(null); return; }
+    try {
+      const { data } = await api.get('/mechanics/demand', { params: { days: 14 } });
+      const max = Math.max(1, ...data.cells.map((c) => c.count));
+      const fmtHour = (h) => `${((h + 11) % 12) + 1}${h < 12 ? 'am' : 'pm'}`;
+      const peak = data.total ? data.hours.map((n, h) => [n, h]).sort((a, b) => b[0] - a[0]).slice(0, 3).filter(([n]) => n > 0).map(([, h]) => `${fmtHour(h)}–${fmtHour((h + 1) % 24)}`).join(', ') : '';
+      setDemand({ ...data, max, peak });
+    } catch (e) {
+      setDemand(null);
+    }
+  };
   const [activeJob, setActiveJob] = useState(null);
   const knownIds = useRef(new Set());
 
@@ -219,6 +244,7 @@ const MechanicJobsPage = () => {
 
   return (
     <div className="jobs-feed">
+      <PhoneVerify compact title="Confirm your number to send offers" reason="Customers need to reach you. We’ll text a code to" />
       <header className="jobs-feed__head">
         <div>
           <h1>Requests near you</h1>
@@ -287,12 +313,26 @@ const MechanicJobsPage = () => {
         </section>
 
         <div className="jobs-feed__map">
+          <button type="button" className={`jobs-feed__heat ${demand ? 'is-on' : ''}`} onClick={toggleDemand} aria-pressed={!!demand}>
+            <Flame size={16} /> {demand ? `Busy areas: ${demand.total} requests in ${demand.days} days` : 'Show busy areas'}
+          </button>
+          {demand && demand.peak && <p className="jobs-feed__peak">Busiest times: {demand.peak}</p>}
           <LiveMap
             center={position || [33.6844, 73.0479]}
             centerKey={0}
             markers={markers}
-            fit={selectedId ? [jobs.find((j) => String(j._id) === String(selectedId))?.coordinates, position].filter(Boolean) : fit}
+            fit={selectedId
+              ? [jobs.find((j) => String(j._id) === String(selectedId))?.coordinates, position].filter(Boolean)
+              : demand ? [...demand.cells.slice(0, 40).map((c) => c.position), position].filter(Boolean) : fit}
             onMarkerClick={(m) => m.type === 'job' && setSelectedId(m.id)}
+            layers={demand && demand.cells.map((c) => (
+              <Circle
+                key={c.position.join(',')}
+                center={c.position}
+                radius={550}
+                pathOptions={{ stroke: false, fillColor: '#f2b705', fillOpacity: Math.min(0.65, 0.12 + (c.count / demand.max) * 0.5) }}
+              />
+            ))}
           />
         </div>
       </div>

@@ -164,19 +164,72 @@ const registerSocketHandlers = (io, logger) => {
     });
 
     socket.on('chat-message', (data) => {
-      const { serviceId, message } = data || {};
-      if (!inService(serviceId) || !message) {
+      // At most 20 messages per 10 seconds per connection.
+      const now = Date.now();
+      socket.data.chatTimes = (socket.data.chatTimes || []).filter((t) => now - t < 10000);
+      if (socket.data.chatTimes.length >= 20) {
+        return socket.emit('socket-error', { event: 'chat-message', message: 'You’re sending messages too fast.' });
+      }
+      socket.data.chatTimes.push(now);
+      const { serviceId, message, voice } = data || {};
+      // A voice note must be an audio file uploaded through MechaSpare, at most 2 minutes.
+      const voiceOk = voice && require('../services/storage').isOurPublicUrl(voice.url, 'voice')
+        && Number(voice.duration) > 0 && Number(voice.duration) <= 120;
+      if (!inService(serviceId) || (!message && !voiceOk)) {
         return socket.emit('socket-error', { event: 'chat-message', message: 'Forbidden' });
       }
-      const text = String(message).slice(0, 2000);
+      const text = message ? String(message).slice(0, 2000) : '';
       io.to(`service-${serviceId}`).emit('new-message', {
         senderId: user.id,
         senderType: user.role,
         message: text,
+        ...(voiceOk ? { voice: { url: voice.url, duration: Math.round(Number(voice.duration)) } } : {}),
         timestamp: new Date()
       });
-      notifyChatRecipient(io, serviceId, user, text).catch(() => {});
+      notifyChatRecipient(io, serviceId, user, text || `🎤 Voice message (${Math.round(Number(voice.duration))}s)`).catch(() => {});
     });
+
+    // ---- In-app voice calls (WebRTC). The server only passes messages between
+    // the customer and the assigned mechanic; the audio itself goes peer to peer.
+    // The other person's private room, if this socket may call on this job.
+    const callTarget = async (serviceId) => {
+      if (!inService(serviceId)) return null;
+      const svc = await ServiceRequest.findById(serviceId).select('customer mechanic status').lean();
+      if (!svc || !['assigned', 'accepted', 'on_the_way', 'arrived', 'in_progress'].includes(svc.status)) return null;
+      if (sameId(svc.customer, user.id)) return svc.mechanic ? `mechanic-${svc.mechanic}` : null;
+      if (user.mechanicId && sameId(svc.mechanic, user.mechanicId)) return `user-${svc.customer}`;
+      return null;
+    };
+    const relay = (event, outEvent, pick) => socket.on(event, async (data) => {
+      try {
+        const serviceId = data?.serviceId;
+        const target = serviceId ? await callTarget(serviceId) : null;
+        if (!target) {
+          return socket.emit('socket-error', { event, message: 'You can only call the other person on your active job' });
+        }
+        // Only the other party (not other bidders in the job room) gets call messages.
+        io.to(target).emit(outEvent, { serviceId, from: { id: user.id, role: user.role }, ...pick(data) });
+        if (event === 'call:offer') {
+          const svc = await ServiceRequest.findById(serviceId).select('customer mechanic').lean();
+          const callerDoc = await User.findById(user.id).select('name').lean();
+          const otherUser = sameId(svc.customer, user.id) ? (await Mechanic.findById(svc.mechanic).select('user').lean())?.user : svc.customer;
+          require('../services/pushService').toUser(otherUser, {
+            title: `${(callerDoc?.name || 'Someone').split(' ')[0]} is calling you`,
+            body: 'Open MechaSpare to answer.',
+            url: sameId(svc.customer, user.id) ? `/mechanic/job/${serviceId}` : `/track/${serviceId}`,
+            tag: `call-${serviceId}`
+          });
+        }
+      } catch (err) {
+        logger.error(`Call relay failed: ${err.message}`);
+      }
+      return undefined;
+    });
+    const sdp = (d) => ({ sdp: { type: String(d.sdp?.type || ''), sdp: String(d.sdp?.sdp || '').slice(0, 20000) } });
+    relay('call:offer', 'call:incoming', sdp);
+    relay('call:answer', 'call:answered', sdp);
+    relay('call:ice', 'call:ice', (d) => ({ candidate: d.candidate && typeof d.candidate === 'object' ? { candidate: String(d.candidate.candidate || '').slice(0, 1000), sdpMid: d.candidate.sdpMid ?? null, sdpMLineIndex: d.candidate.sdpMLineIndex ?? null } : null }));
+    relay('call:end', 'call:ended', (d) => ({ reason: ['hangup', 'declined', 'busy', 'failed', 'timeout'].includes(d.reason) ? d.reason : 'hangup' }));
 
     socket.on('disconnect', (reason) => {
       logger.info(`User disconnected: ${socket.id}, reason: ${reason}`);

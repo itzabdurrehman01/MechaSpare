@@ -77,6 +77,56 @@ const pruneBackups = () => {
   return removed;
 };
 
+// ---------- Off-site copies ----------
+// Set BACKUP_S3_BUCKET (plus the S3_* connection settings used for uploads) to
+// copy every backup to S3-compatible storage (AWS S3, Cloudflare R2, Backblaze...).
+const offsiteEnabled = () => !!process.env.BACKUP_S3_BUCKET;
+let s3 = null;
+const s3Client = () => {
+  if (s3) return s3;
+  const { S3Client } = require('@aws-sdk/client-s3');
+  s3 = new S3Client({
+    region: process.env.S3_REGION || 'auto',
+    endpoint: process.env.S3_ENDPOINT || undefined,
+    forcePathStyle: !!process.env.S3_ENDPOINT,
+    credentials: { accessKeyId: process.env.S3_ACCESS_KEY_ID, secretAccessKey: process.env.S3_SECRET_ACCESS_KEY }
+  });
+  return s3;
+};
+
+const uploadOffsite = async (dir, name) => {
+  const { PutObjectCommand } = require('@aws-sdk/client-s3');
+  for (const file of fs.readdirSync(dir)) {
+    await s3Client().send(new PutObjectCommand({
+      Bucket: process.env.BACKUP_S3_BUCKET,
+      Key: `backups/${name}/${file}`,
+      Body: fs.readFileSync(path.join(dir, file)),
+      ServerSideEncryption: process.env.S3_ENDPOINT ? undefined : 'AES256'
+    }));
+  }
+};
+
+/** Backups stored off-site: [{ name }] newest first. */
+const listOffsite = async () => {
+  if (!offsiteEnabled()) return [];
+  const { ListObjectsV2Command } = require('@aws-sdk/client-s3');
+  const out = await s3Client().send(new ListObjectsV2Command({ Bucket: process.env.BACKUP_S3_BUCKET, Prefix: 'backups/', Delimiter: '/' }));
+  return (out.CommonPrefixes || []).map((p) => ({ name: p.Prefix.split('/')[1] })).sort((a, b) => (a.name < b.name ? 1 : -1));
+};
+
+/** Download an off-site backup into the local backups folder. */
+const downloadOffsite = async (name) => {
+  const { ListObjectsV2Command, GetObjectCommand } = require('@aws-sdk/client-s3');
+  const dir = path.join(BACKUP_DIR, name);
+  fs.mkdirSync(dir, { recursive: true });
+  const out = await s3Client().send(new ListObjectsV2Command({ Bucket: process.env.BACKUP_S3_BUCKET, Prefix: `backups/${name}/` }));
+  for (const obj of out.Contents || []) {
+    const res = await s3Client().send(new GetObjectCommand({ Bucket: process.env.BACKUP_S3_BUCKET, Key: obj.Key }));
+    await pipeline(res.Body, fs.createWriteStream(path.join(dir, path.basename(obj.Key))));
+  }
+  return dir;
+};
+
 let running = null;
 
 /**
@@ -136,7 +186,11 @@ const createBackup = async ({ reason = 'manual', connection = mongoose.connectio
     }
 
     pruneBackups();
-    return { name, dir, collections: counts, bytes };
+    let offsite = false;
+    if (offsiteEnabled()) {
+      try { await uploadOffsite(dir, name); offsite = true; } catch (err) { console.error(`Off-site backup copy failed: ${err.message}`); }
+    }
+    return { name, dir, collections: counts, bytes, offsite };
   })();
 
   try {
@@ -182,6 +236,9 @@ const scheduleBackups = (logger = console) => {
 };
 
 module.exports = {
+  listOffsite,
+  downloadOffsite,
+  offsiteEnabled,
   BACKUP_DIR,
   BACKUP_KEEP,
   createBackup,

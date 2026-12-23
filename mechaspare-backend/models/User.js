@@ -13,7 +13,7 @@ const userSchema = new mongoose.Schema({
     required: [true, 'Email is required'],
     unique: true,
     lowercase: true,
-    match: [/^\w+([.-]?\w+)*@\w+([.-]?\w+)*(\.\w{2,3})+$/, 'Please enter a valid email']
+    match: [/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/, 'Please enter a valid email']
   },
   password: {
     type: String,
@@ -39,6 +39,12 @@ const userSchema = new mongoose.Schema({
     type: Boolean,
     default: false
   },
+  // Confirmed with a texted code (routes/phone.js). Reset when the number changes.
+  phoneVerified: {
+    type: Boolean,
+    default: false
+  },
+  phoneVerifiedAt: Date,
   verificationToken: String,
   resetPasswordToken: String,
   resetPasswordExpire: Date,
@@ -62,6 +68,27 @@ const userSchema = new mongoose.Schema({
     address: String,
     city: String,
     province: String
+  },
+  // Places the customer books from often (Home, Work...).
+  savedPlaces: [{
+    label: { type: String, trim: true, maxlength: 30, required: true },
+    address: { type: String, trim: true, maxlength: 200 },
+    city: String,
+    province: String,
+    coordinates: { type: [Number], validate: (v) => Array.isArray(v) && v.length === 2 } // [lat, lng]
+  }],
+  // Mechanics this customer liked; their offers are marked and listed first.
+  favoriteMechanics: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Mechanic' }],
+  // Invite friends: each side gets credit when the new customer finishes their first job or order.
+  referralCode: { type: String, unique: true, sparse: true, uppercase: true },
+  referredBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+  referralRewarded: { type: Boolean, default: false },
+  // MechaSpare credit in PKR, spent on parts orders.
+  credit: { type: Number, default: 0, min: 0 },
+  // How mechanics rated this customer (average of ServiceRequest.rating.mechanicRating).
+  customerRating: {
+    average: { type: Number, default: 0 },
+    count: { type: Number, default: 0 }
   },
   preferences: {
     notifications: {

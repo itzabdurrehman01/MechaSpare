@@ -250,3 +250,12 @@
 .site-header.is-over-hero .profile-dropdown .dropdown-toggle,
 .site-header.is-over-hero .profile-dropdown .user-name,
 .site-header.is-over-hero .profile-dropdown .chevron-icon { color: rgba(243, 241, 236, 0.9); }
+
+.site-header__lang {
+  width: auto;
+  padding: 0 0.6rem;
+  font-weight: 700;
+  font-size: 0.9rem;
+  &[lang='ur'] { font-family: 'Noto Nastaliq Urdu', serif; font-size: 0.95rem; line-height: 1; }
+}
+

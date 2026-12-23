@@ -131,3 +131,13 @@ mechaspare-backend/secrets/
 
 # The website's static files are source, not build output (the Gatsby rule above).
 !mechaspare-frontend/public/
+
+# Private uploads (mechanic ID documents)
+mechaspare-backend/private_uploads/
+
+# Any env file except the examples
+.env
+.env.*
+**/.env
+**/.env.*
+!**/.env.example

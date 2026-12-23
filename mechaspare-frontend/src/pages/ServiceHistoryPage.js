@@ -7,6 +7,9 @@ import Button from '../components/UI/Button';
 import SkeletonLoader from '../components/UI/SkeletonLoader';
 import { accountService } from '../services/accountService';
 import { orderService } from '../services/orderService';
+import { paymentService } from '../services/paymentService';
+import { useToast } from '../contexts/ToastContext';
+import ReportProblem from '../components/UI/ReportProblem';
 import './ServiceHistoryPage.scss';
 
 const pkr = (n) => `PKR ${Math.round(Number(n) || 0).toLocaleString('en-PK')}`;
@@ -19,6 +22,7 @@ const ServiceHistoryPage = () => {
   const [tab, setTab] = useState(searchParams.get('tab') === 'orders' ? 'orders' : 'jobs');
   const [jobs, setJobs] = useState(null);
   const [orders, setOrders] = useState(null);
+  const { showToast } = useToast();
   const [error, setError] = useState('');
 
   useEffect(() => {
@@ -87,10 +91,31 @@ const ServiceHistoryPage = () => {
               <div className="hist-item__main">
                 <strong>{(o.items || []).map((i) => `${i.name}${i.quantity > 1 ? ` x${i.quantity}` : ''}`).join(', ')}</strong>
                 <span>Order {String(o._id).slice(-6).toUpperCase()}, {date(o.createdAt)}, {o.shippingAddress?.city}</span>
+                <span className="hist-item__pay">
+                  {o.paymentStatus === 'paid' ? (o.paymentMethod === 'cod' ? 'Paid on delivery' : 'Paid online')
+                    : o.paymentStatus === 'refunded' ? 'Refunded'
+                    : o.paymentMethod && o.paymentMethod !== 'cod' ? 'Waiting for payment' : 'Pay on delivery'}
+                </span>
+                {(() => {
+                  const status = o.orderStatus || o.status || 'pending';
+                  const unpaidOnline = o.paymentMethod && o.paymentMethod !== 'cod' && o.paymentStatus !== 'paid' && status === 'pending';
+                  const canFit = o.fitting?.requested && !o.fitting?.serviceRequest && status !== 'cancelled';
+                  return (
+                    <span className="hist-item__actions">
+                      {unpaidOnline && (
+                        <button type="button" className="hist-item__btn" onClick={() => paymentService.payOnline({ kind: 'order', ref: o._id, provider: o.paymentMethod }).catch((e) => showToast(e.message, 'error'))}>
+                          Pay now
+                        </button>
+                      )}
+                      {canFit && <Link className="hist-item__btn" to={`/request-service?fit=${o._id}`}>Book fitting</Link>}
+                      <ReportProblem kind="order" refId={o._id} />
+                    </span>
+                  );
+                })()}
               </div>
               <div className="hist-item__end">
                 <strong>{pkr(o.total)}</strong>
-                <span className={`status-badge status-${o.status || 'pending'}`}>{label(o.status || 'pending')}</span>
+                <span className={`status-badge status-${o.orderStatus || o.status || 'pending'}`}>{label(o.orderStatus || o.status || 'pending')}</span>
               </div>
             </div>
           </li>

@@ -17,6 +17,8 @@ class ErrorBoundary extends React.Component {
   }
 
   componentDidCatch(error, errorInfo) {
+    // Report to Sentry when it's set up (see src/index.js).
+    window.__sentry?.captureException?.(error, { extra: { componentStack: errorInfo?.componentStack } });
     // Log error details for debugging
     console.error('ErrorBoundary caught an error:', error, errorInfo);
     

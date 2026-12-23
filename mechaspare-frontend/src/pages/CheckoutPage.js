@@ -1,10 +1,13 @@
 // src/pages/CheckoutPage.js
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useCartStore } from '../stores/cartStore';
 import { useToast } from '../contexts/ToastContext';
 import { orderService } from '../services/orderService';
+import { paymentService } from '../services/paymentService';
+import api from '../services/apiService';
+import useAuth from '../hooks/useAuth';
 import Button from '../components/UI/Button';
 import InputField from '../components/UI/InputField';
 import { Lock } from 'lucide-react';
@@ -18,6 +21,11 @@ const CheckoutPage = () => {
     const navigate = useNavigate();
     const { showToast } = useToast();
     const [isLoading, setIsLoading] = useState(false);
+    const [payMethod, setPayMethod] = useState('cod');
+    const [fitting, setFitting] = useState(false);
+    const [onlineMethods, setOnlineMethods] = useState([]);
+    useEffect(() => { paymentService.methods().then(setOnlineMethods); }, []);
+    const payingOnline = payMethod !== 'cod';
     const [formData, setFormData] = useState({
         province: '',
         fullName: '',
@@ -26,9 +34,36 @@ const CheckoutPage = () => {
         phone: ''
     });
 
+    const { user } = useAuth();
+    const [pricing, setPricing] = useState({ shippingFee: 500, freeShippingOver: 0 });
+    const [credit, setCredit] = useState(0);
+    const [useCredit, setUseCredit] = useState(false);
+    const [promoInput, setPromoInput] = useState('');
+    const [promo, setPromo] = useState(null); // { code, discount }
+    const [promoError, setPromoError] = useState('');
+    useEffect(() => {
+        api.get('/settings/public').then((r) => setPricing(r.data)).catch(() => {});
+        if (user?.role === 'customer') api.get('/users/referral').then((r) => setCredit(r.data.credit || 0)).catch(() => {});
+    }, [user]);
+
     const subtotal = items.reduce((total, item) => total + ((item.price || 0) * (item.quantity || 1)), 0);
-    const shipping = subtotal > 0 ? 500 : 0;
-    const total = subtotal + shipping;
+    const shipping = subtotal > 0 && !(pricing.freeShippingOver > 0 && subtotal >= pricing.freeShippingOver) ? pricing.shippingFee : 0;
+    const promoOff = promo ? Math.min(promo.discount, subtotal) : 0;
+    const creditOff = useCredit ? Math.min(credit, subtotal + shipping - promoOff) : 0;
+    const total = Math.max(0, subtotal + shipping - promoOff - creditOff);
+
+    const applyPromo = async (e) => {
+        e?.preventDefault?.();
+        setPromoError('');
+        if (!promoInput.trim()) return;
+        try {
+            const { data } = await api.post('/promos/check', { code: promoInput.trim(), subtotal });
+            setPromo(data);
+        } catch (err) {
+            setPromo(null);
+            setPromoError(err.response?.data?.message || 'That code isn’t valid');
+        }
+    };
 
     const handleInputChange = (e) => {
         const { name, value } = e.target;
@@ -69,14 +104,22 @@ const CheckoutPage = () => {
             const orderData = {
                 items: orderItems,
                 shippingAddress,
-                notes: 'Payment method: Cash on delivery'
+                paymentMethod: total === 0 ? 'cod' : payMethod,
+                fitting,
+                promoCode: promo?.code,
+                useCredit: creditOff > 0
             };
 
             // Create order
-            await orderService.createOrder(orderData);
-            
-            showToast("Order placed successfully! Thank you for your purchase.", 'success');
+            const order = await orderService.createOrder(orderData);
             await clearCart();
+
+            if (payingOnline && order.total > 0) {
+                // Stock is held for an hour while they pay.
+                await paymentService.payOnline({ kind: 'order', ref: order._id, provider: payMethod });
+                return;
+            }
+            showToast("Order placed successfully! Thank you for your purchase.", 'success');
             
             // Redirect to order confirmation or history
             setTimeout(() => {
@@ -143,12 +186,35 @@ const CheckoutPage = () => {
                         />
                     </section>
                      <section>
+                        <h2>Fitting</h2>
+                        <label className="fitting-option">
+                            <input type="checkbox" checked={fitting} onChange={(e) => setFitting(e.target.checked)} />
+                            <span>
+                                <strong>Get it fitted by a mechanic</strong>
+                                <small>Once your parts arrive, book a mechanic in one tap from your orders. You agree the fitting price with them, like any job.</small>
+                            </span>
+                        </label>
+                    </section>
+                     <section>
                         <h2>Payment</h2>
-                        <div className="payment-option payment-option--selected">
-                            <strong>Cash on delivery</strong>
-                            <span>Pay PKR {total.toLocaleString()} in cash when your parts arrive. No card details needed.</span>
+                        <div className="payment-options" role="radiogroup" aria-label="Payment method">
+                            {[{ id: 'cod', label: 'Cash on delivery', note: `Pay PKR ${total.toLocaleString()} in cash when your parts arrive.` },
+                              ...onlineMethods.map((m) => ({ id: m.id, label: m.label, note: m.id === 'sandbox' ? 'Development only: no real money moves.' : 'Pay now on a secure page. We ship as soon as it’s paid.' }))
+                            ].map((m) => (
+                                <button
+                                    key={m.id}
+                                    type="button"
+                                    role="radio"
+                                    aria-checked={payMethod === m.id}
+                                    className={`payment-option ${payMethod === m.id ? 'payment-option--selected' : ''}`}
+                                    onClick={() => setPayMethod(m.id)}
+                                >
+                                    <strong>{m.label}</strong>
+                                    <span>{m.note}</span>
+                                </button>
+                            ))}
                         </div>
-                        <p className="secure-checkout-info"><Lock size={14}/> Your order is confirmed now; you only pay on delivery.</p>
+                        <p className="secure-checkout-info"><Lock size={14}/> {payingOnline ? 'You’ll pay on the provider’s secure page and come straight back.' : 'Your order is confirmed now; you only pay on delivery.'}</p>
                     </section>
                 </form>
                 <div className="order-summary">
@@ -165,7 +231,20 @@ const CheckoutPage = () => {
                         ))}
                     </div>
                     <div className="summary-row"><span>Subtotal</span><span>PKR {subtotal.toLocaleString()}</span></div>
-                    <div className="summary-row"><span>Shipping</span><span>PKR {shipping.toLocaleString()}</span></div>
+                    <form className="promo-box" onSubmit={applyPromo}>
+                        <input aria-label="Promo code" placeholder="Promo code" value={promoInput} maxLength={20} onChange={(e) => { setPromoInput(e.target.value.toUpperCase()); setPromoError(''); }} />
+                        <button type="submit">{promo ? 'Applied' : 'Apply'}</button>
+                    </form>
+                    {promoError && <p className="promo-box__error" role="alert">{promoError}</p>}
+                    {promo && <div className="summary-row summary-row--saving"><span>Code {promo.code}</span><span>− PKR {promoOff.toLocaleString()}</span></div>}
+                    {credit > 0 && (
+                        <label className="credit-toggle">
+                            <input type="checkbox" checked={useCredit} onChange={(e) => setUseCredit(e.target.checked)} />
+                            <span>Use my credit (PKR {credit.toLocaleString()})</span>
+                        </label>
+                    )}
+                    {creditOff > 0 && <div className="summary-row summary-row--saving"><span>Credit</span><span>− PKR {creditOff.toLocaleString()}</span></div>}
+                    <div className="summary-row"><span>Shipping</span><span>{shipping ? `PKR ${shipping.toLocaleString()}` : 'Free'}</span></div>
                     <div className="summary-total"><span>Total</span><strong>PKR {total.toLocaleString()}</strong></div>
                     <Button 
                         fullWidth 
@@ -174,7 +253,7 @@ const CheckoutPage = () => {
                         disabled={isLoading || items.length === 0}
                         loading={isLoading}
                     >
-                        {isLoading ? 'Placing Order...' : 'Place Order'}
+                        {isLoading ? (payingOnline ? 'Opening payment…' : 'Placing order…') : payingOnline ? `Pay PKR ${total.toLocaleString()}` : 'Place order'}
                     </Button>
                 </div>
             </div>

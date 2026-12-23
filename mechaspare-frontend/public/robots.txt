@@ -1,4 +1,9 @@
-# https://www.robotstxt.org/robotstxt.html
 User-agent: *
-Disallow:
-Sitemap: /sitemap.xml
+Disallow: /admin
+Disallow: /mechanic/
+Disallow: /checkout
+Disallow: /cart
+Disallow: /history
+Disallow: /settings
+Disallow: /track/
+Sitemap: https://mechaspare.pk/sitemap.xml
