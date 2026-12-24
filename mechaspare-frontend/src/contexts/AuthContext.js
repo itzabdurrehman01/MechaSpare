@@ -34,9 +34,9 @@ export const AuthProvider = ({ children }) => {
     setLoading(false);
   }, []);
 
-  const login = async (email, password, role) => {
+  const login = async (email, password, role, code) => {
     try {
-      const data = await authService.login(email, password, role);
+      const data = await authService.login(email, password, role, code);
       
       if (!data || !data.user || !data.token) {
         throw new Error('Invalid response from server');

@@ -57,6 +57,20 @@ The GitHub Actions workflow `.github/workflows/mobile-build.yml` builds both app
 cloud on every push that touches the website or app (or manually from the *Actions* tab):
 an Android APK and an iOS Simulator build, downloadable as artifacts.
 
+## Signed builds
+
+Android only updates an installed app when the new one is signed with the same key.
+Make the key once, on your own computer (needs Git for Windows and the GitHub CLI, signed in):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File mechaspare-mobile\scripts\make-signing-key.ps1
+```
+
+It saves the key and its password in `Documents\MechaSpare signing key` and gives a copy to
+GitHub Actions as repository secrets. **Keep that folder safe and private, and copy it to a USB
+drive.** If it's lost, people have to uninstall the app before they can update.
+From then on *Mobile build* makes signed builds with a rising version number.
+
 ## Push notifications
 
 The apps use the same notifications as the website. They stay off until each

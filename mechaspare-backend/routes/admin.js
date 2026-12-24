@@ -9,7 +9,13 @@ const SparePart = require('../models/SparePart');
 const Order = require('../models/Order');
 const cacheService = require('../services/cacheService');
 const elasticsearchService = require('../services/elasticsearchService');
-const { createBackup, listBackups, BACKUP_KEEP } = require('../utils/backup');
+const rateLimit = require('express-rate-limit');
+const { Readable } = require('stream');
+const { pipeline } = require('stream/promises');
+const { createBackup, listBackups, offsiteEnabled, BACKUP_KEEP } = require('../utils/backup');
+const { tarFolder } = require('../utils/tar');
+const Settings = require('../models/Settings');
+const downloadLimiter = rateLimit({ windowMs: 60 * 60_000, max: 10, standardHeaders: true, legacyHeaders: false, message: { message: 'Too many downloads. Please try again later.' } });
 const push = require('../services/pushService');
 
 const router = express.Router();
@@ -579,6 +585,23 @@ router.post('/system/cache/clear', asyncHandler(async (req, res) => {
   res.json({ message: 'Cache cleared successfully' });
 }));
 
+// @route   PATCH /api/admin/spare-parts/:id  { price, stock, isActive }
+// @desc    Change only what is sent, so a sale made meanwhile isn't overwritten by old details
+router.patch('/spare-parts/:id([0-9a-fA-F]{24})', [
+  body('price').optional().isFloat({ min: 1, max: 10_000_000 }).withMessage('Enter a price in rupees'),
+  body('stock').optional().isInt({ min: 0, max: 100_000 }).withMessage('Stock must be a whole number'),
+  body('isActive').optional().isBoolean()
+], validate, asyncHandler(async (req, res) => {
+  const update = {};
+  if (req.body.price !== undefined) update.price = Number(req.body.price);
+  if (req.body.stock !== undefined) update.stock = Number(req.body.stock);
+  if (req.body.isActive !== undefined) update.isActive = req.body.isActive === true || req.body.isActive === 'true';
+  const sparePart = await SparePart.findByIdAndUpdate(req.params.id, { $set: update }, { returnDocument: 'after', runValidators: true });
+  if (!sparePart) return res.status(404).json({ message: 'Part not found' });
+  require('../middleware/cacheResponse').clearPartsCache();
+  return res.json({ sparePart });
+}));
+
 // @route   GET /api/admin/backups
 // @desc    Database backups on the server, newest first
 router.get('/backups', asyncHandler(async (req, res) => {
@@ -587,8 +610,23 @@ router.get('/backups', asyncHandler(async (req, res) => {
     backups,
     keep: BACKUP_KEEP,
     enabled: process.env.BACKUP_ENABLED !== 'false',
-    schedule: process.env.BACKUP_CRON || '0 3 * * *'
+    schedule: process.env.BACKUP_CRON || '0 3 * * *',
+    offsite: offsiteEnabled(),
+    lastDownloadAt: (await Settings.current()).lastBackupDownloadAt || null
   });
+}));
+
+// @route   POST /api/admin/backups/download  { password }
+// @desc    A fresh backup as one file to keep on your own computer. It holds
+//          everyone's data, so the password is asked again.
+router.post('/backups/download', downloadLimiter, [body('password').isString().notEmpty().withMessage('Enter your password')], validate, asyncHandler(async (req, res) => {
+  const admin = await User.findById(req.user._id).select('+password');
+  if (!admin || !(await admin.comparePassword(req.body.password))) return res.status(400).json({ message: 'That password is not correct' });
+  const b = await createBackup({ reason: 'download' });
+  res.set({ 'Content-Type': 'application/x-tar', 'Content-Disposition': `attachment; filename="${b.name}.tar"`, 'Cache-Control': 'no-store', 'Content-Encoding': 'identity' });
+  await pipeline(Readable.from(tarFolder(b.dir)), res);
+  await Settings.updateOne({ key: 'platform' }, { $set: { lastBackupDownloadAt: new Date() } });
+  Settings.clearCache();
 }));
 
 // @route   POST /api/admin/backups
@@ -604,7 +642,6 @@ router.post('/backups', asyncHandler(async (req, res) => {
 // ---------------------------------------------------------------------------
 // Platform settings
 // ---------------------------------------------------------------------------
-const Settings = require('../models/Settings');
 const SETTING_RULES = {
   commissionPercent: [0, 50], shippingFee: [0, 10000], freeShippingOver: [0, 1000000], referralReward: [0, 5000], minCustomerOffer: [0, 100000]
 };

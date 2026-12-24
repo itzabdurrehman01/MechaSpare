@@ -106,14 +106,15 @@ const userSchema = new mongoose.Schema({
     type: String,
     select: false
   },
-  twoFactorBackupCodes: [{
-    code: String,
-    used: { type: Boolean, default: false }
-  }],
-  twoFactorRecoveryCodes: [{
-    code: String,
-    used: { type: Boolean, default: false }
-  }],
+  // Stored as hashes; each works once.
+  twoFactorBackupCodes: {
+    type: [{ code: String, used: { type: Boolean, default: false } }],
+    default: undefined,
+    select: false
+  },
+  twoFactorLastStep: { type: Number, select: false }, // so a code can't be used twice
+  twoFactorFails: { type: Number, select: false },
+  twoFactorLockedUntil: { type: Date, select: false },
   stripeCustomerId: String,
   subscription: {
     status: { type: String, enum: ['active', 'inactive', 'cancelled'], default: 'inactive' },
@@ -161,6 +162,7 @@ userSchema.methods.toJSON = function() {
   delete userObject.verificationToken;
   delete userObject.resetPasswordToken;
   delete userObject.resetPasswordExpire;
+  ['twoFactorSecret', 'twoFactorBackupCodes', 'twoFactorLastStep', 'twoFactorFails', 'twoFactorLockedUntil'].forEach((k) => delete userObject[k]);
   return userObject;
 };
 

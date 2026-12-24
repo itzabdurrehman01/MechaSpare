@@ -527,6 +527,7 @@ router.get('/earnings', verifyToken, authorize('mechanic'), asyncHandler(async (
 
   res.json({
     earnings: mechanic.earnings,
+    payout: await require('../utils/payouts').balanceFor(mechanic._id),
     totalJobs: mechanic.totalJobs,
     completedJobs: mechanic.completedJobs,
     todayEarnings: todayStats[0]?.totalEarnings || 0,

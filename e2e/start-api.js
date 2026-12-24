@@ -16,6 +16,7 @@ Object.assign(process.env, {
   FRONTEND_URL: WEB_URL,
   JWT_SECRET: 'browser-tests-only-not-used-anywhere-else',
   BACKUP_ENABLED: 'false',
+  BACKUP_DIR: path.join(__dirname, '.site', 'backups'), // never beside your real ones
 });
 // Without keys the API would generate some and save them in mechaspare-backend/.env.
 const keys = require(path.join(backend, 'node_modules', 'web-push')).generateVAPIDKeys();

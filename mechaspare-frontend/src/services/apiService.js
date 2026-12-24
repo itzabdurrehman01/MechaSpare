@@ -29,7 +29,11 @@ api.interceptors.response.use(
     // Return successful responses as-is
     return response;
   },
-  (error) => {
+  async (error) => {
+    // A failed download carries its message as a file; turn it back into JSON.
+    if (typeof Blob !== 'undefined' && error.response?.data instanceof Blob) {
+      try { error.response.data = JSON.parse(await error.response.data.text()); } catch { error.response.data = null; }
+    }
     // Handle network errors
     if (!error.response) {
       if (error.code === 'ECONNABORTED' || error.message.includes('timeout')) {
@@ -59,7 +63,7 @@ api.interceptors.response.use(
       if (!isLoginCall && !onSignInPage) {
         window.location.href = '/auth?redirect=' + encodeURIComponent(window.location.pathname);
       }
-      return Promise.reject(new Error(data?.message || 'Session expired. Please login again.'));
+      return Promise.reject(Object.assign(new Error(data?.message || 'Session expired. Please login again.'), { twoFactorRequired: !!data?.twoFactorRequired }));
     }
 
     // Handle forbidden errors

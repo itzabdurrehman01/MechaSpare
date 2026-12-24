@@ -21,3 +21,5 @@
 }
 
 .transaction-amount.credit { color: var(--status-success); }
+.balance-note { margin: 0.8rem 0 0; color: rgba(238, 242, 245, 0.78); font-size: 0.9rem; line-height: 1.5; }
+.balance-widget .btn__text { display: inline-flex; align-items: center; gap: 0.5rem; }

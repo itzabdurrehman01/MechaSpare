@@ -52,6 +52,7 @@ const promoRoutes = require('./routes/promos');
 const disputeRoutes = require('./routes/disputes');
 const callRoutes = require('./routes/calls');
 const partImageRoutes = require('./routes/partImages');
+const errorAlerts = require('./services/errorAlerts');
 const path = require('path');
 
 // Import error handler
@@ -244,6 +245,7 @@ mongoose.connection.on('disconnected', () => {
 
 // Routes
 app.use('/api/auth/phone', phoneRoutes);
+app.use('/api/auth/two-factor', require('./routes/twoFactor'));
 app.use('/api/auth', authRoutes);
 app.use('/api/users', userRoutes);
 app.use('/api/mechanics', mechanicRoutes);
@@ -271,6 +273,8 @@ app.get('/api/settings/public', async (req, res, next) => {
   } catch (err) { next(err); }
 });
 app.use('/api/disputes', disputeRoutes);
+app.use('/api/payouts', require('./routes/payouts'));
+app.use('/api/errors', require('./routes/errors'));
 app.use('/api/calls', callRoutes);
 app.use('/api/spare-parts', partImageRoutes);
 
@@ -390,9 +394,11 @@ module.exports = { app, server, io };
 // Global error safety nets
 process.on('unhandledRejection', (reason) => {
   logger.error('Unhandled Promise Rejection:', reason);
+  errorAlerts.report({ message: reason?.message || String(reason), where: 'Background task', stack: reason?.stack });
 });
 
 process.on('uncaughtException', (err) => {
   logger.error('Uncaught Exception:', err);
+  errorAlerts.report({ message: err.message, where: 'Background task', stack: err.stack });
 });
 

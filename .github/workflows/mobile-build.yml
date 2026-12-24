@@ -1,5 +1,5 @@
 # Builds the MechaSpare mobile apps in the cloud.
-#  - Android: debug APK (artifact "mechaspare-android-apk")
+#  - Android: APK (artifact "mechaspare-android-apk"), signed when the signing key is set up
 #  - iOS: Simulator build on Apple hardware (artifact "mechaspare-ios-simulator-app"),
 #    which proves the iOS project compiles without needing a Mac locally.
 # Runs on pushes that touch the website or the mobile app, or manually (Actions tab).
@@ -45,13 +45,30 @@ jobs:
         run: npm run build:web && npx cap sync android
       - name: Build APK
         working-directory: mechaspare-mobile/android
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          APP_VERSION_CODE: ${{ github.run_number }}
+          APP_VERSION_NAME: 1.0.${{ github.run_number }}
         run: |
           chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon
+          mkdir -p "$RUNNER_TEMP/out"
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            export ANDROID_KEYSTORE_FILE="$RUNNER_TEMP/mechaspare.p12"
+            echo "$KEYSTORE_BASE64" | base64 -d > "$ANDROID_KEYSTORE_FILE"
+            ./gradlew assembleRelease --no-daemon
+            rm -f "$ANDROID_KEYSTORE_FILE"
+            cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/out/app-debug.apk" # same name, so the download steps don't change
+            $(ls "$ANDROID_HOME"/build-tools/*/apksigner | tail -1) verify --print-certs "$RUNNER_TEMP/out/app-debug.apk"
+          else
+            echo "::notice::No signing key yet, so this is a test build. See Signed builds in mechaspare-mobile/README.md."
+            ./gradlew assembleDebug --no-daemon
+            cp app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/out/app-debug.apk"
+          fi
       - uses: actions/upload-artifact@v7
         with:
           name: mechaspare-android-apk
-          path: mechaspare-mobile/android/app/build/outputs/apk/debug/app-debug.apk
+          path: ${{ runner.temp }}/out/app-debug.apk
 
   ios:
     runs-on: macos-latest

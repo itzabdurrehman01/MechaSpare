@@ -82,7 +82,7 @@ const MechanicEarningsPage = () => {
                 // Process Pending Payout
                 setStats(prev => ({
                     ...prev,
-                    pendingPayout: earnings.earnings?.pending || 0,
+                    pendingPayout: earnings.payout?.available || 0,
                     totalEarned: earnings.earnings?.total || 0
                 }));
 
@@ -176,7 +176,7 @@ const MechanicEarningsPage = () => {
                 </div>
                  <div className="stat-card">
                     <div className="icon-wrapper"><DollarSign/></div>
-                    <div><h4>Waiting to be paid out</h4><p>PKR {stats.pendingPayout.toLocaleString()}</p></div>
+                    <div><h4>Ready to be paid out</h4><p>PKR {stats.pendingPayout.toLocaleString()}</p></div>
                 </div>
             </div>
 

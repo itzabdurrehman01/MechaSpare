@@ -12,6 +12,7 @@ export const SITE = {
   supportPhone: PHONE,
   supportPhoneHref: PHONE && `tel:+${digits(PHONE)}`,
   whatsappHref: WHATSAPP && `https://wa.me/${digits(WHATSAPP)}`,
+  androidApp: 'https://github.com/itzabdurrehman01/MechaSpare/releases/download/android-v1.0/MechaSpare-android.apk',
   city: 'Islamabad, Pakistan',
   hours: 'Every day, 8am to 10pm',
 };

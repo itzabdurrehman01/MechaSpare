@@ -8,13 +8,15 @@ import { supportService } from '../services/supportService';
 const total = (d) => d.pagination?.total ?? 0;
 
 export const useAdminStore = create((set) => ({
-  counts: null, // { mechanics, orders, problems, support, lowStock }; a number is null if it couldn't be loaded
+  counts: null, // { mechanics, orders, problems, support, payouts, errors, lowStock }; a number is null if it couldn't be loaded
   refresh: async () => {
     const jobs = {
       mechanics: adminService.getMechanics({ status: 'pending', limit: 1 }).then(total),
       orders: Promise.all(['pending', 'processing'].map((status) => adminService.getOrders({ status, limit: 1 }).then(total))).then(([a, b]) => a + b),
       problems: api.get('/disputes', { params: { status: 'open' } }).then((r) => r.data.disputes.length),
       support: supportService.all('open').then((t) => t.length),
+      payouts: api.get('/payouts').then((r) => r.data.waiting),
+      errors: api.get('/errors').then((r) => r.data.open),
       lowStock: adminService.getParts({ status: 'low-stock', limit: 1 }).then(total),
     };
     const keys = Object.keys(jobs);

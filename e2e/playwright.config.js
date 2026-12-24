@@ -22,7 +22,7 @@ module.exports = defineConfig({
     {
       command: `npx vite build && npx vite preview --port ${WEB_PORT}`,
       cwd: path.join(__dirname, '..', 'mechaspare-frontend'),
-      env: { BUILD_PATH: path.join(__dirname, '.site'), REACT_APP_API_BASE_URL: API_URL },
+      env: { BUILD_PATH: path.join(__dirname, '.site', String(WEB_PORT)), REACT_APP_API_BASE_URL: API_URL },
       url: WEB_URL,
       reuseExistingServer: false,
       timeout: 180_000,

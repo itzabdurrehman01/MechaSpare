@@ -100,6 +100,7 @@ const settle = async ({ reference, paid, providerRef, amount, reason, event = 'r
     } else {
       payment.status = 'paid';
       payment.paidAt = new Date();
+      if (payment.kind === 'service') payment.feePercent = (await require('../../models/Settings').current()).commissionPercent || 0;
       if (providerRef) payment.providerRef = providerRef;
     }
   } else {

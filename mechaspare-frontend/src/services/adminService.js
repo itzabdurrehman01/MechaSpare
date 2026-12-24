@@ -28,6 +28,11 @@ export const adminService = {
   getParts: ({ status, search, page = 1, limit = 50 } = {}) =>
     call(() => api.get('/admin/spare-parts', { params: { status, search: search || undefined, page, limit } }), null, 'Failed to load parts'),
 
+  updatePart: (partId, changes) =>
+    call(() => api.patch(`/admin/spare-parts/${partId}`, changes), (d) => d.sparePart, 'Could not save the part'),
+  createPart: (part) =>
+    call(() => api.post('/spare-parts', part), (d) => d.sparePart, 'Could not add the part'),
+
   uploadPartImage: (partId, file) => {
     const form = new FormData();
     form.append('image', file);

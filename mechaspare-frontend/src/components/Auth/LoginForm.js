@@ -15,6 +15,9 @@ const LoginForm = ({ adminOnly = false }) => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [role, setRole] = useState(adminOnly ? 'admin' : 'customer');
+  // Admins with two-step sign-in are asked for a code after the password.
+  const [askCode, setAskCode] = useState(false);
+  const [code, setCode] = useState('');
   const [isLoading, setIsLoading] = useState(false);
 
   const { login } = useAuth();
@@ -38,7 +41,7 @@ const LoginForm = ({ adminOnly = false }) => {
     setIsLoading(true);
 
     try {
-      const data = await login(email.trim(), password, role);
+      const data = await login(email.trim(), password, role, askCode ? code.trim() : undefined);
       
       if (data && data.user) {
         showToast('Login successful!', 'success');
@@ -59,8 +62,9 @@ const LoginForm = ({ adminOnly = false }) => {
         throw new Error('Invalid response from server');
       }
     } catch (err) {
-      const errorMessage = err.message || 'Login failed. Please try again.';
-      showToast(errorMessage, 'error');
+      if (err.twoFactorRequired && !askCode) { setAskCode(true); return; }
+      setCode('');
+      showToast(err.message || 'Login failed. Please try again.', 'error');
     } finally {
       setIsLoading(false);
     }
@@ -80,8 +84,14 @@ const LoginForm = ({ adminOnly = false }) => {
         </div>
       </div>
       )}
-      <InputField label={t('Email')} type="email" autoComplete="email" name="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
+      <InputField label={t('Email')} type="email" autoComplete="email" name="email" value={email} onChange={(e) => { setEmail(e.target.value); setAskCode(false); }} required />
       <InputField label={t('Password')} type="password" autoComplete="current-password" name="password" value={password} onChange={(e) => setPassword(e.target.value)} required />
+      {askCode && (
+        <div className="auth-form__code">
+          <InputField label="Code from your authenticator app" name="code" autoComplete="one-time-code" maxLength={12} autoFocus value={code} onChange={(e) => setCode(e.target.value)} required />
+          <p className="auth-form__note">Lost your phone? Enter one of your backup codes instead.</p>
+        </div>
+      )}
       <Button type="submit" variant="primary" fullWidth disabled={isLoading}>
         {isLoading ? 'Logging in…' : t('Log in')}
       </Button>

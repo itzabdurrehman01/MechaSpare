@@ -20,6 +20,7 @@ import './i18n';
 import './assets/styles/index.scss';
 import { setupNativeApp } from './native';
 import { useThemeStore } from './stores/themeStore';
+import { watchForCrashes } from './services/errorReports';
 
 // Crash reporting (Sentry), only when REACT_APP_SENTRY_DSN is set at build time.
 if (process.env.REACT_APP_SENTRY_DSN) {
@@ -39,6 +40,8 @@ setupNativeApp({
   getTheme: () => useThemeStore.getState().theme,
   subscribeTheme: (fn) => useThemeStore.subscribe((state) => fn(state.theme)),
 });
+
+watchForCrashes();
 
 function initAnalytics() {
   const id = process.env.REACT_APP_GA_ID;

@@ -8,6 +8,7 @@ const User = require('../models/User');
 const Mechanic = require('../models/Mechanic');
 const crypto = require('crypto');
 const mailer = require('../services/mailer');
+const twoFactor = require('../services/twoFactorAuthService');
 const { phoneRequired } = require('../middleware/requirePhone');
 
 const router = express.Router();
@@ -67,19 +68,18 @@ router.post('/register', registerValidation, validate, asyncHandler(async (req, 
   await user.save();
 
   // Send verification email (dev: log only if no SMTP configured)
-  if (mailer.isConfigured()) {
-    try {
-      const verifyUrl = `${process.env.FRONTEND_URL || 'http://localhost:3000'}/verify-email?token=${user.verificationToken}`;
-      await mailer.sendMail({
-        to: user.email,
-        subject: 'Verify your MechaSpare account',
-        html: `<p>Hello ${mailer.escapeHtml(user.name)},</p><p>Please verify your email by clicking <a href="${verifyUrl}">here</a>.</p>`
-      });
-    } catch (emailError) {
-      // Log but don't fail registration if email fails
-      console.error('Email sending failed:', emailError);
-    }
-  }
+  // A failed email never fails the sign-up.
+  await mailer.sendQuietly({
+    to: user.email,
+    subject: 'Confirm your MechaSpare email',
+    html: mailer.template({
+      heading: 'Welcome to MechaSpare',
+      greeting: user.name,
+      lines: ['Confirm that this is your email address, so we can reach you about your jobs and orders.'],
+      button: { label: 'Confirm my email', path: `/verify-email?token=${user.verificationToken}` },
+      footnote: 'Didn’t sign up? You can ignore this email.'
+    })
+  });
 
   // If registering as mechanic, create mechanic profile
   if (role === 'mechanic') {
@@ -149,6 +149,19 @@ router.post('/login', loginValidation, validate, asyncHandler(async (req, res) =
   // it can't be used to find out which emails have accounts.
   if (role === 'admin' && user.role !== 'admin') {
     return unauthorized(res, "This account doesn't have admin access.");
+  }
+
+  // Two-step sign-in: the password was right, now ask for the code.
+  if (user.twoFactorEnabled) {
+    if (!req.body.code) return res.status(401).json({ success: false, twoFactorRequired: true, message: 'Enter the 6-digit code from your authenticator app.' });
+    const check = await twoFactor.verify(user._id, req.body.code);
+    if (!check.ok) {
+      return res.status(401).json({
+        success: false,
+        twoFactorRequired: true,
+        message: check.locked ? 'Too many wrong codes. Try again in 15 minutes.' : 'That code didn’t match, or was already used. Wait for the next one.'
+      });
+    }
   }
 
   // Generate token
@@ -245,19 +258,18 @@ router.post('/forgot-password', [
   user.resetPasswordToken = crypto.randomBytes(24).toString('hex');
   user.resetPasswordExpire = new Date(Date.now() + 60 * 60 * 1000);
   await user.save();
-  if (mailer.isConfigured()) {
-    const resetUrl = `${process.env.FRONTEND_URL || 'http://localhost:3000'}/reset-password?token=${user.resetPasswordToken}`;
-    try {
-      await mailer.sendMail({
-        to: user.email,
-        subject: 'Reset your MechaSpare password',
-        html: `<p>Hello ${mailer.escapeHtml(user.name)},</p><p>Reset your password by clicking <a href="${resetUrl}">here</a>. Link expires in 1 hour.</p>`
-      });
-    } catch (emailError) {
-      // Same response either way, so the endpoint doesn't reveal which emails exist.
-      console.error('Password reset email failed:', emailError.message);
-    }
-  }
+  // Same response either way, so the endpoint doesn't reveal which emails exist.
+  await mailer.sendQuietly({
+    to: user.email,
+    subject: 'Reset your MechaSpare password',
+    html: mailer.template({
+      heading: 'Choose a new password',
+      greeting: user.name,
+      lines: ['Someone asked to reset the password for your MechaSpare account. Use this button within 1 hour to choose a new one.'],
+      button: { label: 'Choose a new password', path: `/reset-password?token=${user.resetPasswordToken}` },
+      footnote: 'Didn’t ask for this? Ignore this email and your password stays the same.'
+    })
+  });
   res.json({ message: 'If that email exists, a reset link was sent' });
 }));
 

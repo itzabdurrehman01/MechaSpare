@@ -28,7 +28,7 @@
   p { margin: 0.25rem 0 0; color: var(--text-secondary); font-size: 1.05rem; }
 }
 .adm-tasks {
-  list-style: none; margin: 0; padding: 0; display: grid; gap: 0.8rem; grid-template-columns: repeat(5, minmax(0, 1fr));
+  list-style: none; margin: 0; padding: 0; display: grid; gap: 0.8rem; grid-template-columns: repeat(4, minmax(0, 1fr));
   @media (max-width: 1180px) { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); }
   @media (max-width: 560px) { grid-template-columns: 1fr; }
 }
@@ -225,3 +225,15 @@ button.dispute__summary { cursor: pointer; &:hover { background: var(--bg-surfac
 }
 @media (prefers-reduced-motion: no-preference) { .adm-sheet__panel { animation: adm-up 240ms var(--ease-out); } }
 @keyframes adm-up { from { transform: translateY(40%); opacity: 0; } }
+
+// Payouts, errors and safety settings
+.adm-facts--plain dd { text-transform: none; a { color: inherit; } }
+.adm-error { h3 { overflow-wrap: anywhere; } details { min-width: 0; } summary { min-height: 32px; color: var(--text-secondary); font-size: 0.9rem; font-weight: 600; cursor: pointer; } pre { max-height: 260px; margin: 0.4rem 0 0; padding: 0.8rem; overflow: auto; border-radius: 10px; background: var(--bg-surface-secondary); font-size: 0.8rem; } }
+.admin-tool.adm-safety { gap: 0.8rem; h2 { margin: 0; } p { margin: 0; } .adm-reason { justify-items: start; } .adm-field { width: min(100%, 340px); } }
+.adm-on { display: inline-flex; align-items: center; gap: 0.4rem; min-height: 44px; color: var(--status-success); font-weight: 700; }
+.adm-warn { padding: 0.7rem 0.9rem; border-inline-start: 4px solid var(--safety); border-radius: 8px; background: var(--bg-surface-secondary); font-weight: 600; }
+.adm-qr { border-radius: 12px; background: #fff; }
+.adm-codes { list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 0.5rem; width: 100%; margin: 0; padding: 0; li { padding: 0.5rem 0.7rem; border-radius: 8px; background: var(--bg-surface); font-family: Consolas, monospace; font-weight: 700; letter-spacing: 0.04em; } }
+.adm-field--wide { grid-column: 1 / -1; }
+.adm-part { .adm-part__edit, .adm-part__change { grid-column: 1 / -1; } .adm-part__change { justify-self: start; } .adm-part__hidden { display: flex; align-items: center; gap: 0.35rem; font-weight: 700; } }
+.adm-part__edit { grid-template-columns: 1fr 1fr; .adm-actions { grid-column: 1 / -1; } }

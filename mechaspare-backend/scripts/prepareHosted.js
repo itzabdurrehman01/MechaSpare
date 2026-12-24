@@ -8,6 +8,8 @@ const { execFileSync } = require('child_process');
 const mongoose = require('mongoose');
 const User = require('../models/User');
 const SparePart = require('../models/SparePart');
+const Settings = require('../models/Settings');
+const { CATALOG_2, buildSpareParts } = require('./catalog');
 
 (async () => {
   if (!process.env.MONGODB_URI) throw new Error('MONGODB_URI is not set');
@@ -17,6 +19,27 @@ const SparePart = require('../models/SparePart');
 
   if (!(await SparePart.exists({}))) {
     execFileSync(process.execPath, [path.join(__dirname, 'seedCatalog.js')], { stdio: 'inherit' });
+  }
+
+  // Give the shop newer catalogue parts once. They arrive sold out, so nobody can
+  // order something you don't have, and parts you hid later don't come back.
+  const settings = await Settings.current();
+  if ((settings.catalogVersion || 1) < 2) {
+    let added = 0;
+    for (const p of buildSpareParts().filter((x) => CATALOG_2.includes(x.partNumber))) {
+      if (await SparePart.exists({ partNumber: p.partNumber })) continue;
+      await new SparePart({ ...p, stock: 0, rating: undefined }).save();
+      added += 1;
+    }
+    await Settings.updateOne({ key: 'platform' }, { $set: { catalogVersion: 2 } });
+    if (added) console.log(`${added} new parts added, sold out until you enter their stock in the admin portal.`);
+  }
+
+  // Lost the phone and the backup codes: set RESET_TWO_FACTOR to the admin's email, restart, then remove it.
+  const reset = (process.env.RESET_TWO_FACTOR || '').trim().toLowerCase();
+  if (reset) {
+    const done = await require('../services/twoFactorAuthService').disable({ email: reset, role: 'admin' });
+    console.log(done.matchedCount ? 'Two-step sign-in turned off. Remove RESET_TWO_FACTOR now.' : 'RESET_TWO_FACTOR: no admin has that email.');
   }
 
   if (!(await User.exists({ role: 'admin' }))) {

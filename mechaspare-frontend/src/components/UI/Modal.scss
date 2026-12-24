@@ -16,19 +16,35 @@
   left: 50%;
   transform: translate(-50%, -50%);
   background-color: variables.$white-color;
-  padding: 2rem;
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100vh - 2rem);
+  max-height: calc(100dvh - 2rem);
+  padding: clamp(1.25rem, 4vw, 2rem);
   border-radius: variables.$border-radius;
   box-shadow: variables.$box-shadow;
   z-index: 1060;
   width: 90%;
   max-width: 500px;
+
+  &:focus { outline: none; }
+}
+
+// The title stays put while a long window scrolls. The side room keeps focus rings visible.
+.modal-body {
+  min-height: 0;
+  margin-inline: -0.5rem;
+  padding: 0.25rem 0.5rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .modal-header {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  border-bottom: 1px solid #dee2e6;
+  flex: none;
+  border-bottom: 1px solid var(--border-light);
   padding-bottom: 1rem;
   margin-bottom: 1rem;
 }

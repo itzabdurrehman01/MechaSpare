@@ -168,6 +168,7 @@ router.get('/:id([0-9a-fA-F]{24})', asyncHandler(async (req, res) => {
 router.post('/', sparePartValidation, validate, verifyToken, authorize('admin'), asyncHandler(async (req, res) => {
   const sparePart = new SparePart(req.body);
   await sparePart.save();
+  require('../middleware/cacheResponse').clearPartsCache();
 
   res.status(201).json({
     message: 'Spare part created successfully',

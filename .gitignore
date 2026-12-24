@@ -141,3 +141,8 @@ mechaspare-backend/private_uploads/
 **/.env
 **/.env.*
 !**/.env.example
+
+# Android signing keys
+*.p12
+*.keystore
+*.jks

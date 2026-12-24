@@ -1,5 +1,6 @@
 import React from 'react';
 import ErrorPage from '../../pages/ErrorPage';
+import { reportCrash } from '../../services/errorReports';
 
 class ErrorBoundary extends React.Component {
   constructor(props) {
@@ -19,6 +20,7 @@ class ErrorBoundary extends React.Component {
   componentDidCatch(error, errorInfo) {
     // Report to Sentry when it's set up (see src/index.js).
     window.__sentry?.captureException?.(error, { extra: { componentStack: errorInfo?.componentStack } });
+    reportCrash(error);
     // Log error details for debugging
     console.error('ErrorBoundary caught an error:', error, errorInfo);
     
@@ -26,9 +28,6 @@ class ErrorBoundary extends React.Component {
     this.setState({
       errorInfo: errorInfo
     });
-
-    // You can also log the error to an error reporting service here
-    // Example: logErrorToService(error, errorInfo);
   }
 
   handleReset = () => {

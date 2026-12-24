@@ -9,6 +9,8 @@ const settingsSchema = new mongoose.Schema({
   freeShippingOver: { type: Number, default: 0, min: 0 },             // 0 = never free
   referralReward: { type: Number, default: 300, min: 0, max: 5000 },  // credit for each side (PKR)
   minCustomerOffer: { type: Number, default: 300, min: 0 },           // lowest price a customer can offer
+  lastBackupDownloadAt: Date,
+  catalogVersion: { type: Number, default: 1 },                       // which sample parts this shop has been given
   updatedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' }
 }, { timestamps: true });
 

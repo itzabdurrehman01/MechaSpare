@@ -29,7 +29,7 @@ const RateCustomer = ({ jobId, firstName, already }) => {
   if (done) return <p className="mjob__rated">Thanks for rating {firstName}.</p>;
   const send = async () => {
     try { await api.post(`/mechanics/jobs/${jobId}/rate-customer`, { rating: stars, comment: comment.trim() || undefined }); setDone(true); }
-    catch (e) { setErr(e.response?.data?.message || 'Could not save your rating'); }
+    catch (e) { setErr(e.message || 'Could not save your rating'); }
   };
   return (
     <div className="mjob__rate">

@@ -33,6 +33,8 @@ const AdminMechanicsPage = lazy(() => import('../pages/admin/AdminMechanicsPage'
 const AdminJobsPage = lazy(() => import('../pages/admin/AdminJobsPage'));
 const AdminOrdersPage = lazy(() => import('../pages/admin/AdminOrdersPage'));
 const AdminPartsPage = lazy(() => import('../components/Admin/AdminPartsPanel'));
+const AdminPayoutsPage = lazy(() => import('../pages/admin/AdminPayoutsPage'));
+const AdminErrorsPage = lazy(() => import('../pages/admin/AdminErrorsPage'));
 const AdminSupportPage = lazy(() => import('../components/Admin/AdminSupportPanel'));
 const AdminProblemsPage = lazy(() => import('../components/Admin/AdminTools').then((m) => ({ default: m.DisputesPanel })));
 const AdminPromosPage = lazy(() => import('../components/Admin/AdminTools').then((m) => ({ default: m.PromosPanel })));
@@ -143,6 +145,8 @@ const AppRoutes = () => {
           <Route path="problems" element={<AdminProblemsPage />} />
           <Route path="support" element={<AdminSupportPage />} />
           <Route path="promos" element={<AdminPromosPage />} />
+          <Route path="payouts" element={<AdminPayoutsPage />} />
+          <Route path="errors" element={<AdminErrorsPage />} />
           <Route path="settings" element={<AdminSettingsPage />} />
           <Route path="*" element={<Navigate to="/admin" replace />} />
         </Route>

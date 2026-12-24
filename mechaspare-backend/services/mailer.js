@@ -30,4 +30,45 @@ const sendMail = async ({ to, subject, html }) => {
 // Names are typed by whoever signs up, so never put them in an email as HTML.
 const escapeHtml = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
-module.exports = { sendMail, isConfigured, escapeHtml };
+const siteUrl = () => (process.env.FRONTEND_URL || 'http://localhost:3000').split(',')[0].trim().replace(/\/$/, '');
+
+/**
+ * The MechaSpare look for every email. All text is escaped here, so pass plain text.
+ * Email apps ignore stylesheets, so the styles sit on each element.
+ */
+const template = ({ heading, greeting, lines = [], button, footnote }) => {
+  const e = escapeHtml;
+  const link = button && (button.url || `${siteUrl()}${button.path || '/'}`);
+  const p = 'margin:0 0 16px;font-size:16px;line-height:1.6;color:#3a424b;';
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta name="color-scheme" content="light"></head>
+<body style="margin:0;padding:0;background:#eff3f6;font-family:Segoe UI,Roboto,Helvetica,Arial,sans-serif;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#eff3f6;"><tr><td align="center" style="padding:32px 16px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border-radius:16px;overflow:hidden;">
+<tr><td style="background:#1c2127;padding:22px 32px;font-size:20px;font-weight:800;color:#ffffff;">Mecha<span style="color:#f2b705;">Spare</span></td></tr>
+<tr><td style="background:#f2b705;height:6px;font-size:0;line-height:0;">&nbsp;</td></tr>
+<tr><td style="padding:32px;">
+<h1 style="margin:0 0 16px;font-size:24px;line-height:1.25;color:#15191e;">${e(heading)}</h1>
+${greeting ? `<p style="${p}">Hello ${e(greeting)},</p>` : ''}
+${lines.filter(Boolean).map((l) => `<p style="${p}">${e(l)}</p>`).join('\n')}
+${button ? `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:8px 0 24px;"><tr><td style="background:#f2b705;border-radius:10px;"><a href="${e(link)}" style="display:inline-block;padding:14px 26px;font-size:16px;font-weight:700;color:#1c2127;text-decoration:none;">${e(button.label)}</a></td></tr></table>
+<p style="margin:0 0 16px;font-size:13px;line-height:1.5;color:#646c75;">If the button doesn’t work, copy this address into your browser:<br><a href="${e(link)}" style="color:#1f5eff;word-break:break-all;">${e(link)}</a></p>` : ''}
+${footnote ? `<p style="margin:0;padding-top:16px;border-top:1px solid #dbe1e6;font-size:13px;line-height:1.5;color:#646c75;">${e(footnote)}</p>` : ''}
+</td></tr></table>
+<p style="margin:18px 0 0;font-size:12px;color:#646c75;">MechaSpare. Mechanics who come to you, and spare parts across Pakistan.</p>
+</td></tr></table></body></html>`;
+};
+
+/** Send without making anyone wait. A failure shows up in the admin portal. */
+const sendQuietly = async (mail) => {
+  if (!isConfigured()) return false;
+  try {
+    await sendMail(mail);
+    return true;
+  } catch (err) {
+    console.error(`Email failed (${mail.subject}): ${err.message}`);
+    await require('./errorAlerts').report({ source: 'email', message: `Emails are not going out: ${err.message}`, where: 'Email service' });
+    return false;
+  }
+};
+
+module.exports = { sendMail, sendQuietly, template, isConfigured, escapeHtml };

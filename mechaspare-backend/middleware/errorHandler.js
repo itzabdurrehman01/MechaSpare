@@ -111,6 +111,9 @@ const errorHandler = (err, req, res, next) => {
     });
   }
 
+  // Anything that gets here is our fault: tell the admins.
+  require('../services/errorAlerts').report({ message: err.message, where: `${req.method} ${req.originalUrl.split('?')[0]}`, stack: err.stack });
+
   // Default error - Internal Server Error
   res.status(err.status || 500).json({
     success: false,

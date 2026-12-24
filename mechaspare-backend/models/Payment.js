@@ -17,6 +17,7 @@ const paymentSchema = new mongoose.Schema({
   returnOrigin: String,     // website or app address to come back to (checked against CORS origins)
   failureReason: String,
   paidAt: Date,
+  feePercent: Number,       // MechaSpare's fee when the customer paid (mechanic jobs)
   refund: {
     amount: Number,
     reason: String,

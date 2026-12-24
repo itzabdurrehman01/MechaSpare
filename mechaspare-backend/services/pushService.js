@@ -3,7 +3,8 @@
 // Notifications that reach people when MechaSpare isn't open.
 //
 //   Browsers  - Web Push with VAPID keys (VAPID_PUBLIC_KEY / VAPID_PRIVATE_KEY).
-//               In development the keys are generated once and saved to .env.
+//               Without them, development makes keys once and saves them to .env;
+//               a live server makes them once and keeps them in the database.
 //   Android   - Firebase Cloud Messaging HTTP v1. Set FCM_SERVICE_ACCOUNT to the
 //               service-account JSON file path (or the JSON itself).
 //   iPhone    - Apple Push Notification service. Set APNS_KEY (path to the .p8
@@ -51,13 +52,41 @@ const setupWebPush = () => {
     }
   }
   if (!pub || !priv) {
-    log.warn('Web Push is off: set VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY (npx web-push generate-vapid-keys).');
+    if (process.env.NODE_ENV === 'production') useDatabaseKeys();
     return;
   }
-  const subject = process.env.VAPID_SUBJECT || 'mailto:support@mechaspare.com';
+  startWebPush(pub, priv);
+};
+
+const startWebPush = (pub, priv) => {
+  // Push services want a way to reach whoever sends: an email or the website.
+  const site = (process.env.FRONTEND_URL || '').split(',')[0].trim();
+  const subject = process.env.VAPID_SUBJECT || (site.startsWith('https://') ? site : 'mailto:admin@localhost.localdomain');
   webpush.setVapidDetails(subject, pub, priv);
   vapidPublicKey = pub;
   webReady = true;
+};
+
+// The first server to start makes the keys; every later one reads the same pair,
+// because browsers that turned notifications on are tied to it.
+const useDatabaseKeys = () => {
+  const load = async () => {
+    try {
+      const ServerKey = require('../models/ServerKey');
+      await ServerKey.init(); // the unique index stops two servers making a pair each
+      let keys = await ServerKey.findOne({ name: 'web-push' }).select('+privateKey').lean();
+      if (!keys) {
+        await ServerKey.create({ name: 'web-push', ...webpush.generateVAPIDKeys() }).catch((err) => { if (err.code !== 11000) throw err; });
+        keys = await ServerKey.findOne({ name: 'web-push' }).select('+privateKey').lean();
+      }
+      startWebPush(keys.publicKey, keys.privateKey);
+      log.info('Push notifications: browsers on (keys kept in the database)');
+    } catch (err) {
+      log.warn(`Web Push is off: ${err.message}`);
+    }
+  };
+  const db = require('mongoose').connection;
+  if (db.readyState === 1) load(); else db.once('connected', load);
 };
 
 // ---------- Firebase Cloud Messaging (Android app) ----------

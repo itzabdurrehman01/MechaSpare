@@ -41,10 +41,12 @@ test.describe('accounts', () => {
     for (const [link, url, content] of [
       ['Mechanics', 'mechanics', page.getByRole('button', { name: 'Waiting' })],
       ['Jobs', 'jobs', page.getByRole('searchbox')],
+      ['Payouts', 'payouts', page.getByRole('button', { name: 'To pay' })],
       ['Orders', 'orders', page.getByRole('button', { name: 'Packing' })],
       ['Parts', 'parts', page.getByText('Add photo').first()],
       ['Promo codes', 'promos', page.getByRole('button', { name: 'Create code' })],
       ['Problems', 'problems', page.getByRole('button', { name: 'To settle' })],
+      ['Errors', 'errors', page.getByText('New ones are emailed to you.')],
       ['Support', 'support', page.getByRole('button', { name: 'In progress' })],
       ['Settings', 'settings', page.getByRole('button', { name: 'Save settings' })],
     ]) {

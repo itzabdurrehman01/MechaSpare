@@ -8,6 +8,7 @@ import { useToast } from '../../contexts/ToastContext';
 import PricePlate from '../Cards/PricePlate';
 import { useAdminStore } from '../../stores/adminStore';
 import { Empty, Skeleton, Tabs, pkr } from './AdminBits';
+import { BackupPanel, TwoStepPanel } from './AdminSafety';
 
 const css = (name, fallback) => (typeof window === 'undefined' ? fallback : getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback);
 const errMsg = (e, f) => e.response?.data?.errors?.[0]?.msg || e.response?.data?.message || f;
@@ -238,6 +239,7 @@ export const SettingsPanel = () => {
   if (values === null) return <Skeleton />;
   if (!values) return <Empty icon={SlidersHorizontal} title="Couldn’t load settings">Refresh the page to try again.</Empty>;
   return (
+    <>
     <form className="adm-settings" onSubmit={save}>
       {SETTING_GROUPS.map(([title, keys]) => (
         <section key={title} className="admin-tool">
@@ -252,5 +254,7 @@ export const SettingsPanel = () => {
       ))}
       <div className="adm-actions"><button type="submit" className="adm-btn adm-btn--main" disabled={busy}>{busy ? 'Saving…' : 'Save settings'}</button></div>
     </form>
+    <div className="adm-settings"><TwoStepPanel /><BackupPanel /></div>
+    </>
   );
 };

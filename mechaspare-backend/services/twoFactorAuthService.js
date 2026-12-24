@@ -1,271 +1,97 @@
+// services/twoFactorAuthService.js
+// Two-step sign-in for admins: a 6-digit code from an authenticator app
+// (Google Authenticator, Microsoft Authenticator...) or a one-time backup code.
+const crypto = require('crypto');
 const speakeasy = require('speakeasy');
 const QRCode = require('qrcode');
 const User = require('../models/User');
 
-class TwoFactorAuthService {
-  // Generate secret for user
-  generateSecret(user) {
-    const secret = speakeasy.generateSecret({
-      name: `MechaSpare (${user.email})`,
-      issuer: 'MechaSpare',
-      length: 32
-    });
-    
-    return {
-      secret: secret.base32,
-      qrCodeUrl: secret.otpauth_url
-    };
+const FIELDS = '+twoFactorSecret +twoFactorBackupCodes +twoFactorLastStep +twoFactorFails +twoFactorLockedUntil';
+const MAX_FAILS = 5;
+const LOCK_MS = 15 * 60_000;
+const STEP = 30;
+
+const normalise = (code) => String(code || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+const hash = (code) => crypto.createHash('sha256').update(normalise(code)).digest('hex');
+
+// 10 characters without look-alikes: about 49 bits, far too many to guess.
+const ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+const newBackupCodes = () => Array.from({ length: 8 }, () => {
+  const s = Array.from({ length: 10 }, () => ALPHABET[crypto.randomInt(ALPHABET.length)]).join('');
+  return `${s.slice(0, 5)}-${s.slice(5)}`;
+});
+
+// The 30-second step a code belongs to, or null. Allows one step either way for slow clocks.
+const matchStep = (code, secret) => {
+  if (!secret || !/^\d{6}$/.test(code)) return null;
+  const r = speakeasy.totp.verifyDelta({ secret, encoding: 'base32', token: code, window: 1 });
+  return r ? Math.floor(Date.now() / 1000 / STEP) + r.delta : null;
+};
+
+/** Start setting up: a new secret, not used for sign-in until confirmed. */
+const begin = async (user) => {
+  const secret = speakeasy.generateSecret({ length: 20 }).base32;
+  const saved = await User.updateOne({ _id: user._id, twoFactorEnabled: { $ne: true } }, { $set: { twoFactorSecret: secret } });
+  if (!saved.matchedCount) return null;
+  const url = speakeasy.otpauthURL({ secret, encoding: 'base32', label: `MechaSpare:${user.email}`, issuer: 'MechaSpare' });
+  return { secret, qr: await QRCode.toDataURL(url, { margin: 1, width: 220 }) };
+};
+
+/** Turn it on once the app shows the right code. Returns the backup codes, shown only once. */
+const enable = async (userId, code) => {
+  const user = await User.findById(userId).select(FIELDS);
+  if (!user || user.twoFactorEnabled) return null;
+  const step = matchStep(normalise(code), user.twoFactorSecret);
+  if (step === null) return null;
+  const codes = newBackupCodes();
+  user.twoFactorEnabled = true;
+  user.twoFactorLastStep = step;
+  user.twoFactorFails = 0;
+  user.twoFactorLockedUntil = undefined;
+  user.twoFactorBackupCodes = codes.map((c) => ({ code: hash(c), used: false }));
+  await user.save();
+  return codes;
+};
+
+/** Check a code. Each one works once, and five wrong ones lock it for 15 minutes. */
+const verify = async (userId, input) => {
+  const user = await User.findById(userId).select(FIELDS).lean();
+  if (!user?.twoFactorEnabled) return { ok: false };
+  if (user.twoFactorLockedUntil && user.twoFactorLockedUntil > new Date()) return { ok: false, locked: true };
+  const code = normalise(input);
+  const clear = { twoFactorFails: 0 };
+
+  const step = matchStep(code, user.twoFactorSecret);
+  if (step !== null) {
+    const used = await User.updateOne(
+      { _id: userId, $or: [{ twoFactorLastStep: null }, { twoFactorLastStep: { $lt: step } }] },
+      { $set: { ...clear, twoFactorLastStep: step } }
+    );
+    if (used.modifiedCount) return { ok: true };
+  } else if (code.length === 10) {
+    const used = await User.updateOne(
+      { _id: userId, twoFactorBackupCodes: { $elemMatch: { code: hash(code), used: false } } },
+      { $set: { ...clear, 'twoFactorBackupCodes.$.used': true } }
+    );
+    if (used.modifiedCount) return { ok: true, backupCode: true };
   }
 
-  // Generate QR code
-  async generateQRCode(secretUrl) {
-    try {
-      const qrCodeUrl = await QRCode.toDataURL(secretUrl);
-      return qrCodeUrl;
-    } catch (error) {
-      console.error('QR Code generation error:', error);
-      throw new Error('Failed to generate QR code');
-    }
+  const after = await User.findOneAndUpdate({ _id: userId }, { $inc: { twoFactorFails: 1 } }, { returnDocument: 'after' }).select(FIELDS).lean();
+  if (after.twoFactorFails >= MAX_FAILS) {
+    await User.updateOne({ _id: userId }, { $set: { twoFactorFails: 0, twoFactorLockedUntil: new Date(Date.now() + LOCK_MS) } });
+    return { ok: false, locked: true };
   }
+  return { ok: false };
+};
 
-  // Verify TOTP token
-  verifyToken(token, secret) {
-    return speakeasy.totp.verify({
-      secret: secret,
-      encoding: 'base32',
-      token: token,
-      window: 2 // Allow 2 time steps (60 seconds) tolerance
-    });
-  }
+const disable = (filter) => User.updateOne(filter, {
+  $set: { twoFactorEnabled: false, twoFactorFails: 0 },
+  $unset: { twoFactorSecret: 1, twoFactorBackupCodes: 1, twoFactorLastStep: 1, twoFactorLockedUntil: 1 }
+});
 
-  // Generate backup codes
-  generateBackupCodes() {
-    const codes = [];
-    for (let i = 0; i < 10; i++) {
-      codes.push(this.generateRandomCode());
-    }
-    return codes;
-  }
+const status = async (userId) => {
+  const user = await User.findById(userId).select(FIELDS).lean();
+  return { enabled: !!user?.twoFactorEnabled, backupCodesLeft: (user?.twoFactorBackupCodes || []).filter((c) => !c.used).length };
+};
 
-  generateRandomCode() {
-    return Math.random().toString(36).substring(2, 8).toUpperCase();
-  }
-
-  // Enable 2FA for user
-  async enable2FA(userId, token) {
-    try {
-      const user = await User.findById(userId);
-      if (!user) {
-        throw new Error('User not found');
-      }
-
-      // Verify the token
-      if (!this.verifyToken(token, user.twoFactorSecret)) {
-        throw new Error('Invalid verification code');
-      }
-
-      // Generate backup codes
-      const backupCodes = this.generateBackupCodes();
-
-      // Update user
-      user.twoFactorEnabled = true;
-      user.twoFactorBackupCodes = backupCodes.map(code => ({
-        code: code,
-        used: false
-      }));
-      await user.save();
-
-      return {
-        success: true,
-        backupCodes: backupCodes
-      };
-    } catch (error) {
-      console.error('Enable 2FA error:', error);
-      throw error;
-    }
-  }
-
-  // Disable 2FA for user
-  async disable2FA(userId, token) {
-    try {
-      const user = await User.findById(userId);
-      if (!user) {
-        throw new Error('User not found');
-      }
-
-      // Verify the token
-      if (!this.verifyToken(token, user.twoFactorSecret)) {
-        throw new Error('Invalid verification code');
-      }
-
-      // Update user
-      user.twoFactorEnabled = false;
-      user.twoFactorSecret = undefined;
-      user.twoFactorBackupCodes = undefined;
-      await user.save();
-
-      return { success: true };
-    } catch (error) {
-      console.error('Disable 2FA error:', error);
-      throw error;
-    }
-  }
-
-  // Verify 2FA token
-  async verify2FA(userId, token) {
-    try {
-      const user = await User.findById(userId);
-      if (!user) {
-        throw new Error('User not found');
-      }
-
-      if (!user.twoFactorEnabled) {
-        return { verified: true }; // 2FA not enabled
-      }
-
-      // Check if it's a backup code
-      const backupCode = user.twoFactorBackupCodes.find(
-        bc => bc.code === token.toUpperCase() && !bc.used
-      );
-
-      if (backupCode) {
-        // Mark backup code as used
-        backupCode.used = true;
-        await user.save();
-        return { verified: true, usedBackupCode: true };
-      }
-
-      // Verify TOTP token
-      const verified = this.verifyToken(token, user.twoFactorSecret);
-      return { verified };
-    } catch (error) {
-      console.error('Verify 2FA error:', error);
-      throw error;
-    }
-  }
-
-  // Generate new backup codes
-  async generateNewBackupCodes(userId, token) {
-    try {
-      const user = await User.findById(userId);
-      if (!user) {
-        throw new Error('User not found');
-      }
-
-      // Verify the token
-      if (!this.verifyToken(token, user.twoFactorSecret)) {
-        throw new Error('Invalid verification code');
-      }
-
-      // Generate new backup codes
-      const backupCodes = this.generateBackupCodes();
-
-      // Update user
-      user.twoFactorBackupCodes = backupCodes.map(code => ({
-        code: code,
-        used: false
-      }));
-      await user.save();
-
-      return {
-        success: true,
-        backupCodes: backupCodes
-      };
-    } catch (error) {
-      console.error('Generate backup codes error:', error);
-      throw error;
-    }
-  }
-
-  // Check if user has 2FA enabled
-  async is2FAEnabled(userId) {
-    try {
-      const user = await User.findById(userId).select('twoFactorEnabled');
-      return user ? user.twoFactorEnabled : false;
-    } catch (error) {
-      console.error('Check 2FA enabled error:', error);
-      return false;
-    }
-  }
-
-  // Get remaining backup codes
-  async getRemainingBackupCodes(userId) {
-    try {
-      const user = await User.findById(userId).select('twoFactorBackupCodes');
-      if (!user || !user.twoFactorBackupCodes) {
-        return 0;
-      }
-
-      return user.twoFactorBackupCodes.filter(code => !code.used).length;
-    } catch (error) {
-      console.error('Get remaining backup codes error:', error);
-      return 0;
-    }
-  }
-
-  // Validate backup code format
-  validateBackupCode(code) {
-    return /^[A-Z0-9]{6}$/.test(code);
-  }
-
-  // Validate TOTP token format
-  validateTOTPToken(token) {
-    return /^\d{6}$/.test(token);
-  }
-
-  // Get time remaining for current token
-  getTimeRemaining() {
-    const epoch = Math.round(new Date().getTime() / 1000.0);
-    const timeStep = 30;
-    const timeRemaining = timeStep - (epoch % timeStep);
-    return timeRemaining;
-  }
-
-  // Generate recovery codes (alternative to backup codes)
-  generateRecoveryCodes() {
-    const codes = [];
-    for (let i = 0; i < 8; i++) {
-      const code = this.generateRecoveryCode();
-      codes.push(code);
-    }
-    return codes;
-  }
-
-  generateRecoveryCode() {
-    const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
-    let result = '';
-    for (let i = 0; i < 8; i++) {
-      result += chars.charAt(Math.floor(Math.random() * chars.length));
-    }
-    return result;
-  }
-
-  // Verify recovery code
-  async verifyRecoveryCode(userId, code) {
-    try {
-      const user = await User.findById(userId);
-      if (!user) {
-        throw new Error('User not found');
-      }
-
-      const recoveryCode = user.twoFactorRecoveryCodes.find(
-        rc => rc.code === code.toUpperCase() && !rc.used
-      );
-
-      if (recoveryCode) {
-        // Mark recovery code as used
-        recoveryCode.used = true;
-        await user.save();
-        return { verified: true };
-      }
-
-      return { verified: false };
-    } catch (error) {
-      console.error('Verify recovery code error:', error);
-      throw error;
-    }
-  }
-}
-
-module.exports = new TwoFactorAuthService();
-
+module.exports = { begin, enable, verify, disable, status };

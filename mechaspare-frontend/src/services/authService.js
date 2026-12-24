@@ -1,12 +1,13 @@
 // src/services/authService.js
 import api from './apiService';
 
-const login = async (email, password, role) => {
+const login = async (email, password, role, code) => {
   try {
     const response = await api.post('/auth/login', {
       email: email.trim().toLowerCase(),
       password,
-      role
+      role,
+      code: code || undefined
     });
 
     // Handle both response formats (with data wrapper or direct)
@@ -25,7 +26,7 @@ const login = async (email, password, role) => {
     };
   } catch (error) {
     const errorMessage = error.response?.data?.message || error.message || "Login failed. Please check your credentials and try again.";
-    throw new Error(errorMessage);
+    throw Object.assign(new Error(errorMessage), { twoFactorRequired: !!error.twoFactorRequired });
   }
 };
 
