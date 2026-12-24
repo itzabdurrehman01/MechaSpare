@@ -60,6 +60,20 @@ describe('Mechanic applications', () => {
     expect((await submit(person.token)).status).toBe(400);
   });
 
+  test('admins see who signed up to be a mechanic but hasn’t finished, without their ID numbers', async () => {
+    const list = () => request(app).get('/api/admin/mechanics/unfinished').set(as(admin));
+    const find = async () => (await list()).body.applications.find((a) => a._id === person.user.id);
+    expect((await find()).missing).toEqual(['details', ...DOCS]);
+    await save(person.token);
+    expect((await find()).missing).toEqual(DOCS);
+    const res = await list();
+    expect(res.body.applications.filter((a) => a._id === person.user.id)).toHaveLength(1);
+    expect(JSON.stringify(res.body)).not.toMatch(/6110112345671|ISB-12345/);
+    const customer = (await request(app).post('/api/auth/register').send({ name: 'Just Driving', email: 'p9@apply.test', password: PASSWORD, phone: '+923001112229', role: 'customer' })).body;
+    expect((await list()).body.applications.some((a) => a._id === customer.user.id)).toBe(false);
+    expect((await request(app).get('/api/admin/mechanics/unfinished').set(as(person.token))).status).toBe(403);
+  });
+
   test('an unfinished application is hidden from admins and can’t be approved', async () => {
     const saved = await save(person.token);
     expect(saved.status).toBe(200);
@@ -81,6 +95,7 @@ describe('Mechanic applications', () => {
     const mail = jest.spyOn(mailer, 'sendQuietly').mockResolvedValue(true);
     const sent = await submit(person.token);
     expect(sent.body.status).toBe('pending');
+    expect((await request(app).get('/api/admin/mechanics/unfinished').set(as(admin))).body.applications.some((a) => a._id === person.user.id)).toBe(false);
     // The admins hear about it, without the private numbers.
     for (let i = 0; i < 40 && !mail.mock.calls.length; i += 1) await new Promise((r) => setTimeout(r, 50));
     expect(mail.mock.calls.map(([m]) => m.to)).toEqual(['admin@apply.test']);

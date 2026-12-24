@@ -16,6 +16,8 @@ export const adminService = {
     call(() => api.get('/admin/dashboard/stats'), null, 'Failed to load dashboard stats'),
   getMechanics: ({ status, page = 1, limit = 20 } = {}) =>
     call(() => api.get('/admin/mechanics', { params: { status, page, limit } }), null, 'Failed to load mechanics'),
+  getUnfinishedApplications: () =>
+    call(() => api.get('/admin/mechanics/unfinished'), (d) => d.applications, 'Failed to load unfinished applications'),
   verifyMechanic: (mechanicId, status, reason) =>
     call(() => api.put(`/admin/mechanics/${mechanicId}/verify`, { status, reason }), (d) => d.mechanic, 'Failed to update mechanic'),
   getServiceRequests: ({ status, search, page = 1, limit = 8 } = {}) =>

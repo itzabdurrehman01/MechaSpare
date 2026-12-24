@@ -59,6 +59,7 @@ const RegisterForm = ({ referralCode, asMechanic = false }) => {
         email: email.trim(), 
         password, 
         phone: phone.trim(),
+        role, // everyone starts as a customer; this only tells admins who means to apply
         ...(referralCode && role === 'customer' ? { referralCode } : {})
       });
       

@@ -47,6 +47,7 @@ router.post('/register', registerValidation, validate, asyncHandler(async (req, 
     // Always a customer. Mechanics apply afterwards and an admin approves them,
     // so a role sent by the browser or an older app is ignored.
     role: 'customer',
+    wantsToBeMechanic: req.body.role === 'mechanic' || undefined,
     referredBy
   });
 

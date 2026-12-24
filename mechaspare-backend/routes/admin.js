@@ -230,6 +230,34 @@ router.get('/mechanics', [
   });
 }));
 
+// @route   GET /api/admin/mechanics/unfinished
+// @desc    People who started applying but haven't sent it, newest first, with what's missing.
+//          Their CNIC and licence numbers stay private until they send the application.
+router.get('/mechanics/unfinished', asyncHandler(async (req, res) => {
+  const { REQUIRED } = require('./mechanicDocs');
+  const contact = 'name email phone createdAt';
+  const drafts = await Mechanic.find({ verificationStatus: 'draft' })
+    .select('+cnicNumber licenseNumber idDocuments createdAt').populate('user', contact).sort({ createdAt: -1 }).limit(100).lean();
+  const signedUp = await User.find({ role: 'customer', wantsToBeMechanic: true, _id: { $nin: await Mechanic.distinct('user') } })
+    .select(contact).sort({ createdAt: -1 }).limit(100).lean();
+
+  const row = (user, m) => ({
+    _id: user._id,
+    name: user.name,
+    email: user.email,
+    phone: user.phone,
+    startedAt: m?.createdAt || user.createdAt,
+    missing: [
+      ...(!m?.cnicNumber || /^PENDING-/.test(m.licenseNumber || 'PENDING-') ? ['details'] : []),
+      ...REQUIRED.filter((t) => !(m?.idDocuments || []).some((d) => d.type === t && d.status !== 'rejected'))
+    ]
+  });
+  const applications = [...drafts.filter((m) => m.user).map((m) => row(m.user, m)), ...signedUp.map((u) => row(u))]
+    .sort((a, b) => b.startedAt - a.startedAt)
+    .slice(0, 100);
+  res.json({ applications });
+}));
+
 // @route   PUT /api/admin/mechanics/:id/verify
 // @desc    Verify or reject mechanic
 // @access  Private (Admin only)

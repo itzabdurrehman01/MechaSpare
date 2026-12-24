@@ -23,6 +23,16 @@ test('someone applies to be a mechanic and only gets in once an admin approves',
   await page.goto('/mechanic/jobs');
   await expect(page).not.toHaveURL(/\/mechanic\//);
 
+  // Admins can see they started, and what's missing.
+  const context = await browser.newContext();
+  const admin = await context.newPage();
+  await signInAs(admin, 'admin');
+  await admin.goto('/admin/mechanics');
+  const card = admin.locator('.adm-mech', { hasText: name });
+  await admin.getByRole('button', { name: 'Not finished' }).click();
+  await expect(card).toContainText('Photo of the licence');
+  await expect(card.getByRole('link', { name: 'Remind on WhatsApp' })).toHaveAttribute('href', new RegExp(`^https://wa\\.me/92301${stamp.slice(-7)}\\?text=`));
+
   await page.goto('/become-a-mechanic');
   await page.getByLabel('CNIC number').fill(`611${stamp.slice(-10)}`);
   await page.getByLabel('Licence number').fill(`E2E-${stamp.slice(-8)}`);
@@ -39,11 +49,7 @@ test('someone applies to be a mechanic and only gets in once an admin approves',
   await send.click();
   await expect(page.getByRole('heading', { name: 'We’re checking your application' })).toBeVisible();
 
-  const context = await browser.newContext();
-  const admin = await context.newPage();
-  await signInAs(admin, 'admin');
-  await admin.goto('/admin/mechanics');
-  const card = admin.locator('.adm-mech', { hasText: name });
+  await admin.getByRole('button', { name: 'Waiting', exact: true }).click();
   await card.getByRole('button', { name: 'Approve', exact: true }).click();
   await expect(admin.getByText(/Approve these documents first/)).toBeVisible();
   for (const doc of ['CNIC (front)', 'CNIC (back)', 'Driving or trade licence']) {

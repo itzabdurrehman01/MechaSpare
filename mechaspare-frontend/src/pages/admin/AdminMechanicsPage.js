@@ -1,6 +1,6 @@
 // src/pages/admin/AdminMechanicsPage.js — check new mechanics and approve them.
 import React, { useCallback, useEffect, useState } from 'react';
-import { Check, Mail, Phone, Star, UserCheck, X } from 'lucide-react';
+import { Check, Mail, MessageCircle, Phone, Star, UserCheck, X } from 'lucide-react';
 import { adminService } from '../../services/adminService';
 import { useAdminStore } from '../../stores/adminStore';
 import { useToast } from '../../contexts/ToastContext';
@@ -8,11 +8,36 @@ import DocReview from '../../components/Admin/DocReview';
 import PricePlate from '../../components/Cards/PricePlate';
 import { Empty, Failed, Pager, ReasonForm, Skeleton, Tabs, day } from '../../components/Admin/AdminBits';
 
-const TABS = [['pending', 'Waiting'], ['approved', 'Approved'], ['rejected', 'Rejected']];
+const TABS = [['pending', 'Waiting'], ['unfinished', 'Not finished'], ['approved', 'Approved'], ['rejected', 'Rejected']];
 const NONE = {
   pending: ['No one is waiting', 'Applications appear here once someone has sent their details and documents. They only become a mechanic when you approve them.'],
+  unfinished: ['No unfinished applications', 'People who started applying but haven’t sent it yet are listed here.'],
   approved: ['No approved mechanics yet', 'Mechanics you approve are listed here.'],
   rejected: ['No rejected mechanics', 'Mechanics you turn down are listed here.'],
+};
+
+const MISSING = { details: 'CNIC number, licence number and experience', cnic_front: 'Photo of the CNIC front', cnic_back: 'Photo of the CNIC back', license: 'Photo of the licence' };
+// 0301…, 301… and +92301… all become 92301…, the form WhatsApp links need.
+const whatsappLink = (phone, text) => `https://wa.me/92${phone.replace(/\D/g, '').slice(-10)}?text=${encodeURIComponent(text)}`;
+
+const UnfinishedCard = ({ a }) => {
+  const message = `Assalam o Alaikum ${a.name}, your MechaSpare application isn’t finished yet. Please sign in, complete it and press Send application: ${window.location.origin}/become-a-mechanic`;
+  return (
+    <li className="adm-card adm-mech">
+      <header>
+        <span className="adm-face" aria-hidden="true">{a.name.charAt(0)}</span>
+        <div><h3>{a.name}</h3><p>Started {day(a.startedAt)}</p></div>
+      </header>
+      <div className="adm-contact">
+        {a.phone && <a href={`tel:${a.phone}`}><Phone size={15} /> {a.phone}</a>}
+        {a.email && <a href={`mailto:${a.email}`}><Mail size={15} /> {a.email}</a>}
+      </div>
+      <dl className="adm-facts">
+        <div><dt>Missing</dt><dd>{a.missing.length ? a.missing.map((x) => <span key={x} className="adm-mech__missing">{MISSING[x]}</span>) : 'Nothing. They only need to press Send application.'}</dd></div>
+      </dl>
+      {a.phone && <div className="adm-actions"><a className="adm-btn" href={whatsappLink(a.phone, message)} target="_blank" rel="noopener noreferrer"><MessageCircle size={17} /> Remind on WhatsApp</a></div>}
+    </li>
+  );
 };
 
 const MechanicCard = ({ m, status, onDecided }) => {
@@ -82,7 +107,10 @@ const AdminMechanicsPage = () => {
     let live = true;
     setData(null);
     setError('');
-    adminService.getMechanics({ status, page, limit: 12 }).then((d) => live && setData(d)).catch((e) => live && setError(e.message));
+    const list = status === 'unfinished'
+      ? adminService.getUnfinishedApplications().then((mechanics) => ({ mechanics, pagination: { pages: 1 } }))
+      : adminService.getMechanics({ status, page, limit: 12 });
+    list.then((d) => live && setData(d)).catch((e) => live && setError(e.message));
     return () => { live = false; };
   }, [status, page]);
   useEffect(() => load(), [load]);
@@ -96,7 +124,7 @@ const AdminMechanicsPage = () => {
     <>
       <div className="adm-bar"><Tabs label="Mechanics" value={status} onChange={(s) => { setStatus(s); setPage(1); }} options={TABS} /></div>
       {error ? <Failed message={error} onRetry={load} /> : !data ? <Skeleton /> : data.mechanics.length === 0 ? <Empty icon={UserCheck} title={NONE[status][0]}>{NONE[status][1]}</Empty> : (
-        <ul className="adm-grid">{data.mechanics.map((m) => <MechanicCard key={m._id} m={m} status={status} onDecided={decided} />)}</ul>
+        <ul className="adm-grid">{data.mechanics.map((m) => (status === 'unfinished' ? <UnfinishedCard key={m._id} a={m} /> : <MechanicCard key={m._id} m={m} status={status} onDecided={decided} />))}</ul>
       )}
       {data && <Pager page={page} pages={data.pagination.pages} onPage={setPage} />}
     </>

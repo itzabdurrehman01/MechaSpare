@@ -92,6 +92,7 @@
     &.is-on { background: var(--bg-surface); color: var(--text-primary); box-shadow: var(--shadow-sm); }
     &:focus-visible { outline: 3px solid var(--signal); outline-offset: -3px; } }
 }
+.adm-facts .adm-mech__missing { display: block; text-transform: none; }
 .adm-search {
   position: relative; flex: 1 1 260px; max-width: 420px;
   svg { position: absolute; inset-inline-start: 0.9rem; top: 50%; transform: translateY(-50%); color: var(--text-tertiary); pointer-events: none; }

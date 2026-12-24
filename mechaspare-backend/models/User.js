@@ -39,6 +39,8 @@ const userSchema = new mongoose.Schema({
     type: Boolean,
     default: false
   },
+  // Signed up to be a mechanic. Only used to show admins who hasn't finished applying.
+  wantsToBeMechanic: { type: Boolean, select: false },
   // Confirmed with a texted code (routes/phone.js). Reset when the number changes.
   phoneVerified: {
     type: Boolean,
