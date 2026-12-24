@@ -34,8 +34,24 @@ test.describe('accounts', () => {
     await page.locator('input[name="password"]').fill('password123');
     await page.getByRole('button', { name: 'Log in' }).click();
     await expect(page).toHaveURL(/\/admin$/);
-    for (const panel of ['Analytics', 'Problems reported', 'Promo codes', 'Platform settings']) {
-      await expect(page.getByRole('heading', { name: panel })).toBeVisible();
+    await expect(page.getByRole('link', { name: /to approve|No mechanics waiting/ })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'How it’s going' })).toBeVisible();
+    // Every section opens from the side menu and shows its own content.
+    const menu = page.getByRole('navigation', { name: 'Admin portal' }).first();
+    for (const [link, url, content] of [
+      ['Mechanics', 'mechanics', page.getByRole('button', { name: 'Waiting' })],
+      ['Jobs', 'jobs', page.getByRole('searchbox')],
+      ['Orders', 'orders', page.getByRole('button', { name: 'Packing' })],
+      ['Parts', 'parts', page.getByText('Add photo').first()],
+      ['Promo codes', 'promos', page.getByRole('button', { name: 'Create code' })],
+      ['Problems', 'problems', page.getByRole('button', { name: 'To settle' })],
+      ['Support', 'support', page.getByRole('button', { name: 'In progress' })],
+      ['Settings', 'settings', page.getByRole('button', { name: 'Save settings' })],
+    ]) {
+      await menu.getByRole('link', { name: link }).click();
+      await expect(page).toHaveURL(new RegExp(`/admin/${url}$`));
+      await expect(page.getByRole('heading', { level: 1, name: link })).toBeVisible();
+      await expect(content).toBeVisible();
     }
   });
 

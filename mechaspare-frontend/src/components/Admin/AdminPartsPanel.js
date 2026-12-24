@@ -1,22 +1,34 @@
 // src/components/Admin/AdminPartsPanel.js — manage part photos and see stock at a glance.
 
-import React, { useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { ImagePlus, Trash2, Loader2, Package } from 'lucide-react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
+import { ImagePlus, Trash2, Loader2, Boxes } from 'lucide-react';
 import { adminService } from '../../services/adminService';
 import { normalizePart } from '../../services/sparePartsService';
 import { useToast } from '../../contexts/ToastContext';
-import './AdminPanels.scss';
+import PricePlate from '../Cards/PricePlate';
+import { Empty, Failed, SearchBox, Skeleton, Tabs } from './AdminBits';
 
 const AdminPartsPanel = () => {
   const { showToast } = useToast();
   const [parts, setParts] = useState(null);
   const [busy, setBusy] = useState(null);
+  const [error, setError] = useState('');
+  const [search, setSearch] = useState('');
+  const [params, setParams] = useSearchParams();
+  const show = params.get('show') === 'low' ? 'low' : 'all';
   const inputs = useRef({});
 
-  useEffect(() => {
-    adminService.getParts().then((d) => setParts(d.spareParts || [])).catch((e) => { setParts([]); showToast(e.message, 'error'); });
-  }, [showToast]);
+  const load = useCallback(() => {
+    let live = true;
+    setParts(null);
+    setError('');
+    adminService.getParts({ limit: 100, search, status: show === 'low' ? 'low-stock' : undefined })
+      .then((d) => live && setParts(d.spareParts || []))
+      .catch((e) => live && setError(e.message));
+    return () => { live = false; };
+  }, [search, show]);
+  useEffect(() => load(), [load]);
 
   const setImages = (id, images) => setParts((list) => list.map((p) => (p._id === id ? { ...p, images } : p)));
 
@@ -46,42 +58,54 @@ const AdminPartsPanel = () => {
     }
   };
 
+  const bar = (
+    <div className="adm-bar">
+      <SearchBox placeholder="Search by name, brand or part number" onSearch={setSearch} />
+      <Tabs label="Stock" value={show} onChange={(v) => setParams(v === 'low' ? { show: 'low' } : {}, { replace: true })} options={[['all', 'All parts'], ['low', 'Running low']]} />
+    </div>
+  );
+
   return (
-    <div className="admin-dashboard__section admin-dashboard__section--full">
-      <div className="section-header">
-        <h2><Package size={20} /> Parts and photos</h2>
-        <span className="admin-panel__hint">JPG, PNG or WebP up to 3 MB. The newest photo becomes the main image.</span>
-      </div>
-      {parts === null ? <p className="no-data">Loading parts…</p> : parts.length === 0 ? <p className="no-data">No parts yet.</p> : (
-        <ul className="admin-parts">
+    <>
+      {bar}
+      {error ? <Failed message={error} onRetry={load} /> : parts === null ? <Skeleton /> : parts.length === 0 ? (
+        <Empty icon={Boxes} title={show === 'low' && !search ? 'Stock looks fine' : 'No parts match'}>{show === 'low' && !search ? 'Parts show up here when they are nearly sold out.' : 'Try another name or part number.'}</Empty>
+      ) : (
+        <ul className="adm-grid adm-grid--parts">
           {parts.map((raw) => {
             const part = normalizePart(raw);
+            const low = raw.minStock || 5;
+            const level = raw.stock === 0 ? 'out' : raw.stock <= low ? 'low' : 'ok';
+            const isBusy = busy === raw._id;
             return (
-              <li key={raw._id} className="admin-part">
-                <Link to={`/spare-parts/${raw._id}`} className="admin-part__main"><img src={part.image} alt="" /></Link>
-                <div className="admin-part__info">
-                  <Link to={`/spare-parts/${raw._id}`}><strong>{raw.name}</strong></Link>
-                  <span>{raw.partNumber}, PKR {Number(raw.price).toLocaleString()}</span>
-                  <span className={`status-badge ${raw.stock === 0 ? 'status-cancelled' : raw.stock <= (raw.minStock || 5) ? 'status-pending' : 'status-completed'}`}>
-                    {raw.stock === 0 ? 'Out of stock' : `${raw.stock} in stock`}
-                  </span>
+              <li key={raw._id} className="adm-card adm-part">
+                <Link to={`/spare-parts/${raw._id}`} className="bay adm-part__bay" data-cat={raw.category} aria-label={`See ${raw.name} in the shop`}><img src={part.image} alt="" loading="lazy" /></Link>
+                <div className="adm-part__info">
+                  <h3>{raw.name}</h3>
+                  <p>{raw.partNumber}</p>
+                  <PricePlate value={raw.price} size="sm" />
                 </div>
-                <div className="admin-part__thumbs">
+                <div className={`adm-stock is-${level}`}>
+                  <span>{level === 'out' ? 'Sold out' : level === 'low' ? `Only ${raw.stock} left` : `${raw.stock} in stock`}</span>
+                  <i style={{ '--fill': Math.min(1, raw.stock / (low * 4)) }} />
+                </div>
+                <div className="adm-thumbs">
                   {(raw.images || []).map((img) => (
-                    <div key={img._id} className={`admin-part__thumb ${img.isPrimary ? 'is-main' : ''}`}>
+                    <div key={img._id} className={`adm-thumb ${img.isPrimary ? 'is-main' : ''}`} title={img.isPrimary ? 'Main photo' : undefined}>
                       <img src={normalizePart({ ...raw, images: [img] }).image} alt="" />
-                      <button type="button" onClick={() => remove(raw, img)} aria-label="Remove photo" disabled={busy === raw._id}><Trash2 size={14} /></button>
+                      <button type="button" onClick={() => remove(raw, img)} aria-label={`Remove photo of ${raw.name}`} disabled={isBusy}><Trash2 size={14} /></button>
                     </div>
                   ))}
-                  <label className="admin-part__add">
-                    {busy === raw._id ? <Loader2 size={18} className="spin" /> : <ImagePlus size={18} />}
+                  <label className="adm-thumbs__add">
+                    {isBusy ? <Loader2 size={18} className="adm-spin" /> : <ImagePlus size={18} />}
                     <span>Add photo</span>
                     <input
                       ref={(el) => { inputs.current[raw._id] = el; }}
                       type="file"
                       accept="image/jpeg,image/png,image/webp"
+                      aria-label={`Add photo of ${raw.name}`}
                       onChange={(e) => upload(raw, e.target.files[0])}
-                      disabled={busy === raw._id}
+                      disabled={isBusy}
                     />
                   </label>
                 </div>
@@ -90,7 +114,8 @@ const AdminPartsPanel = () => {
           })}
         </ul>
       )}
-    </div>
+      <p className="adm-note">Photos can be JPG, PNG or WebP, up to 3 MB. The newest one becomes the main photo.</p>
+    </>
   );
 };
 

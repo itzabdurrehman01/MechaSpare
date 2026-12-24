@@ -1,0 +1,64 @@
+// src/pages/admin/AdminJobsPage.js — every mechanic request, newest first.
+import React, { useCallback, useEffect, useState } from 'react';
+import { Car, MapPin, Radar, User, Wrench } from 'lucide-react';
+import { adminService } from '../../services/adminService';
+import PricePlate from '../../components/Cards/PricePlate';
+import { Empty, Failed, Pager, SearchBox, Skeleton, day, words } from '../../components/Admin/AdminBits';
+
+const STATUSES = ['pending', 'searching', 'assigned', 'accepted', 'on_the_way', 'arrived', 'in_progress', 'completed', 'cancelled'];
+
+const AdminJobsPage = () => {
+  const [status, setStatus] = useState('');
+  const [search, setSearch] = useState('');
+  const [page, setPage] = useState(1);
+  const [data, setData] = useState(null);
+  const [error, setError] = useState('');
+
+  const load = useCallback(() => {
+    let live = true;
+    setData(null);
+    setError('');
+    adminService.getServiceRequests({ status: status || undefined, search, page, limit: 12 }).then((d) => live && setData(d)).catch((e) => live && setError(e.message));
+    return () => { live = false; };
+  }, [status, search, page]);
+  useEffect(() => load(), [load]);
+
+  return (
+    <>
+      <div className="adm-bar">
+        <SearchBox placeholder="Search by car or problem" onSearch={(q) => { setSearch(q); setPage(1); }} />
+        <select className="adm-select" value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }} aria-label="Status">
+          <option value="">All jobs</option>
+          {STATUSES.map((s) => <option key={s} value={s}>{words(s)}</option>)}
+        </select>
+      </div>
+      {error ? <Failed message={error} onRetry={load} /> : !data ? <Skeleton /> : data.serviceRequests.length === 0 ? (
+        <Empty icon={Radar} title={status || search ? 'No jobs match' : 'No jobs yet'}>{status || search ? 'Try another word or status.' : 'When a driver asks for a mechanic, the job shows up here.'}</Empty>
+      ) : (
+        <ul className="adm-grid">
+          {data.serviceRequests.map((j) => (
+            <li key={j._id} className="adm-card adm-job">
+              <header>
+                <div><h3>{j.issue || words(j.serviceType)}</h3><p>{day(j.createdAt)}</p></div>
+                <span className={`status-badge status-${j.status}`}>{words(j.status)}</span>
+              </header>
+              <ul className="adm-lines">
+                <li><Car size={16} /> {[j.vehicle?.make, j.vehicle?.model, j.vehicle?.year].filter(Boolean).join(' ') || 'Car not given'}</li>
+                <li><MapPin size={16} /> {j.location?.address || j.location?.city || 'Pin on the map'}</li>
+                <li><User size={16} /> {j.customer?.name || 'Deleted account'}</li>
+                <li><Wrench size={16} /> {j.mechanic?.user?.name || 'No mechanic yet'}</li>
+              </ul>
+              <footer>
+                <PricePlate value={j.pricing?.finalPrice || j.pricing?.customerOffer} size="sm" />
+                <span>{j.payment?.status === 'paid' ? 'Paid' : j.payment?.status === 'refunded' ? 'Refunded' : j.pricing?.finalPrice ? 'Agreed price' : 'Customer’s offer'}</span>
+              </footer>
+            </li>
+          ))}
+        </ul>
+      )}
+      {data && <Pager page={page} pages={data.pagination.pages} onPage={setPage} />}
+    </>
+  );
+};
+
+export default AdminJobsPage;

@@ -73,10 +73,10 @@ const register = async (userData) => {
   }
 };
 
-const logout = async () => {
-  console.log('Logout function called in authService.');
+// The caller clears the saved token straight away, so it is passed in for this last request.
+const logout = async (token) => {
   try {
-    await api.post('/auth/logout');
+    await api.post('/auth/logout', {}, token ? { headers: { Authorization: `Bearer ${token}` } } : undefined);
   } catch (error) {
     console.error('Logout error:', error);
   }

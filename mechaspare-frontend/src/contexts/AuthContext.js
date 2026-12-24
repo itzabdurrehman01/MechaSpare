@@ -96,7 +96,7 @@ export const AuthProvider = ({ children }) => {
     // Stop this person's notifications on this device before the token goes.
     const token = localStorage.getItem('token');
     import('../services/notifications').then((n) => n.forgetThisDevice(token)).catch(() => {});
-    authService.logout();
+    authService.logout(token);
     setUser(null);
     localStorage.removeItem('token');
     localStorage.removeItem('user');

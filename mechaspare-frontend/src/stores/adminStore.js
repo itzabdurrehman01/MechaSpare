@@ -1,0 +1,24 @@
+// src/stores/adminStore.js
+// What is waiting for the admin right now. Shared by the sidebar and the overview.
+import { create } from 'zustand';
+import api from '../services/apiService';
+import { adminService } from '../services/adminService';
+import { supportService } from '../services/supportService';
+
+const total = (d) => d.pagination?.total ?? 0;
+
+export const useAdminStore = create((set) => ({
+  counts: null, // { mechanics, orders, problems, support, lowStock }; a number is null if it couldn't be loaded
+  refresh: async () => {
+    const jobs = {
+      mechanics: adminService.getMechanics({ status: 'pending', limit: 1 }).then(total),
+      orders: Promise.all(['pending', 'processing'].map((status) => adminService.getOrders({ status, limit: 1 }).then(total))).then(([a, b]) => a + b),
+      problems: api.get('/disputes', { params: { status: 'open' } }).then((r) => r.data.disputes.length),
+      support: supportService.all('open').then((t) => t.length),
+      lowStock: adminService.getParts({ status: 'low-stock', limit: 1 }).then(total),
+    };
+    const keys = Object.keys(jobs);
+    const results = await Promise.allSettled(Object.values(jobs));
+    set({ counts: Object.fromEntries(keys.map((k, i) => [k, results[i].status === 'fulfilled' ? results[i].value : null])) });
+  },
+}));

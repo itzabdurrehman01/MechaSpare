@@ -18,15 +18,15 @@ export const adminService = {
     call(() => api.get('/admin/mechanics', { params: { status, page, limit } }), null, 'Failed to load mechanics'),
   verifyMechanic: (mechanicId, status, reason) =>
     call(() => api.put(`/admin/mechanics/${mechanicId}/verify`, { status, reason }), (d) => d.mechanic, 'Failed to update mechanic'),
-  getServiceRequests: ({ status, page = 1, limit = 8 } = {}) =>
-    call(() => api.get('/admin/service-requests', { params: { status, page, limit } }), null, 'Failed to load service requests'),
+  getServiceRequests: ({ status, search, page = 1, limit = 8 } = {}) =>
+    call(() => api.get('/admin/service-requests', { params: { status, search: search || undefined, page, limit } }), null, 'Failed to load service requests'),
   getOrders: ({ status, page = 1, limit = 8 } = {}) =>
     call(() => api.get('/admin/orders', { params: { status, page, limit } }), null, 'Failed to load orders'),
   updateOrderStatus: (orderId, status) =>
     call(() => api.put(`/admin/orders/${orderId}/status`, { status }), (d) => d.order, 'Failed to update order'),
 
-  getParts: ({ page = 1, limit = 50 } = {}) =>
-    call(() => api.get('/admin/spare-parts', { params: { page, limit } }), null, 'Failed to load parts'),
+  getParts: ({ status, search, page = 1, limit = 50 } = {}) =>
+    call(() => api.get('/admin/spare-parts', { params: { status, search: search || undefined, page, limit } }), null, 'Failed to load parts'),
 
   uploadPartImage: (partId, file) => {
     const form = new FormData();

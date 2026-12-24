@@ -2,12 +2,13 @@
 // Analytics, disputes, promo codes and platform settings for the admin page.
 import React, { useEffect, useState } from 'react';
 import { ResponsiveContainer, AreaChart, Area, XAxis, YAxis, Tooltip, CartesianGrid, BarChart, Bar } from 'recharts';
-import { BarChart3, Scale, TicketPercent, SlidersHorizontal } from 'lucide-react';
+import { ChevronDown, Scale, SlidersHorizontal, TicketPercent } from 'lucide-react';
 import api from '../../services/apiService';
 import { useToast } from '../../contexts/ToastContext';
-import './AdminTools.scss';
+import PricePlate from '../Cards/PricePlate';
+import { useAdminStore } from '../../stores/adminStore';
+import { Empty, Skeleton, Tabs, pkr } from './AdminBits';
 
-const pkr = (n) => `PKR ${Math.round(Number(n) || 0).toLocaleString('en-US')}`;
 const css = (name, fallback) => (typeof window === 'undefined' ? fallback : getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback);
 const errMsg = (e, f) => e.response?.data?.errors?.[0]?.msg || e.response?.data?.message || f;
 
@@ -21,23 +22,22 @@ export const AnalyticsPanel = () => {
   return (
     <section className="admin-tool">
       <header className="admin-tool__head">
-        <h2><BarChart3 size={20} /> Analytics</h2>
-        <select value={days} onChange={(e) => setDays(Number(e.target.value))} aria-label="Period">
-          {[7, 30, 90].map((d) => <option key={d} value={d}>Last {d} days</option>)}
-        </select>
+        <h2>How it’s going</h2>
+        <Tabs label="Period" value={days} onChange={setDays} options={[[7, '7 days'], [30, '30 days'], [90, '90 days']]} />
       </header>
-      {data === null ? <p className="admin-tool__muted">Loading…</p> : data === false ? <p className="admin-tool__muted">Couldn’t load analytics.</p> : (
+      {data === null ? <Skeleton rows={2} /> : data === false ? <p className="admin-tool__muted">Couldn’t load analytics.</p> : (
         <>
           <div className="admin-kpis">
-            <div><span>Revenue</span><strong>{pkr(data.totals.revenue)}</strong></div>
-            <div><span>Requests</span><strong>{data.totals.requests}</strong></div>
-            <div><span>Completed</span><strong>{data.completionRate}%</strong></div>
-            <div><span>First offer in</span><strong>{data.avgMinutesToFirstOffer == null ? '–' : `${data.avgMinutesToFirstOffer} min`}</strong></div>
+            <div className="is-money"><span>Money in</span><PricePlate value={data.totals.revenue} size="lg" /></div>
+            <div><span>Jobs requested</span><strong>{data.totals.requests}</strong></div>
+            <div><span>Jobs finished</span><strong>{data.completionRate}%</strong></div>
+            <div><span>Wait for first offer</span><strong>{data.avgMinutesToFirstOffer == null ? 'No data' : `${data.avgMinutesToFirstOffer} min`}</strong></div>
             <div><span>Parts orders</span><strong>{data.totals.orders}</strong></div>
           </div>
           <div className="admin-charts">
             <figure>
-              <figcaption>Revenue per day (jobs + parts)</figcaption>
+              <figcaption>Money in each day, from jobs and parts</figcaption>
+              {data.totals.revenue === 0 ? <p className="adm-nochart">No sales in this period yet.</p> : (
               <ResponsiveContainer width="100%" height={220}>
                 <AreaChart data={data.series.map((d) => ({ ...d, total: d.jobRevenue + d.orderRevenue }))} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
                   <CartesianGrid stroke={grid} vertical={false} />
@@ -46,10 +46,11 @@ export const AnalyticsPanel = () => {
                   <Tooltip formatter={(v) => pkr(v)} labelFormatter={(l) => l} />
                   <Area type="monotone" dataKey="total" name="Revenue" stroke="#d49f00" fill="#f2b705" fillOpacity={0.25} strokeWidth={2} />
                 </AreaChart>
-              </ResponsiveContainer>
+              </ResponsiveContainer>)}
             </figure>
             <figure>
-              <figcaption>Requests by hour of day</figcaption>
+              <figcaption>When drivers ask for help, by hour</figcaption>
+              {data.totals.requests === 0 ? <p className="adm-nochart">No requests in this period yet.</p> : (
               <ResponsiveContainer width="100%" height={220}>
                 <BarChart data={data.hours} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
                   <CartesianGrid stroke={grid} vertical={false} />
@@ -58,19 +59,21 @@ export const AnalyticsPanel = () => {
                   <Tooltip labelFormatter={(h) => `${h}:00–${h}:59`} />
                   <Bar dataKey="count" name="Requests" fill="#1f5eff" radius={[3, 3, 0, 0]} />
                 </BarChart>
-              </ResponsiveContainer>
+              </ResponsiveContainer>)}
             </figure>
           </div>
           <div className="admin-lists">
             <div>
               <h3>Top mechanics</h3>
               {data.topMechanics.length === 0 ? <p className="admin-tool__muted">No finished jobs yet.</p> : (
-                <ol>{data.topMechanics.map((m) => <li key={m.name}><strong>{m.name}</strong><span>{m.jobs} jobs · {pkr(m.revenue)}{m.rating ? ` · ${m.rating}★` : ''}</span></li>)}</ol>
+                <ol>{data.topMechanics.map((m) => <li key={m.name}><strong>{m.name}</strong><span>{m.jobs} {m.jobs === 1 ? 'job' : 'jobs'}, {pkr(m.revenue)}{m.rating ? `, rated ${m.rating}` : ''}</span></li>)}</ol>
               )}
             </div>
             <div>
-              <h3>Requests by city</h3>
-              <ol>{data.cities.map((c) => <li key={c.city}><strong>{c.city}</strong><span>{c.count}</span></li>)}</ol>
+              <h3>Busiest cities</h3>
+              {data.cities.length === 0 ? <p className="admin-tool__muted">No requests yet.</p> : (
+                <ol className="adm-bars">{data.cities.map((c) => <li key={c.city} style={{ '--w': c.count / Math.max(...data.cities.map((x) => x.count)) }}><strong>{c.city}</strong><span>{c.count}</span></li>)}</ol>
+              )}
             </div>
           </div>
         </>
@@ -106,13 +109,14 @@ const DisputeRow = ({ d, onDone }) => {
       <button type="button" className="dispute__summary" onClick={() => setOpen(!open)} aria-expanded={open}>
         <span className="dispute__reason">{REASON[d.reason]}</span>
         <strong>{d.about?.title || (d.kind === 'service' ? 'Job' : 'Order')}</strong>
-        <span>{d.customer?.name}{d.about?.mechanic ? ` vs ${d.about.mechanic}` : ''} · {d.about?.amount ? pkr(d.about.amount) : ''} · {new Date(d.createdAt).toLocaleDateString('en-PK')}</span>
+        <span>{[`${d.customer?.name || 'Customer'}${d.about?.mechanic ? ` and ${d.about.mechanic}` : ''}`, d.about?.amount && pkr(d.about.amount), new Date(d.createdAt).toLocaleDateString('en-PK')].filter(Boolean).join(', ')}</span>
+        <ChevronDown className="dispute__chev" size={20} aria-hidden="true" />
       </button>
       {open && (
         <div className="dispute__body">
           <p className="dispute__details">“{d.details}”</p>
-          <p className="admin-tool__muted">{d.customer?.email} · {d.customer?.phone} · Payment: {d.about?.paid || 'unknown'}{d.about?.method ? ` (${d.about.method})` : ''}</p>
-          <textarea rows={2} placeholder="What you decided (the customer sees this)" value={resolution} onChange={(e) => setResolution(e.target.value)} maxLength={1000} />
+          <p className="admin-tool__muted">{[d.customer?.email, d.customer?.phone].filter(Boolean).join(', ')}. Payment: {d.about?.paid || 'unknown'}{d.about?.method ? ` (${d.about.method})` : ''}</p>
+          <label className="adm-field"><span>What did you decide? The customer sees this.</span><textarea rows={2} value={resolution} onChange={(e) => setResolution(e.target.value)} maxLength={1000} /></label>
           <div className="dispute__refund">
             <label>Refund PKR <input type="number" min={1} max={d.about?.amount || undefined} value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="0" /></label>
             <select value={method} onChange={(e) => setMethod(e.target.value)} aria-label="Refund to">
@@ -121,8 +125,8 @@ const DisputeRow = ({ d, onDone }) => {
             </select>
           </div>
           <div className="dispute__actions">
-            <button type="button" disabled={busy || resolution.trim().length < 5} onClick={() => decide('resolved')}>Resolve{amount ? ` and refund ${pkr(amount)}` : ''}</button>
-            <button type="button" className="is-ghost" disabled={busy || resolution.trim().length < 5} onClick={() => decide('rejected')}>Reject</button>
+            <button type="button" className="adm-btn adm-btn--main" disabled={busy || resolution.trim().length < 5} onClick={() => decide('resolved')}>Resolve{amount ? ` and refund ${pkr(amount)}` : ''}</button>
+            <button type="button" className="adm-btn" disabled={busy || resolution.trim().length < 5} onClick={() => decide('rejected')}>Reject</button>
           </div>
         </div>
       )}
@@ -133,21 +137,21 @@ const DisputeRow = ({ d, onDone }) => {
 export const DisputesPanel = () => {
   const [status, setStatus] = useState('open');
   const [list, setList] = useState(null);
+  const refreshCounts = useAdminStore((s) => s.refresh);
   const load = () => api.get('/disputes', { params: { status } }).then((r) => setList(r.data.disputes)).catch(() => setList([]));
   useEffect(() => { setList(null); load(); }, [status]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
-    <section className="admin-tool">
-      <header className="admin-tool__head">
-        <h2><Scale size={20} /> Problems reported</h2>
-        <div className="admin-tool__tabs">{['open', 'resolved', 'rejected'].map((s) => <button key={s} type="button" className={status === s ? 'is-on' : ''} onClick={() => setStatus(s)}>{s}</button>)}</div>
-      </header>
-      {list === null ? <p className="admin-tool__muted">Loading…</p> : list.length === 0 ? <p className="admin-tool__muted">Nothing here.</p> : (
+    <>
+      <div className="adm-bar"><Tabs label="Problems" value={status} onChange={setStatus} options={[['open', 'To settle'], ['resolved', 'Resolved'], ['rejected', 'Rejected']]} /></div>
+      {list === null ? <Skeleton /> : list.length === 0 ? (
+        <Empty icon={Scale} title={status === 'open' ? 'No problems to settle' : 'Nothing here'}>{status === 'open' ? 'When a customer reports a bad job or order, you decide it here.' : 'Choose another tab to see more.'}</Empty>
+      ) : (
         <ul className="disputes">{list.map((d) => (status === 'open'
-          ? <DisputeRow key={d._id} d={d} onDone={load} />
-          : <li key={d._id} className="dispute"><div className="dispute__summary"><span className="dispute__reason">{REASON[d.reason]}</span><strong>{d.about?.title}</strong><span>{d.resolution}{d.refund?.amount ? ` · refunded ${pkr(d.refund.amount)} (${d.refund.method})` : ''}</span></div></li>))}
+          ? <DisputeRow key={d._id} d={d} onDone={() => { load(); refreshCounts(); }} />
+          : <li key={d._id} className="dispute"><div className="dispute__summary"><span className="dispute__reason">{REASON[d.reason]}</span><strong>{d.about?.title}</strong><span>{d.resolution}{d.refund?.amount ? ` Refunded ${pkr(d.refund.amount)}${d.refund.method === 'credit' ? ' as credit' : ''}.` : ''}</span></div></li>))}
         </ul>
       )}
-    </section>
+    </>
   );
 };
 
@@ -170,45 +174,52 @@ export const PromosPanel = () => {
   const toggle = async (p) => { await api.put(`/promos/${p._id}`, { active: !p.active }).catch(() => {}); load(); };
   const f = (k) => ({ value: form[k], onChange: (e) => setForm({ ...form, [k]: e.target.value }) });
   return (
-    <section className="admin-tool">
-      <header className="admin-tool__head"><h2><TicketPercent size={20} /> Promo codes</h2></header>
-      <form className="promo-form" onSubmit={create}>
-        <input placeholder="CODE" {...f('code')} onChange={(e) => setForm({ ...form, code: e.target.value.toUpperCase() })} required maxLength={20} aria-label="Code" />
-        <select {...f('type')} aria-label="Type"><option value="percent">% off</option><option value="fixed">PKR off</option></select>
-        <input type="number" min={1} {...f('value')} aria-label="Value" required />
-        <input type="number" min={0} placeholder="Max PKR" {...f('maxDiscount')} aria-label="Maximum discount" />
-        <input type="number" min={0} placeholder="Min order" {...f('minOrder')} aria-label="Minimum order" />
-        <input type="number" min={1} placeholder="Total uses" {...f('usageLimit')} aria-label="Total uses" />
-        <input type="date" {...f('expiresAt')} aria-label="Expires" />
-        <input placeholder="Note (optional)" {...f('description')} maxLength={120} aria-label="Description" />
-        <button type="submit">Create code</button>
-      </form>
-      {promos && promos.length > 0 && (
-        <table className="promo-table">
-          <thead><tr><th>Code</th><th>Discount</th><th>Used</th><th>Expires</th><th /></tr></thead>
-          <tbody>{promos.map((p) => (
-            <tr key={p._id} className={p.active ? '' : 'is-off'}>
-              <td><strong>{p.code}</strong>{p.description ? <div className="admin-tool__muted">{p.description}</div> : null}</td>
-              <td>{p.type === 'percent' ? `${p.value}%${p.maxDiscount ? ` (max ${pkr(p.maxDiscount)})` : ''}` : pkr(p.value)}{p.minOrder ? `, min ${pkr(p.minOrder)}` : ''}</td>
-              <td>{p.usedCount}{p.usageLimit ? ` / ${p.usageLimit}` : ''}</td>
-              <td>{p.expiresAt ? new Date(p.expiresAt).toLocaleDateString('en-PK') : '—'}</td>
-              <td><button type="button" className="link-btn" onClick={() => toggle(p)}>{p.active ? 'Turn off' : 'Turn on'}</button></td>
-            </tr>
-          ))}</tbody>
-        </table>
+    <>
+      <section className="admin-tool">
+        <header className="admin-tool__head"><h2>New promo code</h2></header>
+        <form className="adm-form" onSubmit={create}>
+          <label className="adm-field"><span>Code</span><input {...f('code')} onChange={(e) => setForm({ ...form, code: e.target.value.toUpperCase() })} required maxLength={20} placeholder="EID20" /></label>
+          <label className="adm-field"><span>Discount type</span><select {...f('type')}><option value="percent">Percent off</option><option value="fixed">Rupees off</option></select></label>
+          <label className="adm-field"><span>{form.type === 'percent' ? 'Percent' : 'Amount (PKR)'}</span><input type="number" min={1} {...f('value')} required /></label>
+          <label className="adm-field"><span>Most it can take off (PKR)</span><input type="number" min={0} placeholder="No limit" {...f('maxDiscount')} /></label>
+          <label className="adm-field"><span>Smallest order (PKR)</span><input type="number" min={0} placeholder="Any order" {...f('minOrder')} /></label>
+          <label className="adm-field"><span>Total uses</span><input type="number" min={1} placeholder="No limit" {...f('usageLimit')} /></label>
+          <label className="adm-field"><span>Last day</span><input type="date" {...f('expiresAt')} /></label>
+          <label className="adm-field"><span>Note</span><input placeholder="Optional" {...f('description')} maxLength={120} /></label>
+          <button type="submit" className="adm-btn adm-btn--main">Create code</button>
+        </form>
+      </section>
+      {promos === null ? <Skeleton rows={2} /> : promos.length === 0 ? <Empty icon={TicketPercent} title="No promo codes yet">Codes you create are listed here, with how often they’ve been used.</Empty> : (
+        <ul className="adm-coupons">
+          {promos.map((p) => (
+            <li key={p._id} className={`adm-coupon ${p.active ? '' : 'is-off'}`}>
+              <div className="adm-coupon__off">{p.type === 'percent' ? <><strong>{p.value}%</strong><span>off</span></> : <><span>PKR</span><strong>{Number(p.value).toLocaleString('en-US')}</strong><span>off</span></>}</div>
+              <div className="adm-coupon__body">
+                <h3>{p.code}</h3>
+                {p.description && <p>{p.description}</p>}
+                <p className="adm-note">{[p.maxDiscount && p.type === 'percent' && `Up to ${pkr(p.maxDiscount)}`, p.minOrder && `Orders over ${pkr(p.minOrder)}`, p.expiresAt && `Until ${new Date(p.expiresAt).toLocaleDateString('en-PK')}`].filter(Boolean).join('. ') || 'Any order, no end date'}</p>
+                <div className="adm-coupon__foot">
+                  <span>Used {p.usedCount}{p.usageLimit ? ` of ${p.usageLimit}` : p.usedCount === 1 ? ' time' : ' times'}</span>
+                  <button type="button" role="switch" aria-checked={Boolean(p.active)} aria-label={`${p.code} is ${p.active ? 'on' : 'off'}`} className="adm-switch" onClick={() => toggle(p)}><i /></button>
+                </div>
+              </div>
+            </li>
+          ))}
+        </ul>
       )}
-    </section>
+    </>
   );
 };
 
 // ---------- Settings ----------
 const FIELDS = [
-  ['commissionPercent', 'MechaSpare fee on jobs (%)', 'Shown on mechanics’ statements.'],
-  ['shippingFee', 'Parts delivery fee (PKR)', ''],
-  ['freeShippingOver', 'Free delivery over (PKR)', '0 = never free.'],
-  ['referralReward', 'Invite reward, each side (PKR)', 'Credit when an invited customer finishes their first booking.'],
-  ['minCustomerOffer', 'Lowest customer offer (PKR)', ''],
+  ['commissionPercent', 'MechaSpare fee on each job', '%', 'Shown on mechanics’ statements.'],
+  ['minCustomerOffer', 'Lowest price a driver can offer', 'PKR', ''],
+  ['shippingFee', 'Delivery fee', 'PKR', ''],
+  ['freeShippingOver', 'Free delivery on orders over', 'PKR', 'Use 0 to always charge for delivery.'],
+  ['referralReward', 'Reward for each person', 'PKR', 'Credit for both people when an invited driver finishes their first booking.'],
 ];
+const SETTING_GROUPS = [['Mechanic jobs', ['commissionPercent', 'minCustomerOffer']], ['Parts delivery', ['shippingFee', 'freeShippingOver']], ['Invite a friend', ['referralReward']]];
 export const SettingsPanel = () => {
   const { showToast } = useToast();
   const [values, setValues] = useState(null);
@@ -224,16 +235,22 @@ export const SettingsPanel = () => {
       showToast('Settings saved', 'success');
     } catch (err) { showToast(errMsg(err, 'Could not save settings'), 'error'); } finally { setBusy(false); }
   };
-  if (!values) return null;
+  if (values === null) return <Skeleton />;
+  if (!values) return <Empty icon={SlidersHorizontal} title="Couldn’t load settings">Refresh the page to try again.</Empty>;
   return (
-    <section className="admin-tool">
-      <header className="admin-tool__head"><h2><SlidersHorizontal size={20} /> Platform settings</h2></header>
-      <form className="settings-form" onSubmit={save}>
-        {FIELDS.map(([k, label, hint]) => (
-          <label key={k}><span>{label}</span><input type="number" min={0} value={values[k] ?? ''} onChange={(e) => setValues({ ...values, [k]: e.target.value })} />{hint && <small>{hint}</small>}</label>
-        ))}
-        <button type="submit" disabled={busy}>{busy ? 'Saving…' : 'Save settings'}</button>
-      </form>
-    </section>
+    <form className="adm-settings" onSubmit={save}>
+      {SETTING_GROUPS.map(([title, keys]) => (
+        <section key={title} className="admin-tool">
+          <h2>{title}</h2>
+          {FIELDS.filter(([k]) => keys.includes(k)).map(([k, label, unit, hint]) => (
+            <label key={k} className="adm-setting">
+              <span>{label}{hint && <small>{hint}</small>}</span>
+              <span className="adm-unit" data-unit={unit}><input type="number" min={0} required value={values[k] ?? ''} onChange={(e) => setValues({ ...values, [k]: e.target.value })} /></span>
+            </label>
+          ))}
+        </section>
+      ))}
+      <div className="adm-actions"><button type="submit" className="adm-btn adm-btn--main" disabled={busy}>{busy ? 'Saving…' : 'Save settings'}</button></div>
+    </form>
   );
 };

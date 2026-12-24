@@ -74,6 +74,8 @@ function App() {
   const showFloatingCart = location.pathname.startsWith('/spare-parts');
   
   const isMechanicPortal = location.pathname.startsWith('/mechanic');
+  const isAdminPortal = /^\/admin(\/|$)/.test(location.pathname) && location.pathname !== '/admin/login';
+  const isPortal = isMechanicPortal || isAdminPortal;
   
   let mainClass = 'main-content'; // Default for most pages
   
@@ -81,7 +83,7 @@ function App() {
     mainClass = 'main-content-homepage';
   } else if (isMapPage) {
     mainClass = 'main-content-full';
-  } else if (isMechanicPortal) {
+  } else if (isPortal) {
     mainClass = 'main-content-portal';
   }
 
@@ -90,12 +92,12 @@ function App() {
     <div className="app-container">
       <a href="#main-content" className="skip-link">Skip to content</a>
       <ScrollToTop />
-      {!isMechanicPortal && <Header />}
+      {!isPortal && <Header />}
       {/* Route changes used to wait for a 0.4s exit animation before the next
           page could even start rendering. Now the new page renders at once
           with a cheap opacity fade. */}
       <main
-        key={isMechanicPortal ? 'mechanic-portal' : location.pathname}
+        key={isAdminPortal ? 'admin-portal' : isMechanicPortal ? 'mechanic-portal' : location.pathname}
         id="main-content"
         tabIndex={-1}
         className={`${mainClass} route-enter`}
@@ -105,7 +107,7 @@ function App() {
         </ErrorBoundary>
       </main>
       
-      {!isMapPage && !isMechanicPortal && <Footer />}
+      {!isMapPage && !isPortal && <Footer />}
       
       {showFloatingCart && <FloatingCartButton />}
       
