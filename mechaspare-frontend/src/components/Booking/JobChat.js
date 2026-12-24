@@ -15,6 +15,9 @@ const QUICK = {
   mechanic: ["I'm on my way", "I've arrived", 'Can you share a landmark?'],
 };
 
+// Ready to type on a computer; on a phone it would push the keyboard up over the messages.
+const HAS_KEYBOARD = typeof window !== 'undefined' && !!window.matchMedia?.('(pointer: fine)').matches;
+
 const MAX_SECONDS = 120;
 const canRecord = () => typeof window !== 'undefined' && !!(navigator.mediaDevices?.getUserMedia && window.MediaRecorder);
 
@@ -141,7 +144,7 @@ const JobChat = ({ serviceId, selfId, role, otherName, open, onClose, onUnread }
             </div>
           ) : (
             <form className="job-chat__form" onSubmit={(e) => { e.preventDefault(); send(); }}>
-              <input value={text} onChange={(e) => setText(e.target.value)} placeholder="Write a message" aria-label="Message" maxLength={500} />
+              <input value={text} onChange={(e) => setText(e.target.value)} placeholder="Write a message" aria-label="Message" maxLength={500} autoFocus={HAS_KEYBOARD} />
               {!text.trim() && canRecord() ? (
                 <button type="button" aria-label="Record a voice message" disabled={voice.state === 'sending'} onClick={() => { setVoiceError(''); voice.start().catch((e) => setVoiceError(e.message)); }}>
                   {voice.state === 'sending' ? <Loader2 className="spin" size={18} /> : <Mic size={18} />}

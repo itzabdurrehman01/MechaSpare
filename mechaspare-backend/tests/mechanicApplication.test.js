@@ -10,6 +10,7 @@ const { app } = require('../server');
 const User = require('../models/User');
 const Mechanic = require('../models/Mechanic');
 const ServiceRequest = require('../models/ServiceRequest');
+const mailer = require('../services/mailer');
 const { syncMechanicRoles } = require('../utils/mechanicRole');
 
 const PASSWORD = 'password123';
@@ -77,8 +78,15 @@ describe('Mechanic applications', () => {
 
   test('sending it needs all three documents, and still gives no mechanic access', async () => {
     for (const type of DOCS) expect((await addDoc(person, type)).status).toBe(200);
+    const mail = jest.spyOn(mailer, 'sendQuietly').mockResolvedValue(true);
     const sent = await submit(person.token);
     expect(sent.body.status).toBe('pending');
+    // The admins hear about it, without the private numbers.
+    for (let i = 0; i < 40 && !mail.mock.calls.length; i += 1) await new Promise((r) => setTimeout(r, 50));
+    expect(mail.mock.calls.map(([m]) => m.to)).toEqual(['admin@apply.test']);
+    expect(mail.mock.calls[0][0].html).toContain('Person 1');
+    expect(mail.mock.calls[0][0].html).not.toMatch(/6110112345671|ISB-12345/);
+    mail.mockRestore();
     expect((await submit(person.token)).status).toBe(409);
     expect((await save(person.token)).status).toBe(409);
     expect(await roleOf(person)).toBe('customer');
@@ -128,7 +136,10 @@ describe('Mechanic applications', () => {
   });
 
   test('turning down an approved mechanic takes the access away', async () => {
+    const mail = jest.spyOn(mailer, 'sendQuietly').mockResolvedValue(true);
     await decide('rejected', 'Licence expired');
+    expect(mail.mock.calls[0][0].subject).toMatch(/has been stopped/);
+    mail.mockRestore();
     expect(await roleOf(person)).toBe('customer');
     expect((await request(app).get('/api/mechanics/profile').set(as(person.token))).status).toBe(403);
   });

@@ -26,7 +26,7 @@ const MechanicCard = ({ m, status, onDecided }) => {
     setBusy(true);
     try {
       await adminService.verifyMechanic(m._id, next, reason);
-      showToast(`${name} ${next}`, next === 'approved' ? 'success' : 'info');
+      showToast(`${name} ${next === 'rejected' && status === 'approved' ? 'removed' : next}`, next === 'approved' ? 'success' : 'info');
       onDecided(m._id);
     } catch (e) {
       showToast(e.message, 'error');
@@ -58,8 +58,10 @@ const MechanicCard = ({ m, status, onDecided }) => {
       </dl>
       {showDocs ? <DocReview mechanicId={m._id} /> : <button type="button" className="adm-link" onClick={() => setShowDocs(true)}>See documents</button>}
       {rejecting ? (
-        <ReasonForm label={`Why are you rejecting ${name}? They will see this.`} confirm="Reject mechanic" busy={busy} onConfirm={(r) => decide('rejected', r)} onCancel={() => setRejecting(false)} />
-      ) : status !== 'approved' && (
+        <ReasonForm label={status === 'approved' ? `Why are you removing ${name}? They will see this, and can’t take jobs any more.` : `Why are you rejecting ${name}? They will see this.`} confirm={status === 'approved' ? 'Remove mechanic' : 'Reject mechanic'} busy={busy} onConfirm={(r) => decide('rejected', r)} onCancel={() => setRejecting(false)} />
+      ) : status === 'approved' ? (
+        <div className="adm-actions"><button type="button" className="adm-btn" disabled={busy} onClick={() => setRejecting(true)}><X size={17} /> Remove</button></div>
+      ) : (
         <div className="adm-actions">
           <button type="button" className="adm-btn adm-btn--main" disabled={busy} onClick={() => decide('approved')}><Check size={17} /> Approve</button>
           {status === 'pending' && <button type="button" className="adm-btn" disabled={busy} onClick={() => setRejecting(true)}><X size={17} /> Reject</button>}

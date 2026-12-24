@@ -282,16 +282,17 @@ router.put('/mechanics/:id/verify', [
 
   if (status !== application.verificationStatus && mechanic.user) {
     const approved = status === 'approved';
+    const removed = application.verificationStatus === 'approved';
     // Not awaited: a slow email service shouldn't hold up the admin.
     mailer.sendQuietly({
       to: mechanic.user.email,
-      subject: approved ? 'You’re approved as a MechaSpare mechanic' : 'Your mechanic application needs changes',
+      subject: approved ? 'You’re approved as a MechaSpare mechanic' : removed ? 'Your MechaSpare mechanic account has been stopped' : 'Your mechanic application needs changes',
       html: mailer.template({
-        heading: approved ? 'You’re approved' : 'Your application needs changes',
+        heading: approved ? 'You’re approved' : removed ? 'Your mechanic account has been stopped' : 'Your application needs changes',
         greeting: mechanic.user.name,
         lines: approved
           ? ['Our team has checked your details. Your account is now a mechanic account: go online and requests near you will arrive.']
-          : [`Our team couldn’t approve your application yet. ${reason ? `The reason: ${reason}` : ''}`.trim(), 'You can correct it and send it again.'],
+          : [`${removed ? 'You can’t take jobs any more. Your account is now a customer account.' : 'Our team couldn’t approve your application yet.'} ${reason ? `The reason: ${reason}` : ''}`.trim(), 'You can correct it and send it again.'],
         button: approved ? { label: 'Open the mechanic portal', path: '/mechanic/dashboard' } : { label: 'Fix my application', path: '/become-a-mechanic' }
       })
     });
@@ -299,7 +300,7 @@ router.put('/mechanics/:id/verify', [
 
   require('../services/pushService').toUser(mechanic.user?._id, status === 'approved'
     ? { title: 'You’re approved', body: 'Go online to start getting requests near you.', url: '/mechanic/dashboard', tag: 'verification' }
-    : { title: 'Your application needs changes', body: reason || 'Check your documents and try again.', url: '/become-a-mechanic', tag: 'verification' });
+    : { title: application.verificationStatus === 'approved' ? 'Your mechanic account has been stopped' : 'Your application needs changes', body: reason || 'Check your documents and try again.', url: '/become-a-mechanic', tag: 'verification' });
 
   // Update Elasticsearch index
   await elasticsearchService.indexMechanic(mechanic);

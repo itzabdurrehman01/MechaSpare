@@ -52,8 +52,17 @@ test('someone applies to be a mechanic and only gets in once an admin approves',
   }
   await card.getByRole('button', { name: 'Approve', exact: true }).click();
   await expect(card).toHaveCount(0);
-  await context.close();
 
   await page.reload();
   await expect(page).toHaveURL(/\/mechanic\/dashboard/);
+
+  // Removing them takes the access away again.
+  await admin.getByRole('button', { name: 'Approved', exact: true }).click();
+  await card.getByRole('button', { name: 'Remove', exact: true }).click();
+  await card.getByRole('textbox').fill('Licence has expired');
+  await card.getByRole('button', { name: 'Remove mechanic' }).click();
+  await expect(card).toHaveCount(0);
+  await context.close();
+  await page.reload();
+  await expect(page).not.toHaveURL(/\/mechanic\//);
 });

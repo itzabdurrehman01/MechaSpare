@@ -9,6 +9,7 @@ const { requirePhoneVerified } = require('../middleware/requirePhone');
 const { validate, asyncHandler } = require('../middleware/errorHandler');
 const Mechanic = require('../models/Mechanic');
 const { REQUIRED, view } = require('./mechanicDocs');
+const { notifyAdmins } = require('../utils/notifyAdmins');
 
 const router = express.Router();
 const SPECIALTIES = Mechanic.schema.path('specialties').options.type[0].enum;
@@ -79,6 +80,14 @@ router.post('/submit', verifyToken, authorize('customer'), requirePhoneVerified,
   m.rejectionReason = undefined;
   m.submittedAt = new Date();
   await m.save();
+  // Not awaited: a slow email service shouldn't hold up the applicant.
+  notifyAdmins({
+    title: 'A mechanic has applied',
+    body: `${req.user.name} is waiting for you to check their documents.`,
+    url: '/admin/mechanics',
+    tag: `application-${m._id}`,
+    button: 'Check the application'
+  }).catch((err) => console.error(`Could not tell the admins about an application: ${err.message}`));
   res.json(show(m));
 }));
 
