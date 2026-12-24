@@ -3,9 +3,12 @@
 
 import React, { useEffect } from 'react';
 import { Link, Navigate, useParams } from 'react-router-dom';
-import { MapPin, Clock, HandCoins, ShieldCheck, Wrench } from 'lucide-react';
+import { MapPin, Clock, HandCoins, ShieldCheck } from 'lucide-react';
+import FaultArt from '../components/Cards/FaultArt';
+import RoadSign from '../components/Cards/RoadSign';
 import { CITIES, SERVICES, cityBySlug } from '../data/cities';
 import { usePageMeta } from '../hooks/usePageMeta';
+import '../components/Home/ProblemCards.scss';
 import './CityPage.scss';
 
 const faqFor = (city) => [
@@ -75,8 +78,8 @@ const CityPage = () => {
         <h2>What mechanics in {city.name} fix on the spot</h2>
         <ul className="city__services">
           {SERVICES.map((s) => (
-            <li key={s.name}>
-              <Wrench size={18} />
+            <li key={s.name} data-fault={s.art} className="fault-host">
+              <span className="city__art"><FaultArt id={s.art} /></span>
               <div><strong>{s.name}</strong><span>{s.note}</span></div>
             </li>
           ))}
@@ -105,11 +108,7 @@ const CityPage = () => {
 
       <nav className="city__others" aria-label="Other cities">
         <h2>Other cities</h2>
-        <ul>
-          {CITIES.filter((c) => c.slug !== city.slug).map((c) => (
-            <li key={c.slug}><Link to={`/car-mechanic/${c.slug}`}>Car mechanic in {c.name}</Link></li>
-          ))}
-        </ul>
+        <ul className="signs">{CITIES.filter((c) => c.slug !== city.slug).map((c) => <li key={c.slug}><RoadSign city={c} /></li>)}</ul>
       </nav>
     </div>
   );
@@ -124,16 +123,7 @@ export const CityIndexPage = () => {
         <p className="city__lead">Pick your city to see the areas and services covered, or request a mechanic straight away.</p>
         <div className="city__actions"><Link to="/request-service" className="city__btn city__btn--primary">Get a mechanic now</Link></div>
       </header>
-      <ul className="city__grid">
-        {CITIES.map((c) => (
-          <li key={c.slug}>
-            <Link to={`/car-mechanic/${c.slug}`}>
-              <strong>{c.name}</strong>
-              <span>{c.areas.slice(0, 4).join(' • ')}</span>
-            </Link>
-          </li>
-        ))}
-      </ul>
+      <ul className="signs">{CITIES.map((c) => <li key={c.slug}><RoadSign city={c} /></li>)}</ul>
     </div>
   );
 };

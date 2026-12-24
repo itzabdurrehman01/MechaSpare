@@ -156,10 +156,10 @@ const MechanicEarningsPage = () => {
     const token = (name, fallback) => css.getPropertyValue(name).trim() || fallback;
     const chart = {
         bar: token('--safety', '#f2b705'),
-        grid: token('--border-light', '#dedad2'),
+        grid: token('--border-light', '#dbe1e6'),
         text: token('--text-tertiary', '#646c75'),
         ink: token('--text-primary', '#15191e'),
-        surface: token('--bg-surface', '#fbfaf7'),
+        surface: token('--bg-surface', '#ffffff'),
     };
 
     return (

@@ -10,6 +10,11 @@ import Wheel3D from "../components/Home/Wheel3D";
 import Reveal from "../components/Motion/Reveal";
 import Tilt from "../components/Motion/Tilt";
 import PartsCarousel3D from "../components/Home/PartsCarousel3D";
+import ProblemCards from "../components/Home/ProblemCards";
+import CategoryTiles from "../components/Cards/CategoryTiles";
+import PricePlate from "../components/Cards/PricePlate";
+import RoadSign, { AllCitiesSign } from "../components/Cards/RoadSign";
+import { CITIES } from "../data/cities";
 
 import { sparePartsService } from "../services/sparePartsService";
 import "./HomePage.scss";
@@ -80,7 +85,7 @@ const StepPreview = ({ step }) => {
               <span>{o.eta} min away</span>
             </span>
           </div>
-          <b>{pkr(o.price)}</b>
+          <PricePlate value={o.price} size="sm" />
         </motion.div>
       ))}
     </div>,
@@ -109,7 +114,7 @@ const StepPreview = ({ step }) => {
   ];
 
   return (
-    <div className="phone">
+    <div className="phone" dir="ltr">
       <div className="phone__notch" />
       <AnimatePresence mode="wait" initial={false}>
         <motion.div
@@ -215,6 +220,20 @@ const HomePage = () => {
       </section>
       <div className="hazard-band" role="presentation" />
 
+      {/* ---------------- What's wrong ---------------- */}
+      <section className="trouble">
+        <div className="trouble__inner">
+          <Reveal className="sec-head">
+            <div>
+              <h2>{t('What’s your car doing?')}</h2>
+              <p>{t('See if it’s safe to drive and what it usually costs, before you call anyone.')}</p>
+            </div>
+            <Link to="/smart-diagnostics" className="sec-head__link">{t('Check any symptom')} <ArrowUpRight size={18} /></Link>
+          </Reveal>
+          <ProblemCards />
+        </div>
+      </section>
+
       {/* ---------------- How it works ---------------- */}
       <section className="flow">
         <div className="flow__inner">
@@ -232,7 +251,14 @@ const HomePage = () => {
                     onClick={() => { setStep(i); setAutoplay(false); }}
                     aria-pressed={step === i}
                   >
-                    <span className="flow__num">{i + 1}</span>
+                    <span className="flow__num">
+                      {i + 1}
+                      {step === i && (
+                        <motion.span layoutId="flow-car" className="flow__car" transition={{ type: 'spring', stiffness: 170, damping: 22 }} aria-hidden="true">
+                          <svg viewBox="0 0 24 40"><rect x="1" y="1" width="22" height="38" rx="7" fill="#f2b705" /><rect x="4" y="10" width="16" height="8" rx="2.5" fill="#1c2127" /><rect x="5" y="28" width="14" height="5" rx="2" fill="#1c2127" /><rect x="8" y="20.5" width="8" height="4" rx="1.5" fill="#ff6b00" /></svg>
+                        </motion.span>
+                      )}
+                    </span>
                     {step === i && autoplay && <span className="flow__timer" aria-hidden="true" />}
                     <span className="flow__text">
                       <strong>{t(s.title)}</strong>
@@ -253,17 +279,33 @@ const HomePage = () => {
       {parts.length > 0 && (
         <section className="parts">
           <div className="parts__inner">
-            <Reveal className="parts__head">
+            <Reveal className="sec-head">
               <div>
                 <h2>{t('Spare parts, delivered')}</h2>
                 <p>{t('Genuine parts for the cars on Pakistani roads. Cash on delivery.')}</p>
               </div>
-              <Link to="/spare-parts" className="parts__all">{t('Browse all parts')} <ArrowUpRight size={18} /></Link>
+              <Link to="/spare-parts" className="sec-head__link">{t('Browse all parts')} <ArrowUpRight size={18} /></Link>
             </Reveal>
+            <CategoryTiles />
             <PartsCarousel3D parts={parts} />
           </div>
         </section>
       )}
+
+      {/* ---------------- Cities ---------------- */}
+      <section className="cities">
+        <div className="cities__inner">
+          <Reveal className="sec-head">
+            <div>
+              <h2>{t('Mechanics in your city')}</h2>
+              <p>{t('Pick a city to see the areas and jobs covered.')}</p>
+            </div>
+          </Reveal>
+          <ul className="signs">{CITIES.map((c) => <li key={c.slug}><RoadSign city={c} /></li>)}
+            <li><AllCitiesSign label={t('All cities')} note={t('Areas and services, city by city')} /></li>
+          </ul>
+        </div>
+      </section>
 
       {/* ---------------- Mechanics ---------------- */}
       <section className="join">
@@ -271,13 +313,12 @@ const HomePage = () => {
           <div>
             <h2>{t('Are you a mechanic?')}</h2>
             <p>
-              Get job requests from drivers near you, set your own price, and track your earnings
-              in one place.
+              {t("Get job requests from drivers near you, set your own price, and track your earnings in one place.")}
             </p>
           </div>
           <div className="join__side">
             <div className="join__wheel"><Wheel3D /></div>
-            <Link to="/auth" state={{ isRegister: true }} className="btn-road btn-road--primary">Join as a mechanic</Link>
+            <Link to="/auth" state={{ isRegister: true }} className="btn-road btn-road--primary">{t('Join as a mechanic')}</Link>
           </div>
         </Reveal>
       </section>

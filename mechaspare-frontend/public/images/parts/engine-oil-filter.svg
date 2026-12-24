@@ -39,7 +39,7 @@
   <linearGradient id="shine" x1="0" y1="0" x2="0" y2="1">
     <stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset="1" stop-color="#fff" stop-opacity="0"/>
   </linearGradient>
-</defs><rect width="600" height="600" fill="url(#bg)"/><ellipse cx="300" cy="505" rx="190" ry="26" fill="url(#floor)"/>
+</defs><ellipse cx="300" cy="505" rx="190" ry="26" fill="url(#floor)"/>
 <rect x="200" y="150" width="200" height="320" rx="18" fill="url(#blue)"/>
 <ellipse cx="300" cy="150" rx="100" ry="26" fill="#5b8cff"/><ellipse cx="300" cy="150" rx="78" ry="18" fill="url(#chromeV)"/>
 <ellipse cx="300" cy="150" rx="26" ry="8" fill="#3a424b"/>

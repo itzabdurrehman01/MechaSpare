@@ -93,7 +93,7 @@ const Header = () => {
 
           <button type="button" className="icon-btn icon-btn--cart" onClick={toggleCart} aria-label={t('Open cart')}>
             <ShoppingCart size={19} />
-            {cartCount > 0 && <span className="icon-btn__badge" aria-label={`${cartCount} items in cart`}>{cartCount}</span>}
+            {cartCount > 0 && <span key={cartCount} className="icon-btn__badge" aria-label={`${cartCount} items in cart`}>{cartCount}</span>}
           </button>
 
           {isAuthenticated ? (

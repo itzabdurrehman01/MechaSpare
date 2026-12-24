@@ -8,6 +8,7 @@ import { sparePartsService } from '../services/sparePartsService';
 import FiltersSidebar from '../components/SpareParts/FiltersSidebar';
 import ProductCard from '../components/SpareParts/ProductCard';
 import Button from '../components/UI/Button';
+import CategoryTiles from '../components/Cards/CategoryTiles';
 import ComparisonBar from '../components/SpareParts/ComparisonBar';
 import ComparisonModal from '../components/SpareParts/ComparisonModal';
 import './SparePartsPage.scss';
@@ -80,6 +81,8 @@ const SparePartsPage = () => {
           <p>Genuine parts for Suzuki, Toyota, Honda and more. Delivered across Pakistan, cash on delivery.</p>
         </div>
       </header>
+
+      <CategoryTiles active={filters.category} onPick={(category) => handleFilterChange({ ...filters, category })} />
 
       <div className="shop__layout">
         <FiltersSidebar filters={filters} onFilterChange={handleFilterChange} className="shop__filters" />

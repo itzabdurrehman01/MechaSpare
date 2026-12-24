@@ -18,6 +18,7 @@ import { useMechanicStore } from '../../stores/mechanicStore';
 import PhoneVerify from '../../components/Auth/PhoneVerify';
 import { resolveAssetUrl } from '../../services/sparePartsService';
 import '../../components/Booking/Booking.scss';
+import PricePlate from '../../components/Cards/PricePlate';
 import './MechanicJobsPage.scss';
 
 const ago = (date) => {
@@ -73,7 +74,7 @@ const JobCard = ({ job, selected, onSelect, onOffer, busy }) => {
         </div>
         <div className="req__offer">
           <span>Customer offers</span>
-          <strong>{pkr(job.customerOffer)}</strong>
+          <PricePlate value={job.customerOffer} />
         </div>
       </div>
 

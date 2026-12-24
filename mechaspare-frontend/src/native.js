@@ -32,7 +32,7 @@ export const setupNativeApp = ({ getTheme, subscribeTheme } = {}) => {
     if (!StatusBar) return;
     const dark = theme === 'dark';
     StatusBar.setStyle?.({ style: dark ? 'DARK' : 'LIGHT' }).catch?.(() => {});
-    StatusBar.setBackgroundColor?.({ color: dark ? '#14181d' : '#fbfaf7' }).catch?.(() => {});
+    StatusBar.setBackgroundColor?.({ color: dark ? '#14181d' : '#ffffff' }).catch?.(() => {});
   };
   if (getTheme) applyTheme(getTheme());
   if (subscribeTheme) subscribeTheme(applyTheme);

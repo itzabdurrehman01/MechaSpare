@@ -6,6 +6,7 @@ import {
   Star, Heart, Truck, ShieldCheck, RotateCcw, Wrench, Minus, Plus, Share2, Check, X, ChevronRight, BadgeCheck, Loader2,
 } from 'lucide-react';
 import { sparePartsService } from '../services/sparePartsService';
+import PricePlate from '../components/Cards/PricePlate';
 import ProductCard from '../components/SpareParts/ProductCard';
 import { useToast } from '../contexts/ToastContext';
 import { useCartStore } from '../stores/cartStore';
@@ -166,7 +167,7 @@ const ProductDetailPage = () => {
       <div className="pd-main">
         {/* Gallery */}
         <div className="pd-gallery">
-          <div className="pd-gallery__main">
+          <div className="pd-gallery__main bay" data-cat={part.category} key={imageIdx}>
             <img src={part.images[imageIdx]} alt={part.name} />
             {!inStock && <span className="pd-flag">Out of stock</span>}
             {saving > 0 && inStock && <span className="pd-flag pd-flag--save">Save {pkr(saving)}</span>}
@@ -191,7 +192,7 @@ const ProductDetailPage = () => {
           </a>
 
           <div className="pd-price">
-            <strong>{pkr(part.price)}</strong>
+            <PricePlate value={part.price} size="lg" />
             {saving > 0 && <s>{pkr(part.oldPrice)}</s>}
           </div>
 

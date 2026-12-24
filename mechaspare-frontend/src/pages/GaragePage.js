@@ -92,9 +92,11 @@ const GaragePage = () => {
       </header>
 
       {data === null ? <p>Loading…</p> : cars.length === 0 ? (
-        <div className="garage__empty">
-          <Car size={28} />
-          <p>Your cars show up here after your first job, or add one in <Link to="/settings">Settings → Saved cars</Link>.</p>
+        <div className="empty-state">
+          <Car className="empty-icon" />
+          <h3>Your garage is empty</h3>
+          <p>Add your car to get service reminders. Cars also show up here after your first mechanic job.</p>
+          <Link to="/settings"><Button>Add a car</Button></Link>
         </div>
       ) : cars.map((c) => (
         <section className="garage__car" key={c.vehicle}>

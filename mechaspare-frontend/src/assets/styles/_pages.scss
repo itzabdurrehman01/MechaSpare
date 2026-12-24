@@ -39,7 +39,7 @@
 .panel,
 .widget {
   padding: clamp(1.1rem, 2.5vw, 1.5rem);
-  border-radius: var(--radius-lg);
+  border-radius: 18px;
   border: 1px solid var(--border-light);
   background: var(--bg-surface);
   color: var(--text-primary);
@@ -73,21 +73,30 @@
   align-items: center;
   gap: 0.9rem;
   padding: 1.1rem 1.2rem;
-  border-radius: var(--radius-lg);
+  border-radius: 18px;
   border: 1px solid var(--border-light);
   background: var(--bg-surface);
   color: var(--text-primary);
+
+  // Each tile keeps its own colour, so you find it by eye.
+  --chip: #dbe6f0;
+  &:nth-child(4n + 1) { --chip: #cfead5; }
+  &:nth-child(4n + 2) { --chip: #cfe0fb; }
+  &:nth-child(4n + 3) { --chip: #fdeab0; }
+  &:nth-child(4n) { --chip: #e0dbf5; }
+  @media (hover: hover) { &:hover .icon-wrapper { transform: rotate(-8deg) scale(1.08); } }
 
   .icon-wrapper {
     display: grid;
     place-items: center;
     flex-shrink: 0;
-    width: 44px;
-    height: 44px;
-    border-radius: var(--radius-md);
-    background: var(--bg-tertiary);
-    color: var(--text-primary);
-    svg { width: 22px; height: 22px; }
+    width: 48px;
+    height: 48px;
+    border-radius: 13px;
+    background: var(--chip);
+    color: #1c2127;
+    transition: transform 320ms cubic-bezier(0.34, 1.7, 0.5, 1);
+    svg { width: 23px; height: 23px; }
   }
 
   h4 {
@@ -115,15 +124,27 @@
   justify-items: center;
   gap: 0.6rem;
   padding: clamp(2rem, 6vh, 3.5rem) 1.25rem;
-  border-radius: var(--radius-lg);
-  border: 1px dashed var(--border-medium);
-  background: transparent;
+  border-radius: 22px;
+  background: var(--bg-surface);
+  box-shadow: 0 0 0 1px var(--border-light);
   text-align: center;
   color: var(--text-secondary);
 
   h3 { font-size: 1.25rem; color: var(--text-primary); }
   p { max-width: 46ch; }
-  .empty-icon, > svg { width: 48px; height: 48px; color: var(--text-tertiary); }
+  // The icon waits in an empty parking bay, painted yellow on the floor.
+  .empty-icon, > svg {
+    box-sizing: border-box;
+    width: 132px;
+    height: 104px;
+    margin-bottom: 0.5rem;
+    padding: 22px 16px 14px;
+    border: solid var(--safety);
+    border-width: 5px 5px 0;
+    border-radius: 3px 3px 0 0;
+    color: var(--text-primary);
+    stroke-width: 1.5;
+  }
   a, .btn { margin-top: 0.5rem; }
 }
 
@@ -371,7 +392,7 @@ html.native-app {
 .parts-grid, .hist-list, .stat-tiles, .dashboard-stats, .faq, .cart__items, .info-cards, .offers { perspective: 1200px; }
 @media (prefers-reduced-motion: no-preference) {
   @keyframes item-in {
-    from { opacity: 0; translate: 0 18px; rotate: 1 0 0 22deg; scale: 0.97; }
+    from { opacity: 0; translate: 0 14px; rotate: 1 0 0 12deg; scale: 0.98; }
     to { opacity: 1; translate: 0 0; rotate: 1 0 0 0deg; scale: 1; }
   }
 }

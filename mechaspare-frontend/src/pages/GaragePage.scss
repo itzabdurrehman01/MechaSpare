@@ -1,5 +1,4 @@
 .garage { max-width: 980px; margin: 0 auto; display: grid; gap: 1.25rem; }
-.garage__empty { display: grid; justify-items: center; gap: 0.5rem; padding: 2rem; border: 1px dashed var(--border-medium); border-radius: var(--radius-lg, 16px); text-align: center; color: var(--text-secondary); p { margin: 0; } }
 .garage__car {
   padding: 1.25rem; border: 1px solid var(--border-color); border-radius: var(--radius-lg, 16px); background: var(--bg-surface, transparent);
   > header { display: flex; align-items: center; gap: 0.8rem; flex-wrap: wrap; margin-bottom: 1rem;

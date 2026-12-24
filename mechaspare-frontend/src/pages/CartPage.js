@@ -65,7 +65,7 @@ const CartPage = () => {
                 layout
                 exit={{ opacity: 0, x: -30, transition: { duration: 0.18 } }}
               >
-                <Link to={`/spare-parts/${item.id}`} className="cart-line__img"><img src={item.image} alt="" /></Link>
+                <Link to={`/spare-parts/${item.id}`} className="cart-line__img bay"><img src={item.image} alt="" /></Link>
                 <div className="cart-line__info">
                   <Link to={`/spare-parts/${item.id}`} className="cart-line__name">{item.name}</Link>
                   <span>{pkr(item.price)} each</span>

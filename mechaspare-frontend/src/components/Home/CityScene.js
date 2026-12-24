@@ -1,56 +1,69 @@
 // src/components/Home/CityScene.js
 //
-// WebGL hero: a low-poly city block at dusk. A broken-down car sits at a
-// junction with its hazards flashing under a pulsing pin, and mechanic vans
-// drive in along the streets, each carrying a price-offer bubble — the app's
-// whole idea in one moving picture. Loaded lazily, only on the home page.
+// WebGL hero: a low-poly city block, by day in the light theme and at night in
+// the dark one. A broken-down car sits at a junction with its hazards flashing
+// under a pulsing pin, and mechanic vans drive in along the streets, each
+// carrying its price on a number plate — the app's whole idea in one moving
+// picture. Loaded lazily, only on the home page.
 
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
+import { useThemeStore } from '../../stores/themeStore';
 
-const C = {
-  ground: '#20262d',
-  road: '#2f363f',
-  lane: '#f2b705',
-  block: '#4d5661',
-  blockTop: '#626c78',
-  window: '#ffd36b',
-  van: '#f2b705',
-  vanDark: '#1c2127',
-  car: '#5b8cff',
-  glass: '#9fb7d9',
-  tyre: '#0d0f11',
-  hazard: '#ff9d00',
+const SHARED = {
+  lane: '#f2b705', van: '#f2b705', vanDark: '#1c2127', tyre: '#0d0f11', hazard: '#ff9d00',
 };
+// `sky` must match the hero background in HomePage.scss so the scene has no edge.
+const DAY = {
+  ...SHARED,
+  sky: '#dcebf5', ground: '#c3d2ce', road: '#66717c', mark: '#ffffff',
+  blocks: ['#ffffff', '#f3e4d4', '#dfe8f1', '#f0d5c8', '#e9edf0'], roofs: ['#c9d3dc', '#b9674f', '#8fa5ba', '#a4573f', '#c9d3dc'],
+  window: '#7fa6c9', lit: 0, car: '#1f5eff', glass: '#d8e7f7', leaf: ['#4f9a5f', '#3f8653', '#69ad6b'],
+  hemi: ['#ffffff', '#c9d6da', 1.25], ambient: 0.45, sun: ['#fff3dc', 2], pinLight: 0, fog: [16, 23],
+};
+const NIGHT = {
+  ...SHARED,
+  sky: '#14181d', ground: '#20262d', road: '#2f363f', mark: '#f2b705',
+  blocks: ['#4d5661'], roofs: ['#626c78'],
+  window: '#ffd36b', lit: 1, car: '#5b8cff', glass: '#9fb7d9', leaf: ['#2f4a3c', '#29433a', '#365443'],
+  hemi: ['#c9d8ef', '#2a2f36', 1.15], ambient: 0.25, sun: ['#ffe3b0', 1.9], pinLight: 2.2, fog: [14, 26],
+};
+const Palette = createContext(DAY);
 
 // Roads run along x/z = -3, -1, 1, 3; blocks sit between them.
 const ROADS = [-3, -1, 1, 3];
 const BLOCKS = [-4, -2, 0, 2, 4];
+// Low blocks around the breakdown, so the car is never hidden by a building.
+const PARKS = new Set(['0,0', '2,0', '0,2', '2,2', '-2,-2']);
 const BREAKDOWN = new THREE.Vector3(1, 0, 0.15);
 
 // Deterministic pseudo-random so the skyline is the same every load.
 const rand = (seed) => { const x = Math.sin(seed * 999.1) * 10000; return x - Math.floor(x); };
 
-// ---------- price bubble texture ----------
-const bubbleTexture = (text) => {
-  const c = document.createElement('canvas');
-  c.width = 256; c.height = 112;
-  const g = c.getContext('2d');
-  g.fillStyle = '#f2b705';
-  const r = 26;
-  g.beginPath();
-  g.moveTo(r, 8); g.lineTo(256 - r, 8); g.quadraticCurveTo(248, 8, 248, 8 + r);
-  g.lineTo(248, 84 - r); g.quadraticCurveTo(248, 84, 256 - r, 84);
-  g.lineTo(144, 84); g.lineTo(128, 104); g.lineTo(112, 84);
-  g.lineTo(r, 84); g.quadraticCurveTo(8, 84, 8, 84 - r);
-  g.lineTo(8, 8 + r); g.quadraticCurveTo(8, 8, r, 8);
-  g.fill();
+// ---------- price plate texture ----------
+const PLATE = [320, 116];
+const drawPlate = (canvas, text) => {
+  const [w, h] = PLATE;
+  const g = canvas.getContext('2d');
+  g.clearRect(0, 0, w, h);
   g.fillStyle = '#1c2127';
-  g.font = '800 44px "Bricolage Grotesque Variable", "Plus Jakarta Sans Variable", Arial, sans-serif';
+  g.beginPath(); g.roundRect(2, 2, w - 4, h - 4, 20); g.fill();
+  g.fillStyle = '#f2b705';
+  g.beginPath(); g.roundRect(8, 8, w - 16, h - 16, 15); g.fill();
+  g.strokeStyle = '#1c2127'; g.lineWidth = 3;
+  g.beginPath(); g.roundRect(15, 15, w - 30, h - 30, 10); g.stroke();
+  g.fillStyle = '#1c2127';
+  [29, w - 29].forEach((x) => { g.beginPath(); g.arc(x, h / 2, 4, 0, 7); g.fill(); });
+  g.font = '800 50px "Bricolage Grotesque Variable", "Plus Jakarta Sans Variable", Arial, sans-serif';
   g.textAlign = 'center';
   g.textBaseline = 'middle';
-  g.fillText(text, 128, 48);
+  g.fillText(text, w / 2, h / 2 + 3);
+};
+const plateTexture = (text) => {
+  const c = document.createElement('canvas');
+  [c.width, c.height] = PLATE;
+  drawPlate(c, text);
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 4;
@@ -59,16 +72,17 @@ const bubbleTexture = (text) => {
 
 // ---------- city ----------
 const City = () => {
+  const C = useContext(Palette);
   const blocks = useMemo(() => {
     const list = [];
     BLOCKS.forEach((x, i) => BLOCKS.forEach((z, j) => {
       const seed = i * 7 + j * 13;
       // A few low "lots" keep the junction readable.
-      const isCentre = Math.abs(x) <= 2 && Math.abs(z) <= 2 && rand(seed) < 0.35;
+      const isCentre = PARKS.has(`${x},${z}`);
       const h = isCentre ? 0.2 : 0.35 + rand(seed + 1) * 1.25;
       const sx = 1.15 + rand(seed + 2) * 0.2;
       const sz = 1.15 + rand(seed + 3) * 0.2;
-      list.push({ x, z, h, sx, sz, lit: rand(seed + 4) > 0.45 });
+      list.push({ x, z, h, sx, sz, seed, lit: rand(seed + 4) > 0.45, tone: Math.floor(rand(seed + 5) * 10) });
     }));
     return list;
   }, []);
@@ -76,7 +90,7 @@ const City = () => {
   return (
     <group>
       <mesh rotation-x={-Math.PI / 2} receiveShadow>
-        <planeGeometry args={[14, 14]} />
+        <planeGeometry args={[40, 40]} />
         <meshStandardMaterial color={C.ground} />
       </mesh>
       {ROADS.map((r) => (
@@ -94,11 +108,11 @@ const City = () => {
             <group key={`m${r}${p}`}>
               <mesh rotation-x={-Math.PI / 2} position={[r, 0.012, p]}>
                 <planeGeometry args={[0.04, 0.3]} />
-                <meshBasicMaterial color={C.lane} transparent opacity={0.55} />
+                <meshBasicMaterial color={C.mark} transparent opacity={0.6} />
               </mesh>
               <mesh rotation-x={-Math.PI / 2} position={[p, 0.012, r]}>
                 <planeGeometry args={[0.3, 0.04]} />
-                <meshBasicMaterial color={C.lane} transparent opacity={0.55} />
+                <meshBasicMaterial color={C.mark} transparent opacity={0.6} />
               </mesh>
             </group>
           ))}
@@ -108,13 +122,20 @@ const City = () => {
         <group key={`${b.x},${b.z}`} position={[b.x, 0, b.z]}>
           <mesh position={[0, b.h / 2, 0]} castShadow receiveShadow>
             <boxGeometry args={[b.sx, b.h, b.sz]} />
-            <meshStandardMaterial color={C.block} roughness={0.9} />
+            <meshStandardMaterial color={b.h < 0.3 ? C.leaf[2] : C.blocks[b.tone % C.blocks.length]} roughness={0.9} />
           </mesh>
           <mesh position={[0, b.h + 0.01, 0]}>
             <boxGeometry args={[b.sx * 0.96, 0.02, b.sz * 0.96]} />
-            <meshStandardMaterial color={C.blockTop} />
+            <meshStandardMaterial color={b.h < 0.3 ? C.leaf[2] : C.roofs[b.tone % C.roofs.length]} />
           </mesh>
-          {b.lit && b.h > 0.8 && [0.3, 0.6, 0.9].filter((f) => f * b.h < b.h - 0.15).map((f) => (
+          {/* low lots are little parks */}
+          {b.h < 0.3 && [[-0.32, -0.3], [0.3, -0.15], [-0.1, 0.32]].map(([tx, tz], k) => (
+            <group key={k} position={[tx, b.h, tz]} scale={0.8 + rand(b.seed + k) * 0.5}>
+              <mesh position={[0, 0.08, 0]}><cylinderGeometry args={[0.025, 0.035, 0.16, 6]} /><meshStandardMaterial color="#7a5b43" /></mesh>
+              <mesh position={[0, 0.28, 0]} castShadow><icosahedronGeometry args={[0.17, 0]} /><meshStandardMaterial color={C.leaf[k % 3]} flatShading /></mesh>
+            </group>
+          ))}
+          {(b.lit || !C.lit) && b.h > 0.8 && [0.3, 0.6, 0.9].filter((f) => f * b.h < b.h - 0.15).map((f) => (
             <mesh key={f} position={[0, f * b.h, b.sz / 2 + 0.005]}>
               <planeGeometry args={[b.sx * 0.7, 0.07]} />
               <meshBasicMaterial color={C.window} transparent opacity={0.75} />
@@ -127,14 +148,18 @@ const City = () => {
 };
 
 // ---------- vehicles ----------
-const Wheel = ({ position }) => (
+const Wheel = ({ position }) => {
+  const C = useContext(Palette);
+  return (
   <mesh position={position} rotation-z={Math.PI / 2}>
     <cylinderGeometry args={[0.07, 0.07, 0.05, 12]} />
     <meshStandardMaterial color={C.tyre} />
   </mesh>
-);
+  );
+};
 
 const BrokenCar = ({ animate }) => {
+  const C = useContext(Palette);
   const left = useRef();
   const right = useRef();
   const ring = useRef();
@@ -199,7 +224,7 @@ const BrokenCar = ({ animate }) => {
           <meshBasicMaterial color={C.vanDark} />
         </mesh>
       </group>
-      <pointLight position={[0, 0.8, 0]} color={C.lane} intensity={2.2} distance={3} />
+      {C.pinLight > 0 && <pointLight position={[0, 0.8, 0]} color={C.lane} intensity={C.pinLight} distance={3} />}
     </group>
   );
 };
@@ -226,19 +251,27 @@ const sample = (path, d) => {
 
 // Each van drives in, waits beside the car for a moment, then the loop restarts.
 const VANS = [
-  { price: 'PKR 1,500', delay: 0, path: [[-6, 0.85], [0.85, 0.85], [0.85, 0.72]], lane: 0 },
-  { price: 'PKR 1,300', delay: 1.6, path: [[5.2, -3.15], [1.15, -3.15], [1.15, -0.55]], lane: 0 },
-  { price: 'PKR 1,800', delay: 3.1, path: [[-3.15, 6], [-3.15, -1.15], [0.6, -1.15], [0.75, -0.45]], lane: 0 },
+  { price: 'PKR 1,500', delay: 0, path: [[-6, 0.88], [-0.1, 0.88]], lane: 0 },
+  { price: 'PKR 1,300', delay: 1.6, path: [[5.2, -3.15], [1.12, -3.15], [1.12, -0.75]], lane: 0 },
+  { price: 'PKR 1,800', delay: 3.1, path: [[3.12, 6.5], [3.12, 1.12], [2.7, 1.12]], lane: 0 },
 ];
 const DRIVE_SPEED = 1.15; // units per second
 const CYCLE = 13; // seconds
 
 const Van = ({ spec, animate }) => {
+  const C = useContext(Palette);
   const ref = useRef();
   const bubble = useRef();
   const path = useMemo(() => makePath(spec.path), [spec.path]);
-  const tex = useMemo(() => bubbleTexture(spec.price), [spec.price]);
-  useEffect(() => () => tex.dispose(), [tex]);
+  const tex = useMemo(() => plateTexture(spec.price), [spec.price]);
+  useEffect(() => {
+    // Redraw once the heading font has arrived, or the plate keeps the fallback.
+    let alive = true;
+    document.fonts?.load('800 50px "Bricolage Grotesque Variable"').then(() => {
+      if (alive) { drawPlate(tex.image, spec.price); tex.needsUpdate = true; }
+    }).catch(() => {});
+    return () => { alive = false; tex.dispose(); };
+  }, [tex, spec.price]);
 
   useFrame(({ clock }) => {
     const t = animate ? (clock.elapsedTime + CYCLE - spec.delay) % CYCLE : 9;
@@ -252,9 +285,9 @@ const Van = ({ spec, animate }) => {
     // Bubble pops in once the van is close, like an offer arriving.
     const show = d > path.total * 0.35;
     if (bubble.current) {
-      const target = show ? 1 : 0;
+      const target = show ? 1.2 : 0;
       const s = bubble.current.scale.x + (target - bubble.current.scale.x) * 0.12;
-      bubble.current.scale.set(s, s * 0.44, s);
+      bubble.current.scale.set(s, s * (PLATE[1] / PLATE[0]), s);
       bubble.current.position.y = 0.78 + (arrived ? Math.sin(clock.elapsedTime * 3) * 0.03 : 0);
     }
   });
@@ -326,24 +359,28 @@ const CityScene = ({ className = '' }) => {
   };
 
   const animate = !reduceMotion;
+  const theme = useThemeStore((st) => st.theme);
+  const P = theme === 'dark' ? NIGHT : DAY;
 
   return (
     <div ref={wrap} className={`city-scene ${className}`} onPointerMove={onMove} onPointerLeave={() => { pointer.current = { x: 0, y: 0 }; }} aria-hidden="true">
       <Canvas
         shadows
+        flat
         dpr={[1, 1.75]}
         frameloop={visible && animate ? 'always' : 'demand'}
         camera={{ position: [7.5, 9.2, 8.5], fov: 30, near: 0.1, far: 60 }}
         gl={{ antialias: true, powerPreference: 'high-performance' }}
       >
-        <color attach="background" args={['#14181d']} />
-        <fog attach="fog" args={['#14181d', 14, 26]} />
-        <hemisphereLight args={['#c9d8ef', '#2a2f36', 1.15]} />
-        <ambientLight intensity={0.25} />
+        <Palette.Provider value={P}>
+        <color attach="background" args={[P.sky]} />
+        <fog attach="fog" args={[P.sky, ...P.fog]} />
+        <hemisphereLight args={P.hemi} />
+        <ambientLight intensity={P.ambient} />
         <directionalLight
           position={[5, 9, 3]}
-          intensity={1.9}
-          color="#ffe3b0"
+          intensity={P.sun[1]}
+          color={P.sun[0]}
           castShadow
           shadow-mapSize={[1024, 1024]}
           shadow-camera-left={-7}
@@ -355,6 +392,7 @@ const CityScene = ({ className = '' }) => {
         <BrokenCar animate={animate} />
         {VANS.map((v) => <Van key={v.price} spec={v} animate={animate} />)}
         <Rig pointer={pointer} animate={animate} />
+        </Palette.Provider>
       </Canvas>
     </div>
   );

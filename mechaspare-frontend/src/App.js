@@ -21,6 +21,7 @@ function App() {
 
   React.useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'dark' ? '#14181d' : '#ffffff');
   }, [theme]);
   
   React.useEffect(() => {

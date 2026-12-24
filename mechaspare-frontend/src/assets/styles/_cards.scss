@@ -1,0 +1,200 @@
+// src/assets/styles/_cards.scss
+//
+// The pieces every card is built from:
+//   .plate       prices, drawn like a yellow vehicle number plate
+//   [data-cat]   a tinted "bay" for part artwork, one tint per category
+//   .fault       animated illustrations of car trouble (components/Cards/FaultArt)
+//   .road-sign   city links, drawn like motorway signs
+
+// ---------- Number plate ----------
+.plate {
+  --plate-size: 1rem;
+  position: relative;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.35em;
+  padding: 0.34em 0.85em 0.3em;
+  border-radius: 0.36em;
+  background: var(--safety);
+  color: var(--safety-ink);
+  box-shadow: inset 0 0 0 0.09em var(--safety), inset 0 0 0 0.18em rgba(28, 33, 39, 0.82), 0 2px 5px -1px rgba(28, 33, 39, 0.35);
+  font-family: var(--font-display);
+  font-size: var(--plate-size);
+  font-weight: 800;
+  line-height: 1.25;
+  letter-spacing: 0.01em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+
+  // The two fixing bolts.
+  &::before,
+  &::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    width: 0.2em;
+    height: 0.2em;
+    margin-top: -0.1em;
+    border-radius: 50%;
+    background: rgba(28, 33, 39, 0.7);
+  }
+  &::before { left: 0.38em; }
+  &::after { right: 0.38em; }
+
+  &__cur { font-size: 0.68em; font-weight: 700; }
+
+  &--sm { --plate-size: 0.92rem; }
+  &--lg { --plate-size: clamp(1.7rem, 3.4vw, 2.3rem); }
+}
+
+// ---------- Part artwork bays ----------
+[data-cat] { --bay: #e2e8ed; }
+[data-cat='Engine'] { --bay: #dbe6f0; }
+[data-cat='Brakes'] { --bay: #fadfdb; }
+[data-cat='Electrical'] { --bay: #fdf0c2; }
+[data-cat='Transmission'] { --bay: #e4e0f5; }
+[data-cat='Suspension'] { --bay: #d5ece8; }
+[data-cat='Tyres'] { --bay: #dfe5ea; }
+[data-cat='Body'] { --bay: #d8e6fc; }
+[data-cat='Interior'] { --bay: #ecdff0; }
+[data-cat='Exterior'] { --bay: #d9efdd; }
+// Dark theme keeps the hue but steps well down, so black rubber still reads.
+[data-theme='dark'] {
+  [data-cat] { --bay: #8b97a3; }
+  [data-cat='Engine'] { --bay: #7f94a9; }
+  [data-cat='Brakes'] { --bay: #b0837d; }
+  [data-cat='Electrical'] { --bay: #b39f5e; }
+  [data-cat='Transmission'] { --bay: #938bb5; }
+  [data-cat='Suspension'] { --bay: #77a39d; }
+  [data-cat='Body'] { --bay: #7d97c0; }
+  [data-cat='Interior'] { --bay: #a78bb0; }
+  [data-cat='Exterior'] { --bay: #7fa887; }
+}
+
+.bay {
+  position: relative;
+  background: var(--bay, #e2e8ed);
+  overflow: hidden;
+
+  // A painted bay line on the floor.
+  &::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 24%;
+    background: rgba(28, 33, 39, 0.055);
+    pointer-events: none;
+  }
+  img { position: relative; z-index: 1; width: 100%; height: 100%; object-fit: cover; }
+  // The drawings carry wide margins, so they sit a little larger than their box.
+  img[src*='/images/parts/'] { object-fit: contain; transform: scale(1.22); }
+}
+// The drawn parts have no backdrop of their own, so small thumbnails get one.
+img[src*='/images/parts/'] { background-color: #e2e8ed; }
+[data-theme='dark'] img[src*='/images/parts/'] { background-color: #8b97a3; }
+.bay img[src*='/images/parts/'] { background-color: transparent; }
+
+// ---------- Fault illustrations ----------
+// Still by default; the parent adds .is-live (or is hovered) to run them.
+.fault { display: block; width: 100%; height: auto; }
+.fault .a { transform-box: fill-box; }
+.fault .a.a { animation-play-state: paused; }
+.is-live .fault .a.a,
+.fault.is-live .a.a { animation-play-state: running; }
+@media (hover: hover) {
+  .fault-host:hover .fault .a.a { animation-play-state: running; }
+}
+@media (prefers-reduced-motion: reduce) { .fault .a { animation: none !important; } }
+
+.fault .f-charge { transform-origin: 0 50%; animation: f-charge 2.6s steps(4, end) infinite; }
+@keyframes f-charge { 0% { transform: scaleX(1); } 75%, 100% { transform: scaleX(0.18); } }
+.fault .f-blink { animation: f-blink 1.1s steps(2, jump-none) infinite; }
+@keyframes f-blink { from { opacity: 1; } to { opacity: 0.18; } }
+.fault .f-hiss { transform-origin: 0 50%; animation: f-hiss 0.7s ease-in-out infinite alternate; }
+@keyframes f-hiss { from { opacity: 0.25; transform: translate(-2px, 0) scaleX(0.7); } to { opacity: 1; transform: translate(4px, 0) scaleX(1); } }
+.fault .f-sag { transform-origin: 50% 100%; animation: f-sag 1.8s ease-in-out infinite alternate; }
+@keyframes f-sag { from { transform: scale(1, 1); } to { transform: scale(1.05, 0.9); } }
+.fault .f-needle { transform-box: view-box; transform-origin: 60px 60px; animation: f-needle 2.4s cubic-bezier(0.3, 0, 0.3, 1) infinite alternate; }
+@keyframes f-needle { from { transform: rotate(-42deg); } 70%, to { transform: rotate(58deg); } }
+.fault .f-puff { animation: f-puff 2.4s ease-out infinite; }
+.fault .f-puff--2 { animation-delay: -0.8s; }
+.fault .f-puff--3 { animation-delay: -1.6s; }
+@keyframes f-puff { from { transform: translateY(8px) scale(0.5); opacity: 0; } 30% { opacity: 0.9; } to { transform: translateY(-16px) scale(1.35); opacity: 0; } }
+.fault .f-spin { transform-origin: 50% 50%; animation: f-spin 3.2s linear infinite; }
+@keyframes f-spin { to { transform: rotate(360deg); } }
+.fault .f-wobble { transform-origin: 50% 50%; animation: f-wobble 0.5s ease-in-out infinite alternate; }
+@keyframes f-wobble { from { transform: rotate(-9deg); } to { transform: rotate(9deg); } }
+.fault .f-key { transform-origin: 50% 24%; animation: f-key 1.6s ease-in-out infinite; }
+@keyframes f-key { 0%, 60%, 100% { transform: rotate(0); } 20%, 45% { transform: rotate(38deg); } }
+
+// ---------- Road signs ----------
+.signs {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 1.9rem 1.1rem;
+  @media (max-width: 980px) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  @media (max-width: 420px) { gap: 1.6rem 0.7rem; }
+  > li { display: grid; }
+}
+
+.road-sign {
+  position: relative;
+  display: grid;
+  gap: 0.1rem;
+  padding: 1rem 1.1rem 0.95rem;
+  border-radius: 10px;
+  background: #0b6b46;
+  color: #fff;
+  box-shadow: inset 0 0 0 3px #0b6b46, inset 0 0 0 5px rgba(255, 255, 255, 0.92), var(--shadow-md);
+  text-decoration: none;
+  transform-origin: 50% 130%;
+  transition: transform 420ms cubic-bezier(0.34, 1.7, 0.5, 1), background-color var(--transition-base);
+
+  // The post it stands on.
+  &::after {
+    content: '';
+    position: absolute;
+    left: 50%;
+    top: 100%;
+    width: 8px;
+    height: 16px;
+    margin-left: -4px;
+    background: linear-gradient(90deg, #7d8894, #c6ced6 45%, #7d8894);
+  }
+
+  &__row { display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; }
+  strong { font-family: var(--font-display); font-size: 1.28rem; line-height: 1.25; }
+  &__ur { font-family: 'Noto Nastaliq Urdu', serif; font-size: 1rem; line-height: 1.9; }
+  &__areas { color: rgba(255, 255, 255, 0.88); font-size: 0.86rem; line-height: 1.45; }
+  svg { flex-shrink: 0; transition: transform var(--transition-base); }
+
+  &--all { background: #1749a8; box-shadow: inset 0 0 0 3px #1749a8, inset 0 0 0 5px rgba(255, 255, 255, 0.92), var(--shadow-md); align-content: center; }
+  @media (max-width: 420px) { padding: 0.85rem; strong { font-size: 1.08rem; } }
+
+  &:hover { color: #fff; text-decoration: none; }
+  &:focus-visible { outline: 3px solid var(--signal); outline-offset: 3px; }
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .road-sign:hover { transform: rotate(-1.6deg) translateY(-3px); svg { transform: translate(3px, -3px); } }
+}
+
+// ---------- Cart feedback ----------
+.fly-part {
+  position: fixed;
+  z-index: var(--z-toast);
+  left: 0;
+  top: 0;
+  object-fit: contain;
+  pointer-events: none;
+  background: none !important;
+}
+.icon-btn__badge { animation: badge-pop 380ms cubic-bezier(0.34, 1.8, 0.5, 1); }
+@keyframes badge-pop { from { transform: scale(0.3); } to { transform: scale(1); } }
+.icon-btn--cart.is-hit svg { animation: cart-hit 420ms var(--ease-out); }
+@keyframes cart-hit { 30% { transform: translateY(3px) rotate(-10deg) scale(1.12); } }
+@media (prefers-reduced-motion: reduce) { .icon-btn__badge, .icon-btn--cart.is-hit svg { animation: none; } }

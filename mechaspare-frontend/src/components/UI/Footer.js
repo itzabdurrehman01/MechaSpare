@@ -60,7 +60,7 @@ const Footer = () => {
         </Link>
         <p>{t('Mechanics who come to you, and spare parts delivered across Pakistan.')}</p>
         <ul className="site-footer__contact">
-          <li><Phone size={16} /> <a href={SITE.supportPhoneHref}>{SITE.supportPhone}</a></li>
+          <li><Phone size={16} /> <a href={SITE.supportPhoneHref} dir="ltr">{SITE.supportPhone}</a></li>
           <li><Mail size={16} /> <a href={`mailto:${SITE.supportEmail}`}>{SITE.supportEmail}</a></li>
           <li><Clock size={16} /> {SITE.hours}</li>
           <li><MapPin size={16} /> {SITE.city}</li>

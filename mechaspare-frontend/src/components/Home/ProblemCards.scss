@@ -1,0 +1,169 @@
+// src/components/Home/ProblemCards.scss
+
+.pcards {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  gap: 0.7rem;
+  height: 410px;
+}
+
+[data-fault] { --tint: #dfe5ea; }
+[data-fault='clicks'] { --tint: #fbe3df; }
+[data-fault='cranks'] { --tint: #fdf0c2; }
+[data-fault='overheat'] { --tint: #ffe2c9; }
+[data-fault='brakes'], [data-fault='tow'] { --tint: #dbe6f0; }
+[data-fault='light'] { --tint: #fdf0c2; }
+[data-fault='tyre'] { --tint: #d5ece8; }
+[data-fault='pulls'] { --tint: #e4e0f5; }
+[data-fault='electrics'], [data-fault='fuel'] { --tint: #d9efdd; }
+[data-fault='smoke'] { --tint: #d8e6fc; }
+[data-theme='dark'] {
+  [data-fault] { --tint: #55616d; }
+  [data-fault='clicks'] { --tint: #7a5350; }
+  [data-fault='cranks'], [data-fault='light'] { --tint: #75683c; }
+  [data-fault='overheat'] { --tint: #7d5c40; }
+  [data-fault='brakes'], [data-fault='tow'] { --tint: #50647a; }
+  [data-fault='tyre'] { --tint: #47716b; }
+  [data-fault='pulls'] { --tint: #625b82; }
+  [data-fault='electrics'], [data-fault='fuel'] { --tint: #4c7054; }
+  [data-fault='smoke'] { --tint: #4d658c; }
+}
+
+.pcard {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  border-radius: 22px;
+  background: var(--tint);
+  color: var(--text-primary);
+  transition: flex-grow 520ms var(--ease-out);
+
+  &.is-open { flex-grow: 2.9; }
+}
+
+.pcard__head {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: block;
+  width: 100%;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  &:focus-visible { outline: 3px solid var(--signal); outline-offset: -5px; border-radius: 22px; }
+}
+
+.pcard__name {
+  position: absolute;
+  inset-inline: 1.15rem;
+  top: 1.05rem;
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 1.22rem;
+  line-height: 1.15;
+}
+
+.pcard__art {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 138px;
+  transform: translate(-50%, -42%);
+  transition: top 520ms var(--ease-out), width 520ms var(--ease-out);
+}
+.pcard.is-open .pcard__art { top: 34%; width: 190px; }
+
+.pcard__more {
+  position: absolute;
+  z-index: 2;
+  inset: auto 8px 8px;
+  opacity: 0;
+  transform: translateY(24px);
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 160ms, transform 300ms var(--ease-out), visibility 0s 160ms;
+}
+.pcard.is-open .pcard__more {
+  opacity: 1;
+  transform: none;
+  visibility: visible;
+  pointer-events: auto;
+  transition: opacity 260ms 180ms, transform 420ms var(--ease-out) 160ms, visibility 0s;
+}
+
+.pcard__inner {
+  display: grid;
+  gap: 0.5rem;
+  min-width: 260px;
+  padding: 1rem;
+  border-radius: 16px;
+  background: var(--bg-surface);
+}
+.pcard__drive {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-weight: 700;
+  line-height: 1.3;
+  svg { flex-shrink: 0; }
+  &--stop { color: var(--status-danger); }
+  &--careful { color: var(--status-warning); }
+  &--later { color: var(--status-success); }
+}
+[data-theme='dark'] .pcard__drive--careful { color: var(--safety); }
+.pcard__cause { color: var(--text-secondary); font-size: 0.95rem; line-height: 1.4; }
+.pcard__cost {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.75rem;
+  font-size: 0.9rem;
+  color: var(--text-secondary);
+}
+.pcard__cta {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  min-height: 46px;
+  margin-top: 0.2rem;
+  border-radius: 10px;
+  background: var(--asphalt);
+  color: #fff;
+  font-weight: 700;
+  text-decoration: none;
+  transition: background-color var(--transition-base), color var(--transition-base);
+  &:hover { background: var(--safety); color: var(--safety-ink); text-decoration: none; }
+}
+[data-theme='dark'] .pcard__cta { background: #eef2f5; color: var(--asphalt); &:hover { background: var(--safety); } }
+
+// Narrow screens: a stack that opens like drawers.
+@media (max-width: 900px) {
+  .pcards { flex-direction: column; height: auto; gap: 0.6rem; }
+  .pcard { flex: none; border-radius: 18px; }
+  .pcard.is-open { flex-grow: 0; }
+  .pcard__head { position: relative; inset: auto; display: flex; align-items: center; gap: 1rem; min-height: 84px; padding: 0.5rem 1rem; }
+  .pcard__art, .pcard.is-open .pcard__art { position: static; flex-shrink: 0; width: 84px; transform: none; }
+  .pcard__name { position: static; }
+  .pcard__more, .pcard.is-open .pcard__more {
+    position: static;
+    display: grid;
+    grid-template-rows: 0fr;
+    transform: none;
+    transition: grid-template-rows 360ms var(--ease-out), opacity 200ms, visibility 0s 360ms;
+  }
+  .pcard.is-open .pcard__more { grid-template-rows: 1fr; transition: grid-template-rows 360ms var(--ease-out), opacity 260ms 80ms, visibility 0s; }
+  .pcard__inner { min-height: 0; min-width: 0; overflow: hidden; margin: 0 8px; padding-block: 0; }
+  .pcard.is-open .pcard__inner { padding-block: 1rem; margin-bottom: 8px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pcard, .pcard__art, .pcard__more, .pcard.is-open .pcard__more { transition: none; }
+}
+html[lang='ur'] .pcard__name { line-height: 1.9; font-size: 1.05rem; top: 0.6rem; }

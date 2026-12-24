@@ -39,7 +39,7 @@
   <linearGradient id="shine" x1="0" y1="0" x2="0" y2="1">
     <stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset="1" stop-color="#fff" stop-opacity="0"/>
   </linearGradient>
-</defs><rect width="600" height="600" fill="url(#bg)"/><ellipse cx="300" cy="470" rx="210" ry="22" fill="url(#floor)"/><g transform="translate(165 360) scale(0.95)">
+</defs><ellipse cx="300" cy="470" rx="210" ry="22" fill="url(#floor)"/><g transform="translate(165 360) scale(0.95)">
 <rect x="-14" y="-180" width="28" height="40" rx="6" fill="url(#chrome)"/>
 <path d="M-26 -140 h52 l-6 120 h-40 Z" fill="#f4f1ea"/><path d="M-26 -140 h52 l-6 120 h-40 Z" fill="url(#shine)" opacity=".5"/>
 <rect x="-27" y="-130" width="54" height="6" rx="3" fill="#d9d4c8"/><rect x="-27" y="-112" width="54" height="6" rx="3" fill="#d9d4c8"/><rect x="-27" y="-94" width="54" height="6" rx="3" fill="#d9d4c8"/><rect x="-27" y="-76" width="54" height="6" rx="3" fill="#d9d4c8"/><rect x="-27" y="-58" width="54" height="6" rx="3" fill="#d9d4c8"/><rect x="-27" y="-40" width="54" height="6" rx="3" fill="#d9d4c8"/>

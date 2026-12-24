@@ -4,8 +4,7 @@ import React from 'react';
 import { Search, Mic } from 'lucide-react';
 import './FiltersSidebar.scss';
 
-// Must match the categories the API accepts (SparePart model enum).
-const categories = ['Engine', 'Brakes', 'Electrical', 'Transmission', 'Suspension', 'Tyres', 'Body', 'Interior', 'Exterior'];
+// Categories are picked with the tiles above the list (Cards/CategoryTiles).
 const companies = ['Honda', 'Toyota', 'Suzuki', 'Kia', 'Hyundai', 'Daihatsu'];
 
 const FiltersSidebar = ({ filters, onFilterChange, className = '' }) => {
@@ -41,30 +40,6 @@ const FiltersSidebar = ({ filters, onFilterChange, className = '' }) => {
           </button>
         )}
       </label>
-
-      <fieldset className="filters__group">
-        <legend>Category</legend>
-        <div className="filters__chips">
-          <button
-            type="button"
-            className={`chip ${!filters.category ? 'is-on' : ''}`}
-            onClick={() => set('category', '')}
-          >
-            All
-          </button>
-          {categories.map((cat) => (
-            <button
-              type="button"
-              key={cat}
-              className={`chip ${filters.category === cat ? 'is-on' : ''}`}
-              aria-pressed={filters.category === cat}
-              onClick={() => set('category', filters.category === cat ? '' : cat)}
-            >
-              {cat}
-            </button>
-          ))}
-        </div>
-      </fieldset>
 
       <fieldset className="filters__group">
         <legend>Fits</legend>

@@ -4,12 +4,13 @@ import { persist } from 'zustand/middleware';
 export const useThemeStore = create(
   persist(
     (set) => ({
-      theme: typeof window !== 'undefined' && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light',
+      // Light for everyone; dark only when someone switches to it.
+      theme: 'light',
       toggleTheme: () => set((state) => ({ theme: state.theme === 'light' ? 'dark' : 'light' })),
     }),
     {
-      name: 'mechaspare-theme',
-      getStorage: () => localStorage, // explicit storage
+      // New key: the old one could hold 'dark' picked up from the device, not chosen.
+      name: 'mechaspare-theme-choice',
     }
   )
 );

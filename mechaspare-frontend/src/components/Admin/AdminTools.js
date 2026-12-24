@@ -17,7 +17,7 @@ export const AnalyticsPanel = () => {
   const [data, setData] = useState(null);
   useEffect(() => { setData(null); api.get('/admin/analytics/overview', { params: { days } }).then((r) => setData(r.data)).catch(() => setData(false)); }, [days]);
   const ink = css('--text-tertiary', '#646c75');
-  const grid = css('--border-light', '#dedad2');
+  const grid = css('--border-light', '#dbe1e6');
   return (
     <section className="admin-tool">
       <header className="admin-tool__head">

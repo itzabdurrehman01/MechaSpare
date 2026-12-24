@@ -9,6 +9,7 @@ import { bookingService, pkr } from '../../services/bookingService';
 import { useMechanicStore } from '../../stores/mechanicStore';
 import { useToast } from '../../contexts/ToastContext';
 import CountUp from '../../components/Motion/CountUp';
+import PricePlate from '../../components/Cards/PricePlate';
 import './MechanicJobsPage.scss';
 import './MechanicDashboardPage.scss';
 import NotificationsCard from '../../components/UI/NotificationsCard';
@@ -114,7 +115,7 @@ const MechanicDashboardPage = () => {
                       <strong>{j.issue}</strong>
                       <span><Navigation size={13} /> {j.distance} km, {j.vehicle}</span>
                     </div>
-                    <b>{pkr(j.customerOffer)}</b>
+                    <PricePlate value={j.customerOffer} size="sm" />
                     <ChevronRight size={18} />
                   </Link>
                 </li>

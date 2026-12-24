@@ -47,10 +47,10 @@
   background:
     radial-gradient(70% 70% at 80% 30%, #2b323b 0%, transparent 70%),
     var(--asphalt);
-  color: #f3f1ec;
+  color: #eef2f5;
 
   h2 {
-    color: #fbfaf7;
+    color: #ffffff;
     font-size: clamp(1.8rem, 3.2vw, 2.6rem);
     max-width: 14ch;
   }
@@ -58,7 +58,7 @@
   ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 1.15rem; }
   li { display: flex; gap: 0.9rem; align-items: flex-start; }
   strong { display: block; color: #fff; margin-bottom: 0.15rem; }
-  p { color: rgba(243, 241, 236, 0.72); font-size: 0.95rem; max-width: 40ch; }
+  p { color: rgba(238, 242, 245, 0.72); font-size: 0.95rem; max-width: 40ch; }
 
   .hazard-band { position: absolute; left: 0; right: 0; bottom: 0; }
 

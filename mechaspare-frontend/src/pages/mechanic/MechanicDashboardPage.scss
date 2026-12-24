@@ -74,10 +74,10 @@
   padding: 1rem;
   border-radius: var(--radius-md);
   background: var(--asphalt);
-  color: #f3f1ec;
+  color: #eef2f5;
   text-decoration: none;
   strong { color: #fff; }
-  > span:not(.status-badge) { display: inline-flex; align-items: center; gap: 0.3rem; color: rgba(243, 241, 236, 0.75); font-size: 0.88rem; }
+  > span:not(.status-badge) { display: inline-flex; align-items: center; gap: 0.3rem; color: rgba(238, 242, 245, 0.75); font-size: 0.88rem; }
   .status-badge { justify-self: start; }
   em { display: inline-flex; align-items: center; gap: 0.2rem; font-style: normal; font-weight: 700; color: var(--safety); }
   &:hover { color: #fff; text-decoration: none; background: var(--asphalt-2); }

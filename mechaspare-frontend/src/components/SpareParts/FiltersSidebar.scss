@@ -81,7 +81,7 @@
   transition: background-color var(--transition-fast), color var(--transition-fast), border-color var(--transition-fast);
 
   &:hover { border-color: var(--text-primary); color: var(--text-primary); }
-  &.is-on { background: var(--asphalt); border-color: var(--asphalt); color: #fbfaf7; }
+  &.is-on { background: var(--asphalt); border-color: var(--asphalt); color: #ffffff; }
 }
 
 [data-theme='dark'] .chip.is-on { background: var(--safety); border-color: var(--safety); color: var(--safety-ink); }

@@ -161,7 +161,7 @@
 }
 
 // Dark mode support
-@media (prefers-color-scheme: dark) {
+[data-theme='dark'] {
   .animated-button {
     &--outline {
       color: #8b9cff;

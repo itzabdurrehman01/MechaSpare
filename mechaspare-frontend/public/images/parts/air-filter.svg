@@ -39,7 +39,7 @@
   <linearGradient id="shine" x1="0" y1="0" x2="0" y2="1">
     <stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset="1" stop-color="#fff" stop-opacity="0"/>
   </linearGradient>
-</defs><rect width="600" height="600" fill="url(#bg)"/><ellipse cx="290" cy="490" rx="210" ry="24" fill="url(#floor)"/>
+</defs><ellipse cx="290" cy="490" rx="210" ry="24" fill="url(#floor)"/>
 <g transform="translate(0 30) skewX(-8)">
 <rect x="130" y="170" width="340" height="270" rx="14" fill="url(#dark)"/>
 <rect x="148" y="188" width="304" height="234" fill="#d7c7a2"/><path d="M150 205 l10 -10 l10 10 v200 l-10 10 l-10 -10 Z" fill="#e9dcc0"/><path d="M170 205 l10 -10 l10 10 v200 l-10 10 l-10 -10 Z" fill="#fbf4e3"/><path d="M190 205 l10 -10 l10 10 v200 l-10 10 l-10 -10 Z" fill="#e9dcc0"/><path d="M210 205 l10 -10 l10 10 v200 l-10 10 l-10 -10 Z" fill="#fbf4e3"/><path d="M230 205 l10 -10 l10 10 v200 l-10 10 l-10 -10 Z" fill="#e9dcc0"/><path d="M250 205 l10 -10 l10 10 v200 l-10 10 l-10 -10 Z" fill="#fbf4e3"/><path d="M270 205 l10 -10 l10 10 v200 l-10 10 l-10 -10 Z" fill="#e9dcc0"/><path d="M290 205 l10 -10 l10 10 v200 l-10 10 l-10 -10 Z" fill="#fbf4e3"/><path d="M310 205 l10 -10 l10 10 v200 l-10 10 l-10 -10 Z" fill="#e9dcc0"/><path d="M330 205 l10 -10 l10 10 v200 l-10 10 l-10 -10 Z" fill="#fbf4e3"/><path d="M350 205 l10 -10 l10 10 v200 l-10 10 l-10 -10 Z" fill="#e9dcc0"/><path d="M370 205 l10 -10 l10 10 v200 l-10 10 l-10 -10 Z" fill="#fbf4e3"/><path d="M390 205 l10 -10 l10 10 v200 l-10 10 l-10 -10 Z" fill="#e9dcc0"/><path d="M410 205 l10 -10 l10 10 v200 l-10 10 l-10 -10 Z" fill="#fbf4e3"/><path d="M430 205 l10 -10 l10 10 v200 l-10 10 l-10 -10 Z" fill="#e9dcc0"/>

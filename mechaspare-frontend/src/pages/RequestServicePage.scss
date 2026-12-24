@@ -193,14 +193,35 @@
   cursor: pointer;
   transition: border-color var(--transition-fast), background-color var(--transition-fast);
 
-  svg { flex-shrink: 0; color: var(--text-secondary); }
-  &:hover { border-color: var(--border-medium); }
+  &:hover { border-color: var(--border-medium); .problem__icon { transform: rotate(-8deg) scale(1.08); } }
+  &:focus-visible { outline: 3px solid var(--signal); outline-offset: 2px; }
   &.is-on {
     border-color: var(--safety);
     background: color-mix(in srgb, var(--safety) 14%, var(--bg-surface));
-    svg { color: var(--text-primary); }
+    .problem__icon { background: var(--safety); color: var(--safety-ink); transform: rotate(-8deg) scale(1.08); }
   }
 }
+
+.problem__icon {
+  --tint: #dfe5ea;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: var(--tint);
+  color: #1c2127;
+  transition: transform 320ms cubic-bezier(0.34, 1.7, 0.5, 1), background-color var(--transition-base);
+}
+[data-problem='battery'] .problem__icon { --tint: #fbd9d4; }
+[data-problem='tyre'] .problem__icon { --tint: #c8e8e2; }
+[data-problem='nostart'] .problem__icon, [data-problem='electrical'] .problem__icon { --tint: #fdeab0; }
+[data-problem='overheat'] .problem__icon { --tint: #ffd9b8; }
+[data-problem='engine'] .problem__icon { --tint: #e0dbf5; }
+[data-problem='brakes'] .problem__icon { --tint: #cfdeec; }
+[data-problem='fuel'] .problem__icon { --tint: #cfead5; }
+[data-problem='tow'] .problem__icon { --tint: #cfe0fb; }
 
 .book__notes,
 .book__vehicle input,
@@ -353,7 +374,7 @@
 .offer {
   overflow: hidden;
   padding: 0.95rem;
-  border-radius: var(--radius-lg);
+  border-radius: 16px;
   border: 1px solid var(--border-light);
   background: var(--bg-surface);
   box-shadow: var(--shadow-sm);
@@ -389,7 +410,7 @@
 }
 
 .offer__price {
-  text-align: right;
+  text-align: end;
   strong { display: block; font-family: var(--font-display); font-weight: 800; font-size: 1.15rem; white-space: nowrap; }
 }
 
@@ -480,7 +501,7 @@
   font-weight: 600;
   font-size: 0.9rem;
   cursor: pointer;
-  &.is-on { background: var(--asphalt); border-color: var(--asphalt); color: #fbfaf7; }
+  &.is-on { background: var(--asphalt); border-color: var(--asphalt); color: #ffffff; }
 }
 [data-theme='dark'] .book .chip.is-on { background: var(--safety); border-color: var(--safety); color: var(--safety-ink); }
 

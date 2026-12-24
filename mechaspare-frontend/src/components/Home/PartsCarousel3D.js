@@ -8,12 +8,15 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Star } from 'lucide-react';
+import { useT } from '../../i18n';
+import PricePlate from '../Cards/PricePlate';
 import './PartsCarousel3D.scss';
 
 const pkr = (n) => `PKR ${Math.round(Number(n) || 0).toLocaleString('en-PK')}`;
 
 const PartsCarousel3D = ({ parts }) => {
   const navigate = useNavigate();
+  const t = useT();
   const ringRef = useRef(null);
   const state = useRef({ angle: 0, velocity: 0, dragging: false, lastX: 0, moved: 0, hover: false });
   const [front, setFront] = useState(0);
@@ -21,7 +24,7 @@ const PartsCarousel3D = ({ parts }) => {
   const reduce = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   useEffect(() => {
-    const onResize = () => setCardW(window.innerWidth < 640 ? 160 : 220);
+    const onResize = () => setCardW(window.innerWidth < 640 ? 172 : 250);
     onResize();
     window.addEventListener('resize', onResize);
     return () => window.removeEventListener('resize', onResize);
@@ -59,9 +62,9 @@ const PartsCarousel3D = ({ parts }) => {
       <div className="carousel-flat">
         {parts.map((p) => (
           <Link key={p.id} to={`/spare-parts/${p.id}`} className="c3d-card">
-            <img src={p.image} alt="" loading="lazy" />
+            <span className="c3d-card__img bay" data-cat={p.category}><img src={p.image} alt="" loading="lazy" /></span>
             <strong>{p.name}</strong>
-            <span>{pkr(p.price)}</span>
+            <span className="c3d-card__foot"><PricePlate value={p.price} size="sm" /></span>
           </Link>
         ))}
       </div>
@@ -110,11 +113,11 @@ const PartsCarousel3D = ({ parts }) => {
               aria-label={`${p.name}, ${pkr(p.price)}`}
               tabIndex={i === front ? 0 : -1}
             >
-              <span className="c3d-card__img"><img src={p.image} alt="" draggable="false" /></span>
-              <span className="c3d-card__cat">{p.category}</span>
+              <span className="c3d-card__img bay" data-cat={p.category}><img src={p.image} alt="" draggable="false" /></span>
+              <span className="c3d-card__cat">{t(p.category)}</span>
               <strong>{p.name}</strong>
               <span className="c3d-card__foot">
-                <b>{pkr(p.price)}</b>
+                <PricePlate value={p.price} size="sm" />
                 {p.rating > 0 && <em><Star size={13} /> {p.rating.toFixed(1)}</em>}
               </span>
             </button>
@@ -122,7 +125,7 @@ const PartsCarousel3D = ({ parts }) => {
         </div>
       </div>
       <div className="c3d__floor" aria-hidden="true" />
-      <p className="c3d__hint">Drag to spin. Tap a part to see it.</p>
+      <p className="c3d__hint">{t('Drag to spin. Tap a part to see it.')}</p>
     </div>
   );
 };

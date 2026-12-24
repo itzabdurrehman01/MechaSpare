@@ -24,6 +24,7 @@ import WhenPicker from '../components/Booking/WhenPicker';
 import PhotoPicker from '../components/Booking/PhotoPicker';
 import { orderService } from '../services/orderService';
 import { useT } from '../i18n';
+import PricePlate from '../components/Cards/PricePlate';
 import NotificationsCard from '../components/UI/NotificationsCard';
 import './RequestServicePage.scss';
 
@@ -417,11 +418,12 @@ const RequestServicePage = () => {
                       <button
                         type="button"
                         key={p.id}
+                        data-problem={p.id}
                         className={`problem ${problem?.id === p.id ? 'is-on' : ''}`}
                         aria-pressed={problem?.id === p.id}
                         onClick={() => chooseProblem(p)}
                       >
-                        <Icon size={20} />
+                        <span className="problem__icon"><Icon size={20} aria-hidden="true" /></span>
                         <span>{t(p.label)}</span>
                       </button>
                     );
@@ -549,7 +551,7 @@ const RequestServicePage = () => {
                           </span>
                         </div>
                         <div className="offer__price">
-                          <strong>{pkr(o.price)}</strong>
+                          <PricePlate value={o.price} />
                           {o.isCustomerPrice ? <span className="offer__tag offer__tag--ok">Your price</span> : <span className="offer__tag">Counter-offer</span>}
                         </div>
                       </div>

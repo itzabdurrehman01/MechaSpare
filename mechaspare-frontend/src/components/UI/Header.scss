@@ -12,15 +12,18 @@
 
   &.is-scrolled { box-shadow: var(--shadow-sm); }
 
-  // On the home hero the bar sits transparent over the asphalt.
+  // On the home hero the bar sits transparent over the sky.
   &.is-over-hero {
     background: transparent;
     border-color: transparent;
-    color: #f3f1ec;
+    .site-header__link:hover, .site-header__login:hover, .icon-btn:hover { background: rgba(255, 255, 255, 0.55); }
+  }
+  [data-theme='dark'] &.is-over-hero {
+    color: #eef2f5;
 
     .site-header__link,
     .site-header__login,
-    .icon-btn { color: rgba(243, 241, 236, 0.86); }
+    .icon-btn { color: rgba(238, 242, 245, 0.86); }
     .site-header__link:hover,
     .site-header__login:hover,
     .icon-btn:hover { color: #fff; background: rgba(255, 255, 255, 0.08); }
@@ -151,6 +154,8 @@
   color: var(--text-secondary);
   svg { flex-shrink: 0; }
   &.active { color: var(--text-primary); }
+  // On phones it's in the menu; here it would push the menu button off screen.
+  @media (max-width: 640px) { display: none; }
 }
 
 // Primary action everywhere: safety yellow with asphalt text.
@@ -247,9 +252,9 @@
 }
 
 // Profile trigger readable on the dark hero too.
-.site-header.is-over-hero .profile-dropdown .dropdown-toggle,
-.site-header.is-over-hero .profile-dropdown .user-name,
-.site-header.is-over-hero .profile-dropdown .chevron-icon { color: rgba(243, 241, 236, 0.9); }
+[data-theme='dark'] .site-header.is-over-hero .profile-dropdown .dropdown-toggle,
+[data-theme='dark'] .site-header.is-over-hero .profile-dropdown .user-name,
+[data-theme='dark'] .site-header.is-over-hero .profile-dropdown .chevron-icon { color: rgba(238, 242, 245, 0.9); }
 
 .site-header__lang {
   width: auto;

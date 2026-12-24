@@ -73,7 +73,7 @@
     .live-map__pin-stick { transform: translateY(-12px); }
   }
 }
-[data-theme='dark'] .live-map__pin .live-map__pin-stick { background: #f3f1ec; }
+[data-theme='dark'] .live-map__pin .live-map__pin-stick { background: #eef2f5; }
 
 // ---- Radar while searching ----
 .mk-radar {
@@ -135,7 +135,7 @@
   padding: 2px 7px;
   border-radius: 6px;
   background: var(--asphalt);
-  color: #fbfaf7;
+  color: #ffffff;
   font: 700 11px/1.4 var(--font-body);
   white-space: nowrap;
 }

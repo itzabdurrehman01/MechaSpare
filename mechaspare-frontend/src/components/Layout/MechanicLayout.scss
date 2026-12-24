@@ -16,7 +16,7 @@
   gap: 1.25rem;
   padding: 1.25rem 0.9rem;
   background: var(--asphalt);
-  color: #f3f1ec;
+  color: #eef2f5;
   overflow-y: auto;
 
   @media (max-width: 900px) { display: none; }
@@ -59,7 +59,7 @@
     padding: 0 0.7rem 0.25rem;
     font-size: 0.78rem;
     font-weight: 600;
-    color: rgba(243, 241, 236, 0.5);
+    color: rgba(238, 242, 245, 0.5);
   }
 
   a {
@@ -68,7 +68,7 @@
     gap: 0.65rem;
     padding: 0.6rem 0.7rem;
     border-radius: var(--radius-md);
-    color: rgba(243, 241, 236, 0.8);
+    color: rgba(238, 242, 245, 0.8);
     font-weight: 500;
     text-decoration: none;
     transition: background-color var(--transition-fast), color var(--transition-fast);
@@ -93,7 +93,7 @@
     border: 0;
     border-radius: var(--radius-md);
     background: none;
-    color: rgba(243, 241, 236, 0.75);
+    color: rgba(238, 242, 245, 0.75);
     font: inherit;
     text-align: left;
     cursor: pointer;

@@ -56,22 +56,25 @@
   aspect-ratio: 1;
   border-radius: var(--radius-xl);
   overflow: hidden;
-  background: var(--bg-tertiary);
-  border: 1px solid var(--border-light);
-  img { width: 100%; height: 100%; object-fit: cover; }
+  @media (max-width: 900px) { aspect-ratio: 5 / 4; }
+  // The part drops onto the bay floor.
+  img { animation: pd-drop 620ms cubic-bezier(0.34, 1.4, 0.5, 1) both; }
 }
+@keyframes pd-drop { from { opacity: 0; translate: 0 -14%; rotate: -5deg; } to { opacity: 1; translate: 0 0; rotate: 0deg; } }
+@media (prefers-reduced-motion: reduce) { .pd-gallery__main img { animation: none; } }
 
 .pd-flag {
   position: absolute;
+  z-index: 2;
   top: 1rem;
   left: 1rem;
   padding: 0.3rem 0.7rem;
   border-radius: var(--radius-sm);
   background: var(--asphalt);
-  color: #fbfaf7;
+  color: #ffffff;
   font-weight: 700;
   font-size: 0.85rem;
-  &--save { background: var(--safety); color: var(--safety-ink); }
+  &--save { background: #0b6b46; }
 }
 
 .pd-gallery__thumbs {
@@ -119,8 +122,8 @@
 
 .pd-price {
   display: flex;
-  align-items: baseline;
-  gap: 0.75rem;
+  align-items: center;
+  gap: 0.9rem;
   strong { font-family: var(--font-display); font-size: clamp(2rem, 4vw, 2.6rem); font-weight: 800; }
   s { color: var(--text-tertiary); font-size: 1.05rem; }
 }
@@ -210,11 +213,11 @@
   &:disabled { opacity: 0.6; cursor: wait; }
 
   &--primary { background: var(--safety); color: var(--safety-ink); box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.16); &:hover:not(:disabled) { background: var(--safety-hover); color: var(--safety-ink); } }
-  &--dark { flex: 1; background: var(--asphalt); color: #fbfaf7; &:hover:not(:disabled) { background: var(--asphalt-2); } }
+  &--dark { flex: 1; background: var(--asphalt); color: #ffffff; &:hover:not(:disabled) { background: var(--asphalt-2); } }
   &--ghost { border-color: var(--border-medium); background: var(--bg-surface); color: var(--text-primary); &:hover { border-color: var(--text-primary); } }
   &--ghost.is-on { color: var(--status-danger); border-color: var(--status-danger); svg { fill: currentColor; } }
 }
-[data-theme='dark'] .pd-btn--dark { background: #f3f1ec; color: var(--asphalt); }
+[data-theme='dark'] .pd-btn--dark { background: #eef2f5; color: var(--asphalt); }
 
 .pd-perks {
   list-style: none;
@@ -235,7 +238,7 @@
   padding: 1rem;
   border-radius: var(--radius-lg);
   background: var(--asphalt);
-  color: #f3f1ec;
+  color: #eef2f5;
   text-decoration: none;
   > svg:first-child { color: var(--safety); flex-shrink: 0; }
   span { flex: 1; }

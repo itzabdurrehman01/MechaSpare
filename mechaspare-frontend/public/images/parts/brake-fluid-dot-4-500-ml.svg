@@ -39,10 +39,10 @@
   <linearGradient id="shine" x1="0" y1="0" x2="0" y2="1">
     <stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset="1" stop-color="#fff" stop-opacity="0"/>
   </linearGradient>
-</defs><rect width="600" height="600" fill="url(#bg)"/><ellipse cx="300" cy="495" rx="120" ry="18" fill="url(#floor)"/>
+</defs><ellipse cx="300" cy="495" rx="120" ry="18" fill="url(#floor)"/>
 <path d="M215 210 Q215 185 240 185 H360 Q385 185 385 210 V455 Q385 475 365 475 H235 Q215 475 215 455 Z" fill="#f4f1ea"/>
 <path d="M215 210 Q215 185 240 185 H360 Q385 185 385 210 V455 Q385 475 365 475 H235 Q215 475 215 455 Z" fill="url(#shine)" opacity=".4"/>
 <rect x="262" y="140" width="76" height="50" rx="8" fill="url(#red)"/>
-<rect x="228" y="250" width="144" height="150" rx="6" fill="#e2463c"/><text x="300.0" y="323.0" font-family="Arial Black, Arial, sans-serif" font-weight="900" font-size="38" fill="#ffffff" text-anchor="middle">DOT 4</text><text x="300.0" y="353.5" font-family="Arial, sans-serif" font-weight="700" font-size="17.1" fill="#ffffff" text-anchor="middle" opacity=".85">BRAKE FLUID 500ml</text>
+<rect x="228" y="250" width="144" height="150" rx="6" fill="#e2463c"/><text x="300.0" y="323.0" font-family="Arial Black, Arial, sans-serif" font-weight="900" font-size="38" fill="#ffffff" text-anchor="middle">DOT 4</text><text x="300.0" y="353.5" font-family="Arial, sans-serif" font-weight="700" font-size="12.6" fill="#ffffff" text-anchor="middle" opacity=".85">BRAKE FLUID 500ml</text>
 <rect x="224" y="200" width="16" height="260" rx="8" fill="#fff" opacity=".6"/>
 </svg>
