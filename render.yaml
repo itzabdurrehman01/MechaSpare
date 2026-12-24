@@ -23,6 +23,8 @@ services:
       # There is no free SMS service. Set to "true" once SMS_PROVIDER is set up.
       - { key: REQUIRE_PHONE_VERIFICATION, value: "false" }
       # Render asks for these once, when you create the service.
+      # The website on Vercel: its address goes in emails, and it may call this API.
+      - { key: FRONTEND_URL, sync: false }
       # A brand-new shop also needs ADMIN_EMAIL and ADMIN_PASSWORD, see DEPLOY-FREE.md.
       - { key: MONGODB_URI, sync: false }
       - { key: BREVO_API_KEY, sync: false }

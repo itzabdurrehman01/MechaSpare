@@ -30,6 +30,7 @@ free [MongoDB Atlas](https://www.mongodb.com/atlas) database. You get an address
    | Setting | Value |
    | --- | --- |
    | `MONGODB_URI` | The address from step 1 |
+   | `FRONTEND_URL` | The website's address: Vercel's, or this service's own |
    | `BREVO_API_KEY` | Your [Brevo](https://www.brevo.com) key, for password reset emails (free, 300 a day) |
    | `EMAIL_FROM` | A sender you confirmed in Brevo |
    | `FCM_SERVICE_ACCOUNT` | The Firebase service account key, for Android notifications |
@@ -49,6 +50,12 @@ Every push to `main` on GitHub then updates the site by itself.
 | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` | Browser notifications. Make a pair with `npx web-push generate-vapid-keys`. |
 | `SMS_PROVIDER` and its keys, then `REQUIRE_PHONE_VERIFICATION=true` | Phone confirmation by text (paid). |
 | `JAZZCASH_*`, `EASYPAISA_*`, `STRIPE_SECRET_KEY` | Online payments. |
+
+## Website on Vercel (optional, non-commercial use only on its free plan)
+Render can serve the website by itself. To serve it from [Vercel](https://vercel.com) instead:
+1. **Add New → Project**, choose the repository, and set **Root Directory** to `mechaspare-frontend`.
+2. Add `REACT_APP_API_BASE_URL` = `https://<your Render address>/api`, then deploy.
+3. In Render, set `FRONTEND_URL` to the Vercel address, without a slash at the end.
 
 ## Backups
 From your own computer, with the Atlas address:
