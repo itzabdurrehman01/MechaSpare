@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { Phone, Mail, MapPin, Clock } from 'lucide-react';
+import { Phone, Mail, MapPin, Clock, MessageCircle } from 'lucide-react';
 import logo from '../../assets/images/logo.PNG';
 import { SITE } from '../../config/site';
 import './Footer.scss';
@@ -60,8 +60,9 @@ const Footer = () => {
         </Link>
         <p>{t('Mechanics who come to you, and spare parts delivered across Pakistan.')}</p>
         <ul className="site-footer__contact">
-          <li><Phone size={16} /> <a href={SITE.supportPhoneHref} dir="ltr">{SITE.supportPhone}</a></li>
-          <li><Mail size={16} /> <a href={`mailto:${SITE.supportEmail}`}>{SITE.supportEmail}</a></li>
+          {SITE.supportPhone && <li><Phone size={16} /> <a href={SITE.supportPhoneHref} dir="ltr">{SITE.supportPhone}</a></li>}
+          {SITE.supportEmail && <li><Mail size={16} /> <a href={`mailto:${SITE.supportEmail}`}>{SITE.supportEmail}</a></li>}
+          {!SITE.supportPhone && !SITE.supportEmail && <li><MessageCircle size={16} /> <Link to="/support">{t('Help centre')}</Link></li>}
           <li><Clock size={16} /> {SITE.hours}</li>
           <li><MapPin size={16} /> {SITE.city}</li>
         </ul>

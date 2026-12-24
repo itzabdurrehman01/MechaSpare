@@ -37,7 +37,7 @@ const SupportPage = () => (
   <div className="support">
     <header className="page-head">
       <h1>Help centre</h1>
-      <p>Answers to common questions. Can’t find yours? Message us at the bottom of the page or call {SITE.supportPhone}.</p>
+      <p>Answers to common questions. Can’t find yours? Message us at the bottom of the page{SITE.supportPhone && ` or call ${SITE.supportPhone}`}.</p>
     </header>
 
     {FAQ.map(({ group, items }) => (

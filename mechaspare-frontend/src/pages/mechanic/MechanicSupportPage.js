@@ -9,7 +9,7 @@ const MechanicSupportPage = () => (
   <div className="mechanic-form-page">
     <div className="widget">
       <h3>Message support</h3>
-      <p className="mform__lead">Problem with a job, a customer or a payout? Tell us what happened and include the job details. For anything urgent, call <a href={SITE.supportPhoneHref}><Phone size={14} /> {SITE.supportPhone}</a>.</p>
+      <p className="mform__lead">Problem with a job, a customer or a payout? Tell us what happened and include the job details.{SITE.supportPhone && <> For anything urgent, call <a href={SITE.supportPhoneHref}><Phone size={14} /> {SITE.supportPhone}</a>.</>}</p>
       <ContactForm defaultCategory="service" compact />
     </div>
   </div>

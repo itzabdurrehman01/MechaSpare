@@ -1,6 +1,7 @@
 // src/pages/PrivacyPolicyPage.js
 
 import React from 'react';
+import { Link } from 'react-router-dom';
 import LegalNav from '../components/Layout/LegalNav';
 import './LegalPages.scss'; // A new, shared stylesheet for all legal pages
 
@@ -52,7 +53,7 @@ const PrivacyPolicyPage = () => {
                 
                 <section>
                     <h2>Contact Us</h2>
-                    <p>If you have questions or comments about this Privacy Policy, please contact us at: <a href="mailto:privacy@MechaSpare.com">privacy@MechaSpare.com</a></p>
+                    <p>If you have questions or comments about this Privacy Policy, please send us a message from our <Link to="/contact">Contact page</Link>.</p>
                 </section>
             </div>
         </div>
