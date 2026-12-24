@@ -6,12 +6,14 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Phone, PhoneOff, Mic, MicOff } from 'lucide-react';
+import { Phone, PhoneOff, Mic, MicOff, MessageCircle, X } from 'lucide-react';
 import api from '../../services/apiService';
 import { emit, getSocket, joinServiceRoom } from '../../services/realtime';
 import './JobCall.scss';
 
 const RING_TIMEOUT_MS = 45_000;
+const CONNECT_TIMEOUT_MS = 20_000; // strict mobile networks can leave a call connecting forever
+const NO_CONNECTION = 'The call couldn’t connect on this network.';
 let iceCache = null;
 const iceServers = async () => {
   if (iceCache) return iceCache;
@@ -21,10 +23,11 @@ const iceServers = async () => {
 
 const fmt = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 
-const JobCall = ({ serviceId, otherName = 'them', className = '', iconOnly = false }) => {
+const JobCall = ({ serviceId, otherName = 'them', className = '', iconOnly = false, onChat }) => {
   // idle | calling | ringing | connecting | in-call | ended
   const [state, setState] = useState('idle');
   const [note, setNote] = useState('');
+  const [failed, setFailed] = useState(false); // didn't get through: offer to try again or chat
   const [muted, setMuted] = useState(false);
   const [seconds, setSeconds] = useState(0);
   const pc = useRef(null);
@@ -33,12 +36,15 @@ const JobCall = ({ serviceId, otherName = 'them', className = '', iconOnly = fal
   const pendingOffer = useRef(null);
   const pendingIce = useRef([]);
   const ringTimer = useRef(null);
+  const connectTimer = useRef(null);
+  const closeTimer = useRef(null);
   const tick = useRef(null);
   const stateRef = useRef('idle');
   stateRef.current = state;
 
-  const cleanup = useCallback((finalNote = '') => {
+  const cleanup = useCallback((finalNote = '', didFail = false) => {
     clearTimeout(ringTimer.current);
+    clearTimeout(connectTimer.current);
     clearInterval(tick.current);
     local.current?.getTracks().forEach((t) => t.stop());
     local.current = null;
@@ -48,26 +54,34 @@ const JobCall = ({ serviceId, otherName = 'them', className = '', iconOnly = fal
     pendingIce.current = [];
     setMuted(false);
     setNote(finalNote);
+    setFailed(didFail);
     setState(finalNote ? 'ended' : 'idle');
-    if (finalNote) setTimeout(() => setState((s) => (s === 'ended' ? 'idle' : s)), 2500);
+    clearTimeout(closeTimer.current);
+    if (finalNote && !didFail) closeTimer.current = setTimeout(() => setState((s) => (s === 'ended' ? 'idle' : s)), 2500);
   }, []);
 
-  const hangUp = useCallback((reason = 'hangup', finalNote = 'Call ended') => {
+  const hangUp = useCallback((reason = 'hangup', finalNote = 'Call ended', didFail = false) => {
     if (stateRef.current !== 'idle' && stateRef.current !== 'ended') emit('call:end', { serviceId, reason });
-    cleanup(finalNote);
+    cleanup(finalNote, didFail);
   }, [serviceId, cleanup]);
+
+  const waitForConnection = useCallback(() => {
+    clearTimeout(connectTimer.current);
+    connectTimer.current = setTimeout(() => hangUp('failed', NO_CONNECTION, true), CONNECT_TIMEOUT_MS);
+  }, [hangUp]);
 
   const setupPeer = async () => {
     const peer = new RTCPeerConnection({ iceServers: await iceServers() });
     peer.onicecandidate = (e) => e.candidate && emit('call:ice', { serviceId, candidate: e.candidate.toJSON() });
     peer.ontrack = (e) => { if (audio.current) audio.current.srcObject = e.streams[0] || new MediaStream([e.track]); };
     peer.onconnectionstatechange = () => {
+      if (peer.connectionState === 'connected') clearTimeout(connectTimer.current);
       if (peer.connectionState === 'connected' && stateRef.current !== 'in-call') {
         setState('in-call');
         setSeconds(0);
         tick.current = setInterval(() => setSeconds((n) => n + 1), 1000);
       }
-      if (peer.connectionState === 'failed') hangUp('failed', 'Couldn’t connect the call. Try chat instead.');
+      if (peer.connectionState === 'failed') hangUp('failed', NO_CONNECTION, true);
     };
     local.current = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
     local.current.getTracks().forEach((t) => peer.addTrack(t, local.current));
@@ -76,6 +90,7 @@ const JobCall = ({ serviceId, otherName = 'them', className = '', iconOnly = fal
   };
 
   const call = async () => {
+    clearTimeout(closeTimer.current);
     setNote('');
     setState('calling');
     try {
@@ -84,7 +99,7 @@ const JobCall = ({ serviceId, otherName = 'them', className = '', iconOnly = fal
       const offer = await peer.createOffer();
       await peer.setLocalDescription(offer);
       emit('call:offer', { serviceId, sdp: peer.localDescription.toJSON() });
-      ringTimer.current = setTimeout(() => hangUp('timeout', `${otherName} didn’t answer`), RING_TIMEOUT_MS);
+      ringTimer.current = setTimeout(() => hangUp('timeout', `${otherName} didn’t answer`, true), RING_TIMEOUT_MS);
     } catch (e) {
       cleanup(e?.name === 'NotAllowedError' ? 'Allow the microphone to make calls.' : 'Couldn’t start the call.');
     }
@@ -93,7 +108,9 @@ const JobCall = ({ serviceId, otherName = 'them', className = '', iconOnly = fal
   const answer = async () => {
     const offer = pendingOffer.current;
     if (!offer) return;
+    clearTimeout(ringTimer.current);
     setState('connecting');
+    waitForConnection();
     try {
       const peer = await setupPeer();
       await peer.setRemoteDescription(offer);
@@ -123,6 +140,7 @@ const JobCall = ({ serviceId, otherName = 'them', className = '', iconOnly = fal
     const onIncoming = (d) => {
       if (!mine(d)) return;
       if (stateRef.current !== 'idle' && stateRef.current !== 'ended') { emit('call:end', { serviceId, reason: 'busy' }); return; }
+      clearTimeout(closeTimer.current);
       pendingOffer.current = d.sdp;
       pendingIce.current = [];
       setNote('');
@@ -133,7 +151,8 @@ const JobCall = ({ serviceId, otherName = 'them', className = '', iconOnly = fal
       if (!mine(d) || !pc.current) return;
       clearTimeout(ringTimer.current);
       setState('connecting');
-      await pc.current.setRemoteDescription(d.sdp).catch(() => hangUp('failed', 'Couldn’t connect the call.'));
+      waitForConnection();
+      await pc.current.setRemoteDescription(d.sdp).catch(() => hangUp('failed', NO_CONNECTION, true));
     };
     const onIce = async (d) => {
       if (!mine(d) || !d.candidate) return;
@@ -143,7 +162,7 @@ const JobCall = ({ serviceId, otherName = 'them', className = '', iconOnly = fal
     const onEnded = (d) => {
       if (!mine(d)) return;
       const msg = { declined: `${otherName} declined`, busy: `${otherName} is on another call`, timeout: 'Missed call', failed: 'The call dropped' }[d.reason] || 'Call ended';
-      cleanup(msg);
+      cleanup(msg, d.reason === 'failed' || d.reason === 'busy');
     };
     socket.on('call:incoming', onIncoming);
     socket.on('call:answered', onAnswered);
@@ -155,7 +174,7 @@ const JobCall = ({ serviceId, otherName = 'them', className = '', iconOnly = fal
       socket.off('call:ice', onIce);
       socket.off('call:ended', onEnded);
     };
-  }, [serviceId, otherName, cleanup, hangUp]);
+  }, [serviceId, otherName, cleanup, hangUp, waitForConnection]);
 
   // Hang up if the page closes mid-call.
   useEffect(() => () => { if (stateRef.current !== 'idle') { emit('call:end', { serviceId, reason: 'hangup' }); } cleanup(); }, [serviceId, cleanup]);
@@ -175,6 +194,13 @@ const JobCall = ({ serviceId, otherName = 'them', className = '', iconOnly = fal
           {state === 'in-call' && fmt(seconds)}
           {state === 'ended' && note}
         </span>
+        {state === 'ended' && failed && (
+          <div className="job-call__fallback">
+            {onChat && <button type="button" className="is-main" onClick={() => { cleanup(); onChat(); }}><MessageCircle size={18} /> Send a message</button>}
+            <button type="button" onClick={call}><Phone size={18} /> Call again</button>
+            <button type="button" onClick={() => cleanup()}><X size={18} /> Close</button>
+          </div>
+        )}
         {state !== 'ended' && (
           <div className="job-call__actions">
             {state === 'ringing' ? (
@@ -202,7 +228,6 @@ const JobCall = ({ serviceId, otherName = 'them', className = '', iconOnly = fal
       <button type="button" className={className || 'job-call__start'} onClick={call} disabled={state !== 'idle'} aria-label={`Call ${otherName} in the app`}>
         <Phone size={18} />{iconOnly ? null : <span>Call</span>}
       </button>
-      {note && state === 'idle' ? null : null}
       {overlay && createPortal(overlay, document.body)}
     </>
   );

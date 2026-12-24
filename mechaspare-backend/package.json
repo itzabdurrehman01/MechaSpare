@@ -8,7 +8,7 @@
     "dev": "nodemon server.js",
     "seed": "node scripts/seedCatalog.js",
     "seed:reset": "node scripts/seedDatabase.js",
-    "test": "node --experimental-vm-modules node_modules/jest/bin/jest.js --runInBand",
+    "test": "node --experimental-vm-modules node_modules/jest/bin/jest.js --runInBand --forceExit",
     "db:up": "docker compose -f ../docker-compose.yml up -d",
     "db:stop": "docker compose -f ../docker-compose.yml stop",
     "backup": "node scripts/backup.js",

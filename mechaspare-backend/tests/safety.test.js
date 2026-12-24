@@ -134,7 +134,7 @@ describe('Safety and money', () => {
       await User.updateOne({ email: 'admin@safety.test' }, { $unset: { twoFactorLockedUntil: 1 } });
       expect((await request(app).post('/api/auth/two-factor/disable').set(as(admin)).send({ password: PASSWORD, code: codes[2] })).status).toBe(200);
       expect((await login('admin@safety.test')).status).toBe(200);
-    });
+    }, 20_000); // nine password checks, slow on purpose
   });
 
   test('error reports are grouped, cleaned of private details, and admin-only', async () => {

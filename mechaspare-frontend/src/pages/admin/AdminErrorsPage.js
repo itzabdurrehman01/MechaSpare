@@ -13,13 +13,15 @@ const AdminErrorsPage = () => {
   const { showToast } = useToast();
   const [status, setStatus] = useState('open');
   const [list, setList] = useState(null);
+  const [emails, setEmails] = useState(null);
+  const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
   const refreshCounts = useAdminStore((s) => s.refresh);
   const load = useCallback(() => {
     let live = true;
     setList(null);
     setError('');
-    api.get('/errors', { params: { status } }).then((r) => live && setList(r.data.errors)).catch((e) => live && setError(e.message));
+    api.get('/errors', { params: { status } }).then((r) => { if (live) { setList(r.data.errors); setEmails(r.data.emails); } }).catch((e) => live && setError(e.message));
     return () => { live = false; };
   }, [status]);
   useEffect(() => load(), [load]);
@@ -31,8 +33,30 @@ const AdminErrorsPage = () => {
     } catch (err) { showToast(err.message, 'error'); }
   };
 
+  const retryEmails = async () => {
+    setSending(true);
+    try {
+      const { sent, waiting } = (await api.post('/errors/emails/retry')).data;
+      showToast(waiting ? 'The email service is still refusing them' : sent === 1 ? 'Email sent' : `${sent} emails sent`, waiting ? 'error' : 'success');
+      setEmails((m) => ({ ...m, waiting }));
+      refreshCounts();
+    } catch (err) { showToast(err.message, 'error'); } finally { setSending(false); }
+  };
+
   return (
     <>
+      {emails?.waiting > 0 && (
+        <section className="adm-card adm-waiting">
+          <h3>{emails.waiting === 1 ? '1 email is waiting to go out' : `${emails.waiting} emails are waiting to go out`}</h3>
+          {emails.blockedAddress ? (
+            <p>The website moved to a new server address, and Brevo wants your approval first. Open Brevo, choose “Unauthorized IP addresses”, and approve <strong dir="ltr">{emails.blockedAddress}</strong>. Then send them here.</p>
+          ) : <p>The email service refused them. They’re tried again every 5 minutes.</p>}
+          <div className="adm-actions">
+            {emails.blockedAddress && <a className="adm-btn" href="https://app.brevo.com/security/authorised_ips" target="_blank" rel="noreferrer">Open Brevo</a>}
+            <button type="button" className="adm-btn adm-btn--main" disabled={sending} onClick={retryEmails}>{sending ? 'Sending…' : 'Send them now'}</button>
+          </div>
+        </section>
+      )}
       <div className="adm-bar">
         <Tabs label="Errors" value={status} onChange={setStatus} options={[['open', 'Open'], ['resolved', 'Fixed']]} />
         <p className="adm-note">New ones are emailed to you. An error comes back here if it happens again.</p>

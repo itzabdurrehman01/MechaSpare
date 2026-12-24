@@ -42,7 +42,18 @@ const getOrderById = async (orderId) => {
   }
 };
 
+const failed = (e, fallback) => new Error(e.response?.data?.errors?.[0]?.msg || e.response?.data?.message || fallback);
+
+/** The shop's accounts for paying by transfer; empty when that's off. */
+const transferAccounts = async () => (await api.get('/orders/transfer-accounts')).data.accounts || [];
+
+const sendTransfer = async (orderId, reference) => {
+  try { return (await api.post(`/orders/${orderId}/transfer`, { reference })).data.order; } catch (e) { throw failed(e, 'Could not save the transaction ID'); }
+};
+
 export const orderService = {
+  transferAccounts,
+  sendTransfer,
   createOrder,
   getOrders,
   getOrderById

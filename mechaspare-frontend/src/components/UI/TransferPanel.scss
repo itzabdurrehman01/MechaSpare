@@ -1,0 +1,23 @@
+.transfer {
+  display: grid; gap: 0.8rem; margin-top: 0.7rem; padding: 1rem; border-inline-start: 4px solid var(--safety); border-radius: var(--radius-md);
+  background: var(--bg-surface-secondary); color: var(--text-primary); font-size: 0.95rem;
+  p { margin: 0; }
+  > small { color: var(--text-secondary); }
+  ul { display: grid; gap: 0.5rem; margin: 0; padding: 0; list-style: none; }
+  li {
+    display: flex; align-items: center; justify-content: space-between; gap: 0.8rem; padding: 0.7rem 0.9rem; border: 1px solid var(--border-light); border-radius: 10px; background: var(--bg-surface);
+    span { display: grid; min-width: 0; }
+    small { color: var(--text-secondary); }
+    b { font-size: 1.05rem; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; text-align: start; }
+  }
+  form { display: flex; flex-wrap: wrap; align-items: end; gap: 0.6rem; }
+  label { display: grid; flex: 1 1 200px; gap: 0.3rem; font-weight: 600; }
+  input { width: 100%; min-height: 44px; padding: 0 0.8rem; border: 1px solid var(--border-medium); border-radius: 10px; background: var(--input-bg); color: var(--text-primary); font: inherit; font-weight: 400; }
+  button {
+    display: inline-flex; align-items: center; justify-content: center; gap: 0.35rem; min-height: 44px; padding: 0 1rem; border: 1.5px solid var(--border-medium); border-radius: 10px;
+    background: var(--bg-surface); color: var(--text-primary); font: inherit; font-weight: 700; cursor: pointer;
+    &[type='submit'] { border-color: var(--safety); background: var(--safety); color: var(--safety-ink); }
+    &:disabled { opacity: 0.55; }
+  }
+  input:focus-visible, button:focus-visible { outline: 3px solid var(--signal); outline-offset: 2px; }
+}

@@ -2,7 +2,7 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import ContactForm from '../components/Support/ContactForm';
-import { SITE } from '../config/site';
+import { useSite } from '../stores/siteStore';
 import './InfoPages.scss';
 
 const FAQ = [
@@ -26,14 +26,16 @@ const FAQ = [
   {
     group: 'Spare parts',
     items: [
-      ['How long does delivery take?', 'Usually 1–3 days in major cities. Delivery is PKR 500 and you pay cash on delivery.'],
+      ['How long does delivery take?', 'Usually 1–3 days in major cities. The delivery fee is shown at checkout, and you can always pay in cash when your parts arrive.'],
       ['How do I know a part fits?', 'Use “Does it fit your car?” on the part’s page, or check the list of compatible cars underneath.'],
       ['Can I return a part?', 'Yes, within 7 days if it doesn’t fit and hasn’t been installed.'],
     ],
   },
 ];
 
-const SupportPage = () => (
+const SupportPage = () => {
+  const SITE = useSite();
+  return (
   <div className="support">
     <header className="page-head">
       <h1>Help centre</h1>
@@ -59,6 +61,7 @@ const SupportPage = () => (
       <ContactForm compact />
     </section>
   </div>
-);
+  );
+};
 
 export default SupportPage;

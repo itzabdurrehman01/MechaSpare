@@ -4,6 +4,7 @@ import React from 'react';
 import { useLocation } from 'react-router-dom';
 import { MotionConfig } from 'framer-motion';
 import AppRoutes from './routes/AppRoutes';
+import AppUpdateBanner from './components/UI/AppUpdateBanner';
 import Header from './components/UI/Header';
 import Footer from './components/UI/Footer';
 import PrivacyBanner from './components/UI/PrivacyBanner';
@@ -108,6 +109,7 @@ function App() {
       </main>
       
       {!isMapPage && !isPortal && <Footer />}
+      <AppUpdateBanner />
       
       {showFloatingCart && <FloatingCartButton />}
       

@@ -25,7 +25,8 @@ const CheckoutPage = () => {
     const [fitting, setFitting] = useState(false);
     const [onlineMethods, setOnlineMethods] = useState([]);
     useEffect(() => { paymentService.methods().then(setOnlineMethods); }, []);
-    const payingOnline = payMethod !== 'cod';
+    const [canTransfer, setCanTransfer] = useState(false);
+    const payingOnline = payMethod !== 'cod' && payMethod !== 'transfer';
     const [formData, setFormData] = useState({
         province: '',
         fullName: '',
@@ -35,6 +36,7 @@ const CheckoutPage = () => {
     });
 
     const { user } = useAuth();
+    useEffect(() => { if (user) orderService.transferAccounts().then((a) => setCanTransfer(a.length > 0)).catch(() => {}); }, [user]);
     const [pricing, setPricing] = useState({ shippingFee: 500, freeShippingOver: 0 });
     const [credit, setCredit] = useState(0);
     const [useCredit, setUseCredit] = useState(false);
@@ -119,7 +121,7 @@ const CheckoutPage = () => {
                 await paymentService.payOnline({ kind: 'order', ref: order._id, provider: payMethod });
                 return;
             }
-            showToast("Order placed successfully! Thank you for your purchase.", 'success');
+            showToast(payMethod === 'transfer' && order.total > 0 ? 'Order placed. Now send the transfer.' : 'Order placed successfully! Thank you for your purchase.', 'success');
             
             // Redirect to order confirmation or history
             setTimeout(() => {
@@ -199,6 +201,7 @@ const CheckoutPage = () => {
                         <h2>Payment</h2>
                         <div className="payment-options" role="radiogroup" aria-label="Payment method">
                             {[{ id: 'cod', label: 'Cash on delivery', note: `Pay PKR ${total.toLocaleString()} in cash when your parts arrive.` },
+                              ...(canTransfer ? [{ id: 'transfer', label: 'Bank or wallet transfer', note: 'Send the money to our account within 24 hours. We ship once it arrives.' }] : []),
                               ...onlineMethods.map((m) => ({ id: m.id, label: m.label, note: m.id === 'sandbox' ? 'Development only: no real money moves.' : 'Pay now on a secure page. We ship as soon as it’s paid.' }))
                             ].map((m) => (
                                 <button
@@ -214,7 +217,7 @@ const CheckoutPage = () => {
                                 </button>
                             ))}
                         </div>
-                        <p className="secure-checkout-info"><Lock size={14}/> {payingOnline ? 'You’ll pay on the provider’s secure page and come straight back.' : 'Your order is confirmed now; you only pay on delivery.'}</p>
+                        <p className="secure-checkout-info"><Lock size={14}/> {payingOnline ? 'You’ll pay on the provider’s secure page and come straight back.' : payMethod === 'transfer' ? 'You’ll see our account details as soon as you place the order.' : 'Your order is confirmed now; you only pay on delivery.'}</p>
                     </section>
                 </form>
                 <div className="order-summary">

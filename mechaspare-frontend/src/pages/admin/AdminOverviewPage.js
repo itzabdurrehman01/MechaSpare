@@ -1,7 +1,7 @@
 // src/pages/admin/AdminOverviewPage.js — what needs doing now, then how the business is going.
 import React, { useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { UserCheck, PackageCheck, Scale, Inbox, Boxes, ArrowRight, Check, Banknote, Bug } from 'lucide-react';
+import { UserCheck, PackageCheck, Scale, Inbox, Boxes, ArrowRight, Check, Banknote, Bug, HardDriveDownload } from 'lucide-react';
 import useAuth from '../../hooks/useAuth';
 import { useAdminStore } from '../../stores/adminStore';
 import { AnalyticsPanel } from '../../components/Admin/AdminTools';
@@ -14,6 +14,7 @@ const TASKS = [
   { key: 'payouts', to: '/admin/payouts', icon: Banknote, one: 'mechanic to pay', many: 'mechanics to pay', clear: 'No payouts waiting', tone: 'yellow' },
   { key: 'lowStock', to: '/admin/parts?show=low', icon: Boxes, one: 'part running low', many: 'parts running low', clear: 'Stock looks fine', tone: 'green' },
   { key: 'errors', to: '/admin/errors', icon: Bug, one: 'error to look at', many: 'errors to look at', clear: 'Nothing is broken', tone: 'red' },
+  { key: 'backup', to: '/admin/settings', icon: HardDriveDownload, one: 'backup to download', many: 'backups to download', clear: 'Backup is recent', tone: 'blue' },
 ];
 
 const greeting = () => { const h = new Date().getHours(); return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening'; };

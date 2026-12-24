@@ -1,5 +1,5 @@
 const express = require('express');
-const { body, query } = require('express-validator');
+const { body, param, query } = require('express-validator');
 const { verifyToken, authorize } = require('../middleware/auth');
 const { validate, asyncHandler } = require('../middleware/errorHandler');
 const User = require('../models/User');
@@ -358,9 +358,9 @@ router.put('/orders/:id/status', [
   }
 
   const { status } = req.body;
-  // Online orders ship only once paid; cash-on-delivery orders are paid on arrival.
-  if (['shipped', 'delivered'].includes(status) && order.paymentMethod && order.paymentMethod !== 'cod' && order.paymentStatus !== 'paid') {
-    return res.status(400).json({ message: 'This order is waiting for its online payment. Ship it once it’s paid.' });
+  // Online and transfer orders are packed and shipped only once paid; cash-on-delivery orders are paid on arrival.
+  if (['processing', 'shipped', 'delivered'].includes(status) && order.paymentMethod && order.paymentMethod !== 'cod' && order.paymentStatus !== 'paid') {
+    return res.status(400).json({ message: 'This order is waiting for its payment. Start packing once it’s paid.' });
   }
   if (status === 'cancelled') {
     await Promise.all(order.items.map((i) => SparePart.updateOne({ _id: i.part }, { $inc: { stock: i.quantity } })));
@@ -378,13 +378,32 @@ router.put('/orders/:id/status', [
   const ref = `#${String(order._id).slice(-6).toUpperCase()}`;
   const orderNote = {
     processing: { title: `Order ${ref} is being packed`, body: 'We’re getting your parts ready to ship.' },
-    shipped: { title: `Order ${ref} is on its way`, body: 'Your parts have shipped. Pay cash when they arrive.' },
+    shipped: { title: `Order ${ref} is on its way`, body: order.paymentStatus === 'paid' ? 'Your parts have shipped. It’s already paid.' : 'Your parts have shipped. Pay cash when they arrive.' },
     delivered: { title: `Order ${ref} delivered`, body: 'Your parts have arrived. Thanks for shopping with MechaSpare.' },
     cancelled: { title: `Order ${ref} cancelled`, body: 'Your order was cancelled. Contact support if this is unexpected.' }
   }[status];
   if (orderNote) push.toUser(order.user, { ...orderNote, url: '/history?tab=orders', tag: `order-${order._id}` });
 
   res.json({ message: `Order marked ${status}`, order });
+}));
+
+// @route   PUT /api/admin/orders/:id/transfer  { received }
+// @desc    Say whether a customer's transfer arrived in the shop's account
+router.put('/orders/:id/transfer', [param('id').isMongoId(), body('received').isBoolean({ strict: true })], validate, asyncHandler(async (req, res) => {
+  const { received } = req.body;
+  const { TRANSFER_WINDOW_MS, tellCustomer } = require('../utils/transfers');
+  const order = await Order.findOneAndUpdate(
+    { _id: req.params.id, paymentMethod: 'transfer', paymentStatus: 'pending', orderStatus: { $ne: 'cancelled' }, 'transfer.sentAt': { $ne: null } },
+    received
+      ? { $set: { paymentStatus: 'paid' } }
+      : { $unset: { 'transfer.sentAt': 1, 'transfer.reference': 1 }, $set: { 'transfer.dueAt': new Date(Date.now() + TRANSFER_WINDOW_MS) } },
+    { returnDocument: 'after' }
+  );
+  if (!order) return res.status(400).json({ message: 'This order isn’t waiting for a transfer check' });
+  if (received) require('../utils/referrals').maybeRewardReferral(order.user);
+  await cacheService.del('admin:dashboard:stats');
+  tellCustomer(order, received).catch((err) => console.error(`Transfer notice failed: ${err.message}`));
+  return res.json({ order });
 }));
 
 // @route   GET /api/admin/spare-parts
@@ -650,9 +669,24 @@ router.get('/settings', asyncHandler(async (req, res) => {
   res.json({ settings: await Settings.current() });
 }));
 
-router.put('/settings', Object.entries(SETTING_RULES).map(([k, [min, max]]) => body(k).optional().isFloat({ min, max }).withMessage(`${k} must be between ${min} and ${max}`)), validate, asyncHandler(async (req, res) => {
+const phoneRule = (k, name) => body(k).optional().isString().trim().custom((v) => v === '' || /^\+?[\d\s-]{10,20}$/.test(v)).withMessage(`Enter a valid ${name}, such as +92 300 1234567`);
+const CONTACT_FIELDS = ['supportPhone', 'supportWhatsapp', 'supportEmail', 'supportHours'];
+
+router.put('/settings', [
+  ...Object.entries(SETTING_RULES).map(([k, [min, max]]) => body(k).optional().isFloat({ min, max }).withMessage(`${k} must be between ${min} and ${max}`)),
+  phoneRule('supportPhone', 'phone number'),
+  phoneRule('supportWhatsapp', 'WhatsApp number'),
+  body('supportEmail').optional().isString().trim().if((v) => v !== '').isEmail().withMessage('Enter a valid email address'),
+  body('supportHours').optional().isString().trim().isLength({ max: 60 }).withMessage('Keep the opening hours under 60 characters'),
+  body('transferAccounts').optional().isArray({ max: 5 }).withMessage('Add up to 5 accounts'),
+  body('transferAccounts.*.method').isString().trim().isLength({ min: 2, max: 40 }).withMessage('Enter the bank or wallet name'),
+  body('transferAccounts.*.title').isString().trim().isLength({ min: 2, max: 60 }).withMessage('Enter the name on the account'),
+  body('transferAccounts.*.number').isString().trim().matches(/^[A-Za-z0-9 -]{6,40}$/).withMessage('Enter a valid account number')
+], validate, asyncHandler(async (req, res) => {
   const update = {};
   Object.keys(SETTING_RULES).forEach((k) => { if (req.body[k] !== undefined) update[k] = Number(req.body[k]); });
+  CONTACT_FIELDS.forEach((k) => { if (req.body[k] !== undefined) update[k] = req.body[k]; });
+  if (req.body.transferAccounts) update.transferAccounts = req.body.transferAccounts.map(({ method, title, number }) => ({ method, title, number }));
   const settings = await Settings.findOneAndUpdate({ key: 'platform' }, { $set: { ...update, updatedBy: req.user._id } }, { returnDocument: 'after', upsert: true, setDefaultsOnInsert: true }).lean();
   Settings.clearCache();
   res.json({ settings });

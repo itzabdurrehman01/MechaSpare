@@ -230,6 +230,8 @@ require('./services/smsService').setLogger(logger);
 require('./utils/staleOrders').scheduleStaleOrderCleanup(logger);
 require('./utils/scheduledJobs').scheduleReminders(logger);
 require('./utils/carReminders').scheduleCarReminders(logger);
+require('./services/mailer').scheduleRetries(logger);
+require('./utils/backupReminder').scheduleBackupReminder(logger);
 
 // Daily database backups (plus one at startup if the last is over a day old).
 require('./utils/backup').scheduleBackups(logger);
@@ -269,9 +271,12 @@ app.use('/api/promos', promoRoutes);
 app.get('/api/settings/public', async (req, res, next) => {
   try {
     const s = await require('./models/Settings').current();
-    res.json({ shippingFee: s.shippingFee, freeShippingOver: s.freeShippingOver, referralReward: s.referralReward, minCustomerOffer: s.minCustomerOffer });
+    res.json({ shippingFee: s.shippingFee, freeShippingOver: s.freeShippingOver, referralReward: s.referralReward, minCustomerOffer: s.minCustomerOffer,
+      contact: { phone: s.supportPhone || '', whatsapp: s.supportWhatsapp || '', email: s.supportEmail || '', hours: s.supportHours || '' } });
   } catch (err) { next(err); }
 });
+// The app compares this with its own build to offer an update.
+app.get('/api/app/latest', async (req, res) => { res.json({ android: await require('./utils/appRelease').latestApp() }); });
 app.use('/api/disputes', disputeRoutes);
 app.use('/api/payouts', require('./routes/payouts'));
 app.use('/api/errors', require('./routes/errors'));

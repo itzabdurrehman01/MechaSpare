@@ -4,7 +4,7 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { Phone, Mail, MapPin, Clock, MessageCircle } from 'lucide-react';
 import logo from '../../assets/images/logo.PNG';
-import { SITE } from '../../config/site';
+import { useSite } from '../../stores/siteStore';
 import './Footer.scss';
 import { useT } from '../../i18n';
 
@@ -49,6 +49,7 @@ const COLUMNS = [
 
 const Footer = () => {
   const t = useT();
+  const SITE = useSite();
   return (
   <footer className="site-footer">
     <div className="hazard-band" role="presentation" />

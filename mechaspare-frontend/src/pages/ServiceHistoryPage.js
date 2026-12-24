@@ -10,6 +10,7 @@ import { orderService } from '../services/orderService';
 import { paymentService } from '../services/paymentService';
 import { useToast } from '../contexts/ToastContext';
 import ReportProblem from '../components/UI/ReportProblem';
+import TransferPanel from '../components/UI/TransferPanel';
 import './ServiceHistoryPage.scss';
 
 const pkr = (n) => `PKR ${Math.round(Number(n) || 0).toLocaleString('en-PK')}`;
@@ -92,13 +93,13 @@ const ServiceHistoryPage = () => {
                 <strong>{(o.items || []).map((i) => `${i.name}${i.quantity > 1 ? ` x${i.quantity}` : ''}`).join(', ')}</strong>
                 <span>Order {String(o._id).slice(-6).toUpperCase()}, {date(o.createdAt)}, {o.shippingAddress?.city}</span>
                 <span className="hist-item__pay">
-                  {o.paymentStatus === 'paid' ? (o.paymentMethod === 'cod' ? 'Paid on delivery' : 'Paid online')
+                  {o.paymentStatus === 'paid' ? (o.paymentMethod === 'cod' ? 'Paid on delivery' : o.paymentMethod === 'transfer' ? 'Paid by transfer' : 'Paid online')
                     : o.paymentStatus === 'refunded' ? 'Refunded'
                     : o.paymentMethod && o.paymentMethod !== 'cod' ? 'Waiting for payment' : 'Pay on delivery'}
                 </span>
                 {(() => {
                   const status = o.orderStatus || o.status || 'pending';
-                  const unpaidOnline = o.paymentMethod && o.paymentMethod !== 'cod' && o.paymentStatus !== 'paid' && status === 'pending';
+                  const unpaidOnline = o.paymentMethod && !['cod', 'transfer'].includes(o.paymentMethod) && o.paymentStatus !== 'paid' && status === 'pending';
                   const canFit = o.fitting?.requested && !o.fitting?.serviceRequest && status !== 'cancelled';
                   return (
                     <span className="hist-item__actions">
@@ -118,6 +119,9 @@ const ServiceHistoryPage = () => {
                 <span className={`status-badge status-${o.orderStatus || o.status || 'pending'}`}>{label(o.orderStatus || o.status || 'pending')}</span>
               </div>
             </div>
+            {o.paymentMethod === 'transfer' && o.paymentStatus === 'pending' && o.orderStatus !== 'cancelled' && (
+              <TransferPanel order={o} onChange={(order) => setOrders((list) => list.map((x) => (x._id === order._id ? order : x)))} />
+            )}
           </li>
         ))}
       </ul>

@@ -71,6 +71,15 @@ GitHub Actions as repository secrets. **Keep that folder safe and private, and c
 drive.** If it's lost, people have to uninstall the app before they can update.
 From then on *Mobile build* makes signed builds with a rising version number.
 
+## Telling people about an update
+
+Installed apps offer an update when the download on the GitHub release is newer than they are.
+Put the build number (the *Mobile build* run number) in the download's label when you publish it:
+
+```powershell
+gh release upload android-v1.0 "MechaSpare-android.apk#MechaSpare for Android (build 42)" --clobber
+```
+
 ## Push notifications
 
 The apps use the same notifications as the website. They stay off until each

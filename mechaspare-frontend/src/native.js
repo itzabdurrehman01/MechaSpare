@@ -10,6 +10,12 @@ export const isNativeApp = !!(cap && cap.isNativePlatform && cap.isNativePlatfor
 
 const plugin = (name) => cap?.Plugins?.[name];
 
+/** The Android app's build number, or 0 in a browser or on iOS. */
+export const getAndroidBuild = async () => {
+  if (!isNativeApp || cap.getPlatform?.() !== 'android') return 0;
+  return Number((await plugin('App')?.getInfo?.())?.build) || 0;
+};
+
 export const setupNativeApp = ({ getTheme, subscribeTheme } = {}) => {
   if (!isNativeApp) return;
   document.documentElement.classList.add('native-app');

@@ -25,6 +25,9 @@ export const adminService = {
   updateOrderStatus: (orderId, status) =>
     call(() => api.put(`/admin/orders/${orderId}/status`, { status }), (d) => d.order, 'Failed to update order'),
 
+  checkTransfer: (orderId, received) =>
+    call(() => api.put(`/admin/orders/${orderId}/transfer`, { received }), (d) => d.order, 'Failed to update the payment'),
+
   getParts: ({ status, search, page = 1, limit = 50 } = {}) =>
     call(() => api.get('/admin/spare-parts', { params: { status, search: search || undefined, page, limit } }), null, 'Failed to load parts'),
 

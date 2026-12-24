@@ -196,7 +196,7 @@ const TrackingPage = () => {
                 </span>
               </div>
               <div className="trip-mech__actions">
-                {!['completed', 'cancelled'].includes(status) && <JobCall serviceId={serviceId} otherName={firstName} className="trip-icon-btn" iconOnly />}
+                {!['completed', 'cancelled'].includes(status) && <JobCall serviceId={serviceId} otherName={firstName} className="trip-icon-btn" iconOnly onChat={() => { setChatOpen(true); setUnread(0); }} />}
                 {!['completed', 'cancelled'].includes(status) && (
                   <button type="button" className="trip-icon-btn" onClick={() => { setChatOpen(true); setUnread(0); }} aria-label={`Chat with ${firstName}`}>
                     <MessageCircle size={18} />

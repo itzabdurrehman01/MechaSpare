@@ -15,7 +15,7 @@ const sendMail = async ({ to, subject, html }) => {
       body: JSON.stringify({ sender: { name: 'MechaSpare', email: from() }, to: [{ email: to }], subject, htmlContent: html }),
       signal: AbortSignal.timeout(15_000)
     });
-    if (!res.ok) throw new Error(`Brevo refused the email (${res.status}): ${(await res.text()).slice(0, 200)}`);
+    if (!res.ok) throw Object.assign(new Error(`Brevo refused the email (${res.status}): ${(await res.text()).slice(0, 200)}`), { status: res.status });
     return;
   }
   const port = Number(process.env.EMAIL_PORT) || 587;
@@ -58,17 +58,66 @@ ${footnote ? `<p style="margin:0;padding-top:16px;border-top:1px solid #dbe1e6;f
 </td></tr></table></body></html>`;
 };
 
-/** Send without making anyone wait. A failure shows up in the admin portal. */
-const sendQuietly = async (mail) => {
+const HOUR = 3600_000;
+
+/**
+ * Send without failing the request. An email that can't go out is kept and tried
+ * again until it expires (`validFor`, in ms), and the problem shows up in the admin portal.
+ */
+const sendQuietly = async ({ validFor = 48 * HOUR, ...mail }) => {
   if (!isConfigured()) return false;
   try {
     await sendMail(mail);
     return true;
   } catch (err) {
     console.error(`Email failed (${mail.subject}): ${err.message}`);
+    await keepForLater(mail, err, validFor);
     await require('./errorAlerts').report({ source: 'email', message: `Emails are not going out: ${err.message}`, where: 'Email service' });
     return false;
   }
 };
 
-module.exports = { sendMail, sendQuietly, template, isConfigured, escapeHtml };
+// 400 means the email itself is wrong (such as a bad address), so trying again won't help.
+const keepForLater = async (mail, err, validFor) => {
+  if (err.status === 400) return;
+  try {
+    await require('../models/EmailOutbox').create({ ...mail, lastError: err.message.slice(0, 300), expiresAt: new Date(Date.now() + validFor) });
+  } catch (e) {
+    console.error(`Could not keep an email for later: ${e.message}`);
+  }
+};
+
+let retrying = null;
+/** Try the waiting emails again, oldest first. Returns { sent, waiting }. */
+const retryWaiting = () => {
+  if (!retrying) retrying = retryAll().finally(() => { retrying = null; });
+  return retrying;
+};
+const retryAll = async () => {
+  const Outbox = require('../models/EmailOutbox');
+  const live = () => ({ expiresAt: { $gt: new Date() } });
+  let sent = 0;
+  if (isConfigured()) {
+    for (const mail of await Outbox.find(live()).sort({ createdAt: 1 }).limit(100).lean()) {
+      try {
+        await sendMail(mail);
+        sent += 1;
+        await Outbox.deleteOne({ _id: mail._id });
+      } catch (err) {
+        if (err.status === 400) { await Outbox.deleteOne({ _id: mail._id }); continue; }
+        await Outbox.updateOne({ _id: mail._id }, { $set: { lastError: err.message.slice(0, 300) } });
+        break; // the service is still refusing, so the rest would fail too
+      }
+    }
+  }
+  return { sent, waiting: await Outbox.countDocuments(live()) };
+};
+
+const scheduleRetries = (logger = console) => {
+  if (process.env.NODE_ENV === 'test') return null;
+  return setInterval(() => retryWaiting()
+    .then(({ sent }) => { if (sent) logger.info(`Sent ${sent} email(s) that were waiting`); })
+    .catch((err) => logger.error(`Sending waiting emails failed: ${err.message}`)), 5 * 60_000);
+};
+
+module.exports = { sendMail, sendQuietly, retryWaiting, scheduleRetries, template, isConfigured, escapeHtml };

@@ -8,18 +8,22 @@ const SparePart = require('../models/SparePart');
 const STALE_AFTER_MS = (Number(process.env.UNPAID_ORDER_MINUTES) || 60) * 60 * 1000;
 
 const cancelStaleOnlineOrders = async () => {
-  const stale = await Order.find({
-    paymentMethod: { $nin: ['cod', null] },
+  const unpaid = {
     paymentStatus: { $ne: 'paid' },
     orderStatus: 'pending',
-    createdAt: { $lt: new Date(Date.now() - STALE_AFTER_MS) }
-  });
+    $or: [
+      { paymentMethod: { $nin: ['cod', 'transfer', null] }, createdAt: { $lt: new Date(Date.now() - STALE_AFTER_MS) } },
+      // A transfer the customer says they sent waits for an admin, however long that takes.
+      { paymentMethod: 'transfer', 'transfer.sentAt': null, 'transfer.dueAt': { $lt: new Date() } }
+    ]
+  };
+  const stale = await Order.find(unpaid);
   for (const order of stale) {
-    const res = await Order.updateOne({ _id: order._id, orderStatus: 'pending', paymentStatus: { $ne: 'paid' } },
-      { $set: { orderStatus: 'cancelled', paymentStatus: 'failed', notes: `${order.notes ? `${order.notes}\n` : ''}Cancelled: online payment not completed.` } });
+    const res = await Order.updateOne({ _id: order._id, ...unpaid },
+      { $set: { orderStatus: 'cancelled', paymentStatus: 'failed', notes: `${order.notes ? `${order.notes}\n` : ''}Cancelled: ${order.paymentMethod === 'transfer' ? 'no transfer was sent in time' : 'online payment not completed'}.` } });
     if (res.modifiedCount) {
       await Promise.all(order.items.map((i) => SparePart.updateOne({ _id: i.part }, { $inc: { stock: i.quantity } })));
-    require('../middleware/cacheResponse').clearPartsCache();
+      require('../middleware/cacheResponse').clearPartsCache();
       await require('./orderExtras').restoreOrderExtras(order);
     }
   }

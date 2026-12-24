@@ -9,6 +9,7 @@ import PricePlate from '../Cards/PricePlate';
 import { useAdminStore } from '../../stores/adminStore';
 import { Empty, Skeleton, Tabs, pkr } from './AdminBits';
 import { BackupPanel, TwoStepPanel } from './AdminSafety';
+import { ContactPanel, TransferAccountsPanel } from './AdminShopDetails';
 
 const css = (name, fallback) => (typeof window === 'undefined' ? fallback : getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback);
 const errMsg = (e, f) => e.response?.data?.errors?.[0]?.msg || e.response?.data?.message || f;
@@ -236,6 +237,8 @@ export const SettingsPanel = () => {
       showToast('Settings saved', 'success');
     } catch (err) { showToast(errMsg(err, 'Could not save settings'), 'error'); } finally { setBusy(false); }
   };
+  // Keep whatever is typed but not saved in the prices above.
+  const setSaved = (settings) => setValues((v) => ({ ...settings, ...Object.fromEntries(FIELDS.map(([k]) => [k, v[k]])) }));
   if (values === null) return <Skeleton />;
   if (!values) return <Empty icon={SlidersHorizontal} title="Couldn’t load settings">Refresh the page to try again.</Empty>;
   return (
@@ -254,7 +257,7 @@ export const SettingsPanel = () => {
       ))}
       <div className="adm-actions"><button type="submit" className="adm-btn adm-btn--main" disabled={busy}>{busy ? 'Saving…' : 'Save settings'}</button></div>
     </form>
-    <div className="adm-settings"><TwoStepPanel /><BackupPanel /></div>
+    <div className="adm-settings"><ContactPanel settings={values} onSaved={setSaved} /><TransferAccountsPanel settings={values} onSaved={setSaved} /><TwoStepPanel /><BackupPanel /></div>
     </>
   );
 };

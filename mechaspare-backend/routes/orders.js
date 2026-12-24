@@ -1,5 +1,5 @@
 const express = require('express');
-const { body } = require('express-validator');
+const { body, param } = require('express-validator');
 const { verifyToken } = require('../middleware/auth');
 const { validate, asyncHandler } = require('../middleware/errorHandler');
 const Order = require('../models/Order');
@@ -10,6 +10,7 @@ const Promo = require('../models/Promo');
 const User = require('../models/User');
 
 const router = express.Router();
+const { TRANSFER_WINDOW_MS } = require('../utils/transfers');
 
 const addressValidation = [
   body('shippingAddress.fullName').isLength({ min: 2 }).withMessage('Full name is required'),
@@ -26,11 +27,14 @@ router.post('/', verifyToken, [
   body('fitting').optional().isBoolean(),
   body('promoCode').optional({ values: 'falsy' }).trim().isLength({ max: 20 }),
   body('useCredit').optional().isBoolean(),
-  body('paymentMethod').optional().isIn(['cod', 'jazzcash', 'easypaisa', 'card', 'sandbox']).withMessage('Unknown payment method'),
+  body('paymentMethod').optional().isIn(['cod', 'transfer', 'jazzcash', 'easypaisa', 'card', 'sandbox']).withMessage('Unknown payment method'),
   ...addressValidation
 ], validate, asyncHandler(async (req, res) => {
   const { items, shippingAddress, notes } = req.body;
   const paymentMethod = req.body.paymentMethod || 'cod';
+  if (paymentMethod === 'transfer' && !(await Settings.current()).transferAccounts?.length) {
+    return res.status(400).json({ message: 'Paying by transfer isn’t available right now. Choose another way to pay.' });
+  }
 
   // Fetch items to compute pricing and validate availability
   const partIds = items.map(i => i.part);
@@ -111,6 +115,7 @@ router.post('/', verifyToken, [
     shippingAddress,
     notes,
     paymentMethod,
+    ...(paymentMethod === 'transfer' ? { transfer: { dueAt: new Date(Date.now() + TRANSFER_WINDOW_MS) } } : {}),
     fitting: { requested: req.body.fitting === true },
     promoCode: promo?.code,
     promoDiscount,
@@ -129,6 +134,28 @@ router.post('/', verifyToken, [
 router.get('/', verifyToken, asyncHandler(async (req, res) => {
   const orders = await Order.find({ user: req.user._id }).sort({ createdAt: -1 });
   res.json({ orders });
+}));
+
+// @route   GET /api/orders/transfer-accounts
+// @desc    Where to send a transfer (signed-in customers only)
+router.get('/transfer-accounts', verifyToken, asyncHandler(async (req, res) => {
+  res.json({ accounts: (await Settings.current()).transferAccounts || [] });
+}));
+
+// @route   POST /api/orders/:id/transfer  { reference }
+// @desc    The customer sent the money; an admin checks it before shipping
+router.post('/:id/transfer', verifyToken, [
+  param('id').isMongoId(),
+  body('reference').isString().trim().isLength({ min: 4, max: 60 }).withMessage('Enter the transaction ID from your receipt')
+], validate, asyncHandler(async (req, res) => {
+  const order = await Order.findOneAndUpdate(
+    { _id: req.params.id, user: req.user._id, paymentMethod: 'transfer', paymentStatus: 'pending', orderStatus: { $ne: 'cancelled' } },
+    { $set: { 'transfer.reference': req.body.reference, 'transfer.sentAt': new Date() } },
+    { returnDocument: 'after' }
+  );
+  if (!order) return res.status(400).json({ message: 'This order isn’t waiting for a transfer' });
+  require('../utils/transfers').tellAdmins(order).catch((err) => console.error(`Transfer notice failed: ${err.message}`));
+  return res.json({ order });
 }));
 
 router.get('/:id', verifyToken, asyncHandler(async (req, res) => {

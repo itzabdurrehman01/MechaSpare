@@ -28,8 +28,14 @@ const orderSchema = new mongoose.Schema({
   currency: { type: String, default: 'PKR' },
   shippingAddress: { type: addressSchema, required: true },
   paymentStatus: { type: String, enum: ['pending', 'paid', 'failed', 'refunded'], default: 'pending' },
-  // cod = cash on delivery; the others are paid online before shipping.
-  paymentMethod: { type: String, enum: ['cod', 'jazzcash', 'easypaisa', 'card', 'sandbox'], default: 'cod' },
+  // cod = cash on delivery; transfer = sent to the shop's own account and checked by an admin;
+  // the others are paid online. All but cod are paid before shipping.
+  paymentMethod: { type: String, enum: ['cod', 'transfer', 'jazzcash', 'easypaisa', 'card', 'sandbox'], default: 'cod' },
+  transfer: {
+    reference: String,   // what the customer typed after sending it
+    sentAt: Date,
+    dueAt: Date          // cancelled after this if nothing was sent
+  },
   promoCode: String,
   promoDiscount: { type: Number, default: 0 },
   creditUsed: { type: Number, default: 0 },

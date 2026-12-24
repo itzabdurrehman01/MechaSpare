@@ -261,6 +261,7 @@ router.post('/forgot-password', [
   // Same response either way, so the endpoint doesn't reveal which emails exist.
   await mailer.sendQuietly({
     to: user.email,
+    validFor: 60 * 60 * 1000, // the link stops working after an hour
     subject: 'Reset your MechaSpare password',
     html: mailer.template({
       heading: 'Choose a new password',

@@ -27,3 +27,11 @@
   &:disabled { opacity: 0.6; }
 }
 @media (prefers-reduced-motion: reduce) { .job-call__avatar.is-ringing { animation: none; } }
+.job-call__fallback {
+  display: grid; gap: 0.6rem; width: 100%; margin-top: 0.8rem;
+  button {
+    display: flex; align-items: center; justify-content: center; gap: 0.5rem; min-height: 48px; border: 0; border-radius: 12px; background: rgba(255, 255, 255, 0.14); color: #fff; font: inherit; font-weight: 700; cursor: pointer;
+    &.is-main { background: var(--safety, #f2b705); color: var(--safety-ink, #1c2127); }
+    &:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+  }
+}

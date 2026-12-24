@@ -3,10 +3,12 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { Phone, Mail, MessageCircle, Clock, LifeBuoy } from 'lucide-react';
 import ContactForm from '../components/Support/ContactForm';
-import { SITE } from '../config/site';
+import { useSite } from '../stores/siteStore';
 import './InfoPages.scss';
 
-const ContactPage = () => (
+const ContactPage = () => {
+  const SITE = useSite();
+  return (
   <div className="contact">
     <header className="page-head">
       <h1>Contact us</h1>
@@ -30,6 +32,7 @@ const ContactPage = () => (
       </section>
     </div>
   </div>
-);
+  );
+};
 
 export default ContactPage;

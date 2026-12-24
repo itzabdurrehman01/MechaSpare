@@ -10,6 +10,14 @@ const settingsSchema = new mongoose.Schema({
   referralReward: { type: Number, default: 300, min: 0, max: 5000 },  // credit for each side (PKR)
   minCustomerOffer: { type: Number, default: 300, min: 0 },           // lowest price a customer can offer
   lastBackupDownloadAt: Date,
+  backupReminderAt: Date,
+  // Shown across the site; empty ones are hidden.
+  supportPhone: { type: String, default: '' },
+  supportWhatsapp: { type: String, default: '' },
+  supportEmail: { type: String, default: '' },
+  supportHours: { type: String, default: '' },
+  // Where customers can send a transfer for parts. None = the option is hidden.
+  transferAccounts: [{ _id: false, method: String, title: String, number: String }],
   catalogVersion: { type: Number, default: 1 },                       // which sample parts this shop has been given
   updatedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' }
 }, { timestamps: true });

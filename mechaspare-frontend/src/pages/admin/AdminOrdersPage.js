@@ -10,7 +10,7 @@ import { Empty, Failed, Pager, Skeleton, Tabs, day } from '../../components/Admi
 const TABS = [['', 'All'], ['pending', 'New'], ['processing', 'Packing'], ['shipped', 'On the way'], ['delivered', 'Delivered'], ['cancelled', 'Cancelled']];
 const STEPS = [['pending', 'New'], ['processing', 'Packing'], ['shipped', 'On the way'], ['delivered', 'Delivered']];
 const NEXT = { pending: ['processing', 'Start packing'], processing: ['shipped', 'Mark as sent'], shipped: ['delivered', 'Mark as delivered'] };
-const METHOD = { cod: 'Cash on delivery', jazzcash: 'JazzCash', easypaisa: 'Easypaisa', card: 'Card', sandbox: 'Test payment' };
+const METHOD = { cod: 'Cash on delivery', transfer: 'Transfer', jazzcash: 'JazzCash', easypaisa: 'Easypaisa', card: 'Card', sandbox: 'Test payment' };
 
 const OrderCard = ({ order, onChange }) => {
   const { showToast } = useToast();
@@ -20,7 +20,7 @@ const OrderCard = ({ order, onChange }) => {
   const a = order.shippingAddress || {};
 
   const move = async (status) => {
-    if (status === 'cancelled' && !window.confirm('Cancel this order? Its items go back into stock.')) return;
+    if (status === 'cancelled' && !window.confirm(order.paymentStatus === 'paid' && order.paymentMethod !== 'cod' ? 'Cancel this order? Its items go back into stock. The customer has already paid, so you need to send the money back yourself.' : 'Cancel this order? Its items go back into stock.')) return;
     setBusy(true);
     try {
       const updated = await adminService.updateOrderStatus(order._id, status);
@@ -32,6 +32,22 @@ const OrderCard = ({ order, onChange }) => {
       setBusy(false);
     }
   };
+
+  const checkTransfer = async (received) => {
+    if (!received && !window.confirm('Tell the customer you couldn’t find this transfer? They get 24 hours to enter the ID again.')) return;
+    setBusy(true);
+    try {
+      const updated = await adminService.checkTransfer(order._id, received);
+      onChange({ ...order, paymentStatus: updated.paymentStatus, transfer: updated.transfer });
+      showToast(received ? 'Payment confirmed' : 'The customer has been told', 'success');
+    } catch (e) {
+      showToast(e.message, 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
+  const waitingForMoney = order.paymentMethod && order.paymentMethod !== 'cod' && order.paymentStatus !== 'paid';
+  const transferSent = order.paymentMethod === 'transfer' && order.paymentStatus === 'pending' && order.orderStatus !== 'cancelled' && order.transfer?.sentAt;
 
   return (
     <li className="adm-card adm-order">
@@ -54,9 +70,18 @@ const OrderCard = ({ order, onChange }) => {
         {a.phone && <li><Phone size={16} /> <a href={`tel:${a.phone}`}>{a.phone}</a></li>}
       </ul>
       <p className="adm-note">{METHOD[order.paymentMethod] || order.paymentMethod}, {order.paymentStatus === 'pending' ? 'not paid yet' : order.paymentStatus}{order.fitting?.requested ? '. Customer wants it fitted.' : ''}</p>
+      {transferSent && (
+        <div className="adm-reason">
+          <p>The customer says they sent the money. Transaction ID: <strong dir="ltr">{order.transfer.reference}</strong>. Check your bank or wallet app before you confirm.</p>
+          <div className="adm-actions">
+            <button type="button" className="adm-btn adm-btn--main" disabled={busy} onClick={() => checkTransfer(true)}>Money arrived</button>
+            <button type="button" className="adm-btn" disabled={busy} onClick={() => checkTransfer(false)}>Can’t find it</button>
+          </div>
+        </div>
+      )}
       {next && (
         <div className="adm-actions">
-          <button type="button" className="adm-btn adm-btn--main" disabled={busy} onClick={() => move(next[0])}>{next[1]}</button>
+          {!waitingForMoney && <button type="button" className="adm-btn adm-btn--main" disabled={busy} onClick={() => move(next[0])}>{next[1]}</button>}
           <button type="button" className="adm-btn" disabled={busy} onClick={() => move('cancelled')}>Cancel order</button>
         </div>
       )}
