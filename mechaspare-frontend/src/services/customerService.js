@@ -1,6 +1,7 @@
 // src/services/customerService.js
 // Saved places, favourite mechanics and uploads for customers.
 import api from './apiService';
+import { uploadFile } from './uploadFile';
 
 const fail = (e, fallback) => new Error(e.response?.data?.errors?.[0]?.msg || e.response?.data?.message || fallback);
 const call = async (fn, fallback) => { try { return (await fn()).data; } catch (e) { throw fail(e, fallback); } };
@@ -15,9 +16,5 @@ export const customerService = {
   removeFavorite: (mechanicId) => call(() => api.delete(`/users/favorites/${mechanicId}`), 'Could not remove from favourites').then((d) => d.favorites),
 
   /** Upload a file; kind: request-photo | voice-note | mechanic-document */
-  upload: (kind, file) => {
-    const form = new FormData();
-    form.append('file', file);
-    return call(() => api.post(`/uploads/${kind}`, form, { headers: { 'Content-Type': 'multipart/form-data' } }), 'Could not upload the file');
-  },
+  upload: (kind, file) => call(() => uploadFile(kind, file), 'Could not upload the file'),
 };

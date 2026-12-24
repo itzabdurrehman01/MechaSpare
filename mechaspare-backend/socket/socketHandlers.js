@@ -31,7 +31,9 @@ const authenticateSocket = async (socket, next) => {
     }
 
     socket.data.user = { id: String(user._id), role: user.role, mechanicId };
-    socket.data.services = new Set(); // service rooms this socket is allowed in
+    // Service rooms this socket is allowed in. A socket that dropped for a moment
+    // keeps the ones it was already in, so messages typed meanwhile still go out.
+    socket.data.services = new Set([...socket.rooms].filter((r) => r.startsWith('service-')).map((r) => r.slice(8)));
     next();
   } catch (error) {
     next(new Error('Authentication failed'));
@@ -61,8 +63,9 @@ const notifyChatRecipient = async (io, serviceId, sender, text) => {
   }
   if (!recipientUserId) return;
 
-  const watching = (await io.in(`service-${serviceId}`).fetchSockets())
-    .some((s) => sameId(s.data?.user?.id, recipientUserId));
+  // If another copy of the server doesn't answer in time, notify anyway.
+  const open = await io.in(`service-${serviceId}`).fetchSockets().catch(() => []);
+  const watching = open.some((s) => sameId(s.data?.user?.id, recipientUserId));
   if (watching) return;
 
   const senderDoc = await User.findById(sender.id).select('name').lean();

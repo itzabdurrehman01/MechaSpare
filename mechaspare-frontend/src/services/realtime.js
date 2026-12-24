@@ -12,6 +12,20 @@ const SOCKET_URL = API_URL.replace(/\/api\/?$/, '');
 
 let socket = null;
 let socketToken = null;
+let openRooms = 0;
+
+// A connection keeps the free server running, so a tab nobody has looked at for
+// a minute lets go of it, unless a job is open there. Push notifications still arrive.
+const HIDDEN_FOR = 60_000;
+let hiddenTimer = null;
+document.addEventListener('visibilitychange', () => {
+  clearTimeout(hiddenTimer);
+  if (document.hidden) {
+    hiddenTimer = setTimeout(() => { if (socket && !openRooms) socket.disconnect(); }, HIDDEN_FOR);
+  } else if (socket && !socket.active) {
+    socket.connect();
+  }
+});
 
 export const getSocket = () => {
   const token = localStorage.getItem('token');
@@ -21,7 +35,7 @@ export const getSocket = () => {
   socketToken = token;
   socket = io(SOCKET_URL, {
     auth: { token },
-    transports: ['websocket', 'polling'],
+    transports: ['websocket'], // the free host can't do long polling
     reconnectionDelay: 1000,
     reconnectionDelayMax: 8000,
   });
@@ -41,7 +55,14 @@ export const joinServiceRoom = (serviceId) => {
   const join = () => s.emit('join-service-room', String(serviceId));
   if (s.connected) join();
   s.on('connect', join); // re-join after reconnects
-  return () => s.off('connect', join);
+  openRooms += 1;
+  let left = false;
+  return () => {
+    if (left) return;
+    left = true;
+    openRooms -= 1;
+    s.off('connect', join);
+  };
 };
 
 export const emit = (event, payload) => {

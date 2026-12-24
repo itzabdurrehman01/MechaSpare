@@ -152,9 +152,7 @@ const ur = {
   // Auth
   'Sign up': 'سائن اَپ',
   'Welcome back': 'خوش آمدید',
-  'Sign up as': 'بطور سائن اَپ',
   'Become a mechanic': 'مکینک بنیں',
-  'Log in as': 'بطور لاگ اِن',
   'Customer': 'گاہک',
   'Mechanic': 'مکینک',
   'Email': 'ای میل',

@@ -16,7 +16,7 @@ const NONE = {
   rejected: ['No rejected mechanics', 'Mechanics you turn down are listed here.'],
 };
 
-const MISSING = { details: 'CNIC number, licence number and experience', cnic_front: 'Photo of the CNIC front', cnic_back: 'Photo of the CNIC back', license: 'Photo of the licence' };
+const MISSING = { details: 'Their details', cnic_front: 'Photo of the CNIC front', cnic_back: 'Photo of the CNIC back', license: 'Photo of the licence', work_demo: 'Work demo' };
 // 0301…, 301… and +92301… all become 92301…, the form WhatsApp links need.
 const whatsappLink = (phone, text) => `https://wa.me/92${phone.replace(/\D/g, '').slice(-10)}?text=${encodeURIComponent(text)}`;
 
@@ -78,6 +78,7 @@ const MechanicCard = ({ m, status, onDecided }) => {
         <div><dt>CNIC</dt><dd>{m.cnicNumber ? m.cnicNumber.replace(/^(\d{5})(\d{7})(\d)$/, '$1-$2-$3') : 'Not given'}</dd></div>
         <div><dt>Licence</dt><dd>{m.licenseNumber || 'Not given'}</dd></div>
         <div><dt>Works on</dt><dd>{m.specialties?.length ? m.specialties.join(', ') : 'Not given'}</dd></div>
+        {m.workSummary && <div><dt>Their work</dt><dd>{m.workSummary}</dd></div>}
         {status === 'approved' && <div><dt>Jobs done</dt><dd>{m.completedJobs || 0}</dd></div>}
         {status === 'rejected' && m.rejectionReason && <div><dt>Reason</dt><dd>{m.rejectionReason}</dd></div>}
       </dl>

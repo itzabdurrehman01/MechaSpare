@@ -1,5 +1,5 @@
 // src/components/Mechanic/IdDocuments.js
-// Mechanic uploads CNIC, licence and workshop photo for approval.
+// Mechanic uploads CNIC, licence, work demo and workshop photo for approval.
 import React, { useEffect, useRef, useState } from 'react';
 import { FileCheck2, FileClock, FileX2, Upload, Eye, Loader2 } from 'lucide-react';
 import { docsService, DOC_LABELS } from '../../services/docsService';
@@ -8,6 +8,10 @@ import './IdDocuments.scss';
 
 const ICON = { approved: FileCheck2, pending: FileClock, rejected: FileX2, missing: Upload };
 const STATUS = { approved: 'Approved', pending: 'Waiting for review', rejected: 'Needs a new copy', missing: 'Not uploaded' };
+
+const PHOTOS = 'image/jpeg,image/png,image/webp';
+const ACCEPT = { work_demo: `${PHOTOS},video/mp4,video/quicktime,video/webm` };
+const HINT = { work_demo: 'A photo or short video of you doing a repair, up to 20 MB' };
 
 const IdDocuments = ({ onChange }) => {
   const { showToast } = useToast();
@@ -20,6 +24,8 @@ const IdDocuments = ({ onChange }) => {
 
   const upload = async (type, file) => {
     if (!file) return;
+    const maxMb = type === 'work_demo' ? 20 : 8;
+    if (file.size > maxMb * 1024 * 1024) { showToast(`That file is too big. The limit is ${maxMb} MB.`, 'error'); return; }
     setBusy(type);
     try {
       const d = await docsService.upload(type, file);
@@ -45,6 +51,7 @@ const IdDocuments = ({ onChange }) => {
               <Icon size={22} />
               <div className="id-docs__main">
                 <strong>{DOC_LABELS[d.type]}{d.required ? '' : ' (optional)'}</strong>
+                {HINT[d.type] && d.status !== 'approved' && <span>{HINT[d.type]}</span>}
                 <span>{STATUS[d.status]}{d.note ? `: ${d.note}` : ''}</span>
               </div>
               <div className="id-docs__actions">
@@ -56,7 +63,7 @@ const IdDocuments = ({ onChange }) => {
                     {busy === d.type ? <Loader2 className="spin" size={16} /> : <Upload size={16} />} {d.key ? 'Replace' : 'Upload'}
                   </button>
                 )}
-                <input ref={(el) => { inputs.current[d.type] = el; }} type="file" accept="image/jpeg,image/png,image/webp,application/pdf" hidden onChange={(e) => { upload(d.type, e.target.files[0]); e.target.value = ''; }} />
+                <input ref={(el) => { inputs.current[d.type] = el; }} type="file" accept={ACCEPT[d.type] || `${PHOTOS},application/pdf`} hidden onChange={(e) => { upload(d.type, e.target.files[0]); e.target.value = ''; }} />
               </div>
             </li>
           );

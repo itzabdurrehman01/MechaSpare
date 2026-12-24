@@ -94,7 +94,7 @@ const JobCall = ({ serviceId, otherName = 'them', className = '', iconOnly = fal
     setNote('');
     setState('calling');
     try {
-      joinServiceRoom(serviceId);
+      emit('join-service-room', String(serviceId));
       const peer = await setupPeer();
       const offer = await peer.createOffer();
       await peer.setLocalDescription(offer);
@@ -135,7 +135,7 @@ const JobCall = ({ serviceId, otherName = 'them', className = '', iconOnly = fal
   useEffect(() => {
     const socket = getSocket();
     if (!socket) return undefined;
-    joinServiceRoom(serviceId);
+    const leave = joinServiceRoom(serviceId);
     const mine = (d) => d && String(d.serviceId) === String(serviceId);
     const onIncoming = (d) => {
       if (!mine(d)) return;
@@ -173,6 +173,7 @@ const JobCall = ({ serviceId, otherName = 'them', className = '', iconOnly = fal
       socket.off('call:answered', onAnswered);
       socket.off('call:ice', onIce);
       socket.off('call:ended', onEnded);
+      leave();
     };
   }, [serviceId, otherName, cleanup, hangUp, waitForConnection]);
 

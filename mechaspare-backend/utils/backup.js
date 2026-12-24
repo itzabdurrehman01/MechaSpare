@@ -149,7 +149,7 @@ const createBackup = async ({ reason = 'manual', connection = mongoose.connectio
 
     const collections = (await db.listCollections({}, { nameOnly: true }).toArray())
       .map((c) => c.name)
-      .filter((n) => !n.startsWith('system.'))
+      .filter((n) => !n.startsWith('system.') && !['socketEvents', 'uploadparts'].includes(n)) // passing traffic
       .sort();
 
     const counts = {};

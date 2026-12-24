@@ -65,13 +65,14 @@ const mechanicSchema = new mongoose.Schema({
   }],
   // ID checks: uploaded privately, reviewed by an admin (routes/mechanicDocs.js).
   idDocuments: [{
-    type: { type: String, enum: ['cnic_front', 'cnic_back', 'license', 'workshop'], required: true },
+    type: { type: String, enum: ['cnic_front', 'cnic_back', 'license', 'work_demo', 'workshop'], required: true },
     key: { type: String, required: true }, // private storage key
     status: { type: String, enum: ['pending', 'approved', 'rejected'], default: 'pending' },
     note: String, // admin's reason when rejected
     uploadedAt: { type: Date, default: Date.now },
     reviewedAt: Date
   }],
+  workSummary: { type: String, trim: true, maxlength: 500 }, // a repair they've done, in their words
   documents: {
     cnic: String,
     license: String,

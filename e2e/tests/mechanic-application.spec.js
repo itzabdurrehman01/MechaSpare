@@ -9,7 +9,7 @@ test('someone applies to be a mechanic and only gets in once an admin approves',
   const name = `Applicant ${stamp.slice(-5)}`;
   await page.goto('/become-a-mechanic');
   await page.getByRole('link', { name: 'Create an account' }).click();
-  await expect(page.getByRole('button', { name: 'Mechanic', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('button', { name: 'Mechanic', exact: true })).toHaveCount(0); // nobody is asked which they are
   await page.getByLabel('Full name').fill(name);
   await page.locator('input[name="email"]').fill(`apply${stamp}@example.com`);
   await page.locator('input[name="password"]').fill('e2e-pass-123');
@@ -39,10 +39,11 @@ test('someone applies to be a mechanic and only gets in once an admin approves',
   await page.getByLabel('Years of experience').fill('5');
   await page.getByLabel(/Lowest price/).fill('900');
   await page.getByRole('button', { name: 'Brakes' }).click();
+  await page.getByLabel('Describe a repair').fill('Replaced the brake pads on a 2015 Corolla');
   await page.getByRole('button', { name: 'Save details' }).click();
   const send = page.getByRole('button', { name: 'Send application' });
   await expect(send).toBeDisabled();
-  for (const i of [0, 1, 2]) {
+  for (const i of [0, 1, 2, 3]) {
     await page.locator('.id-docs input[type="file"]').nth(i).setInputFiles(PHOTO);
     await expect(page.locator('.id-docs li').nth(i)).toContainText('Waiting for review');
   }
@@ -52,7 +53,8 @@ test('someone applies to be a mechanic and only gets in once an admin approves',
   await admin.getByRole('button', { name: 'Waiting', exact: true }).click();
   await card.getByRole('button', { name: 'Approve', exact: true }).click();
   await expect(admin.getByText(/Approve these documents first/)).toBeVisible();
-  for (const doc of ['CNIC (front)', 'CNIC (back)', 'Driving or trade licence']) {
+  await expect(card).toContainText('Replaced the brake pads');
+  for (const doc of ['CNIC (front)', 'CNIC (back)', 'Driving or trade licence', 'Work demo']) {
     await card.getByRole('button', { name: `Approve ${doc}` }).click();
     await expect(card.getByRole('button', { name: `Approve ${doc}` })).toHaveCount(0);
   }
@@ -61,6 +63,17 @@ test('someone applies to be a mechanic and only gets in once an admin approves',
 
   await page.reload();
   await expect(page).toHaveURL(/\/mechanic\/dashboard/);
+
+  // Mechanics use the same login form as everyone else.
+  const fresh = await browser.newContext();
+  const again = await fresh.newPage();
+  await again.goto('/auth');
+  await expect(again.getByText('Log in as')).toHaveCount(0);
+  await again.locator('input[name="email"]').fill(`apply${stamp}@example.com`);
+  await again.locator('input[name="password"]').fill('e2e-pass-123');
+  await again.locator('form').getByRole('button', { name: 'Log in' }).click();
+  await expect(again).toHaveURL(/\/mechanic\/dashboard/);
+  await fresh.close();
 
   // Removing them takes the access away again.
   await admin.getByRole('button', { name: 'Approved', exact: true }).click();

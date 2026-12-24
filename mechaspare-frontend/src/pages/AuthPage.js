@@ -21,7 +21,10 @@ const AuthPage = () => {
   const location = useLocation();
   // Invite links look like /auth?ref=CODE and open on sign-up.
   const referralCode = (new URLSearchParams(location.search).get('ref') || '').replace(/[^A-Za-z0-9]/g, '').slice(0, 12);
-  const asMechanic = new URLSearchParams(location.search).get('as') === 'mechanic';
+  const asMechanic = new URLSearchParams(location.search).get('as') === 'mechanic'; // the "apply" links
+  // Where to go afterwards: the page that asked for sign-in. Only pages of this site.
+  const asked = new URLSearchParams(location.search).get('redirect') || '';
+  const next = asMechanic ? '/become-a-mechanic' : /^\/(?![/\\])/.test(asked) ? asked : '/';
   const startOnSignUp = !!(location.state?.isRegister || referralCode || asMechanic);
   const [mode, setMode] = useState(startOnSignUp ? 'register' : 'login');
 
@@ -41,11 +44,11 @@ const AuthPage = () => {
 
         <div className="auth__form" key={mode}>
           {mode === 'forgot' && <ForgotPasswordForm onBackToLogin={() => setMode('login')} />}
-          {mode === 'login' && <LoginForm />}
+          {mode === 'login' && <LoginForm next={next} />}
           {mode === 'register' && referralCode && (
-            <p className="auth__invite">A friend invited you. Sign up as a customer and you’ll both get MechaSpare credit after your first booking.</p>
+            <p className="auth__invite">A friend invited you. Sign up and you’ll both get MechaSpare credit after your first booking.</p>
           )}
-          {mode === 'register' && <RegisterForm referralCode={referralCode} asMechanic={asMechanic} />}
+          {mode === 'register' && <RegisterForm referralCode={referralCode} next={next} />}
         </div>
 
         {mode === 'login' && (

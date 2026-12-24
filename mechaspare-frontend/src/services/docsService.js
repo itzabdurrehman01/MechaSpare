@@ -1,17 +1,16 @@
 // src/services/docsService.js
 import api from './apiService';
+import { uploadFile } from './uploadFile';
 
 const fail = (e, fallback) => new Error(e.response?.data?.errors?.[0]?.msg || e.response?.data?.message || fallback);
 const call = async (fn, fallback) => { try { return (await fn()).data; } catch (e) { throw fail(e, fallback); } };
 
-export const DOC_LABELS = { cnic_front: 'CNIC (front)', cnic_back: 'CNIC (back)', license: 'Driving or trade licence', workshop: 'Workshop or tools photo' };
+export const DOC_LABELS = { cnic_front: 'CNIC (front)', cnic_back: 'CNIC (back)', license: 'Driving or trade licence', work_demo: 'Work demo', workshop: 'Workshop or tools photo' };
 
 export const docsService = {
   mine: () => call(() => api.get('/mechanic-docs/mine'), 'Could not load your documents'),
   upload: async (type, file) => {
-    const form = new FormData();
-    form.append('file', file);
-    const { key } = await call(() => api.post('/uploads/mechanic-document', form, { headers: { 'Content-Type': 'multipart/form-data' } }), 'Could not upload the file');
+    const { key } = await call(() => uploadFile(type === 'work_demo' ? 'work-demo' : 'mechanic-document', file), 'Could not upload the file');
     return call(() => api.put(`/mechanic-docs/mine/${type}`, { key }), 'Could not save the document');
   },
   forMechanic: (mechanicId) => call(() => api.get(`/mechanic-docs/review/${mechanicId}`), 'Could not load documents'),

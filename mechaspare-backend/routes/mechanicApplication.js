@@ -1,5 +1,5 @@
 // routes/mechanicApplication.js
-// A signed-in customer applies to become a mechanic: details, documents, then send.
+// A signed-in customer applies to become a mechanic: details, documents and a work demo, then send.
 // The account stays a customer until an admin approves it (PUT /api/admin/mechanics/:id/verify).
 
 const express = require('express');
@@ -13,7 +13,7 @@ const { notifyAdmins } = require('../utils/notifyAdmins');
 
 const router = express.Router();
 const SPECIALTIES = Mechanic.schema.path('specialties').options.type[0].enum;
-const FIELDS = '+cnicNumber licenseNumber specialties experience minPrice idDocuments verificationStatus rejectionReason submittedAt';
+const FIELDS = '+cnicNumber licenseNumber specialties experience minPrice workSummary idDocuments verificationStatus rejectionReason submittedAt';
 
 const show = (m) => ({
   status: m ? m.verificationStatus : 'none',
@@ -25,7 +25,8 @@ const show = (m) => ({
     cnicNumber: m.cnicNumber || '',
     specialties: m.specialties,
     experience: m.experience,
-    minPrice: m.minPrice
+    minPrice: m.minPrice,
+    workSummary: m.workSummary || ''
   } : null,
   documents: view(m?.idDocuments)
 });
@@ -41,7 +42,8 @@ const detailRules = [
   body('specialties').isArray({ min: 1, max: SPECIALTIES.length }).withMessage('Choose at least one thing you repair'),
   body('specialties.*').isIn(SPECIALTIES).withMessage(`Choose from: ${SPECIALTIES.join(', ')}`),
   body('experience').isInt({ min: 0, max: 50 }).withMessage('Years of experience must be between 0 and 50').toInt(),
-  body('minPrice').isInt({ min: 100, max: 100000 }).withMessage('Your lowest price must be between PKR 100 and PKR 100,000').toInt()
+  body('minPrice').isInt({ min: 100, max: 100000 }).withMessage('Your lowest price must be between PKR 100 and PKR 100,000').toInt(),
+  body('workSummary').isString().bail().trim().isLength({ min: 20, max: 500 }).withMessage('Describe a repair you’ve done, in 20 to 500 characters')
 ];
 
 // @route   GET /api/mechanic-application
@@ -51,14 +53,14 @@ router.get('/', verifyToken, asyncHandler(async (req, res) => {
 
 // @route   PUT /api/mechanic-application   save the details (before sending, or after being turned down)
 router.put('/', verifyToken, authorize('customer'), requirePhoneVerified, detailRules, validate, asyncHandler(async (req, res) => {
-  const { cnicNumber, licenseNumber, specialties, experience, minPrice } = req.body;
+  const { cnicNumber, licenseNumber, specialties, experience, minPrice, workSummary } = req.body;
   const taken = await Mechanic.findOne({ user: { $ne: req.user._id }, $or: [{ cnicNumber }, { licenseNumber }] }).select('+cnicNumber licenseNumber').lean();
   const clash = (what) => res.status(400).json({ message: `Another application already uses this ${what}. Contact support if it’s yours.` });
   if (taken) return clash(taken.cnicNumber === cnicNumber ? 'CNIC number' : 'licence number');
 
   const m = (await mine(req)) || new Mechanic({ user: req.user._id, verificationStatus: 'draft', hourlyRate: 0, availability: { isAvailable: false } });
   if (['pending', 'approved'].includes(m.verificationStatus)) return res.status(409).json({ message: 'Your application is already with our team.' });
-  Object.assign(m, { cnicNumber, licenseNumber, specialties: [...new Set(specialties)], experience, minPrice });
+  Object.assign(m, { cnicNumber, licenseNumber, specialties: [...new Set(specialties)], experience, minPrice, workSummary });
   try {
     await m.save();
   } catch (err) {
@@ -74,8 +76,10 @@ router.post('/submit', verifyToken, authorize('customer'), requirePhoneVerified,
   const m = await mine(req);
   if (!m || !m.cnicNumber || /^PENDING-/.test(m.licenseNumber)) return res.status(400).json({ message: 'Fill in your details first.' });
   if (['pending', 'approved'].includes(m.verificationStatus)) return res.status(409).json({ message: 'Your application is already with our team.' });
+  // Older applications were saved before we asked about their work.
+  if (!m.workSummary) return res.status(400).json({ message: 'Describe a repair you’ve done, then save your details.' });
   const ready = REQUIRED.every((t) => m.idDocuments.some((d) => d.type === t && d.status !== 'rejected'));
-  if (!ready) return res.status(400).json({ message: 'Upload clear copies of your CNIC (front and back) and your licence first.' });
+  if (!ready) return res.status(400).json({ message: 'Upload clear copies of your CNIC (front and back), your licence and your work demo first.' });
   m.verificationStatus = 'pending';
   m.rejectionReason = undefined;
   m.submittedAt = new Date();
@@ -83,7 +87,7 @@ router.post('/submit', verifyToken, authorize('customer'), requirePhoneVerified,
   // Not awaited: a slow email service shouldn't hold up the applicant.
   notifyAdmins({
     title: 'A mechanic has applied',
-    body: `${req.user.name} is waiting for you to check their documents.`,
+    body: `${req.user.name} is waiting for you to check their documents and work demo.`,
     url: '/admin/mechanics',
     tag: `application-${m._id}`,
     button: 'Check the application'

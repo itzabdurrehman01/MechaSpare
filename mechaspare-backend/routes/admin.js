@@ -237,7 +237,7 @@ router.get('/mechanics/unfinished', asyncHandler(async (req, res) => {
   const { REQUIRED } = require('./mechanicDocs');
   const contact = 'name email phone createdAt';
   const drafts = await Mechanic.find({ verificationStatus: 'draft' })
-    .select('+cnicNumber licenseNumber idDocuments createdAt').populate('user', contact).sort({ createdAt: -1 }).limit(100).lean();
+    .select('+cnicNumber licenseNumber workSummary idDocuments createdAt').populate('user', contact).sort({ createdAt: -1 }).limit(100).lean();
   const signedUp = await User.find({ role: 'customer', wantsToBeMechanic: true, _id: { $nin: await Mechanic.distinct('user') } })
     .select(contact).sort({ createdAt: -1 }).limit(100).lean();
 
@@ -248,7 +248,7 @@ router.get('/mechanics/unfinished', asyncHandler(async (req, res) => {
     phone: user.phone,
     startedAt: m?.createdAt || user.createdAt,
     missing: [
-      ...(!m?.cnicNumber || /^PENDING-/.test(m.licenseNumber || 'PENDING-') ? ['details'] : []),
+      ...(!m?.cnicNumber || !m.workSummary || /^PENDING-/.test(m.licenseNumber || 'PENDING-') ? ['details'] : []),
       ...REQUIRED.filter((t) => !(m?.idDocuments || []).some((d) => d.type === t && d.status !== 'rejected'))
     ]
   });
@@ -274,7 +274,7 @@ router.put('/mechanics/:id/verify', [
     const current = await Mechanic.findById(req.params.id).select('idDocuments').lean();
     const missing = REQUIRED.filter((t) => !(current?.idDocuments || []).some((d) => d.type === t && d.status === 'approved'));
     if (missing.length) {
-      return res.status(400).json({ message: `Approve these documents first: ${missing.map((t) => t.replace('_', ' ')).join(', ')}` });
+      return res.status(400).json({ message: `Approve these documents first: ${missing.map((t) => t.replace(/_/g, ' ')).join(', ')}` });
     }
   }
 

@@ -103,7 +103,7 @@ router.post('/register', registerValidation, validate, asyncHandler(async (req, 
 router.post('/login', loginValidation, validate, asyncHandler(async (req, res) => {
   const { email, password, role } = req.body;
 
-  // Find user by email (check role separately)
+  // Find user by email
   const user = await User.findOne({ email: email.toLowerCase() }).select('+password');
   if (!user) {
     return unauthorized(res, 'Invalid email or password');
@@ -120,15 +120,7 @@ router.post('/login', loginValidation, validate, asyncHandler(async (req, res) =
     return unauthorized(res, 'Invalid email or password');
   }
 
-  // Customers and mechanics pick the matching tab; admins can sign in from either.
-  // Someone still applying may use the mechanic tab, but signs in as a customer.
-  if (role && role !== 'admin' && user.role !== role && user.role !== 'admin') {
-    if (user.role === 'mechanic') return unauthorized(res, 'This is a mechanic account. Choose Mechanic above to log in.');
-    if (!await Mechanic.exists({ user: user._id })) {
-      return unauthorized(res, 'This isn’t a mechanic account. Log in as a customer, then apply to become a mechanic.');
-    }
-  }
-
+  // Customers and mechanics share one form; the account decides where they land.
   // The admin sign-in page only admits admins. Checked after the password so
   // it can't be used to find out which emails have accounts.
   if (role === 'admin' && user.role !== 'admin') {

@@ -11,11 +11,22 @@ const socketIo = require('socket.io');
 const redis = require('redis');
 const winston = require('winston');
 require('dotenv').config();
+const serverless = require('./utils/serverless');
 process.env.NODE_ENV = process.env.NODE_ENV || 'development';
 // Render tells the server its own address.
 if (process.env.RENDER_EXTERNAL_URL) {
   process.env.FRONTEND_URL = process.env.FRONTEND_URL || process.env.RENDER_EXTERNAL_URL;
   process.env.BACKEND_PUBLIC_URL = process.env.BACKEND_PUBLIC_URL || process.env.RENDER_EXTERNAL_URL;
+}
+
+// So does Vercel, where only the temporary folder can be written to.
+if (serverless.enabled()) {
+  const host = process.env.VERCEL_PROJECT_PRODUCTION_URL;
+  if (host) process.env.BACKEND_PUBLIC_URL = process.env.BACKEND_PUBLIC_URL || `https://${host}`;
+  process.env.TRUST_PROXY = process.env.TRUST_PROXY || '1';
+  process.env.STORAGE_DRIVER = process.env.STORAGE_DRIVER || 'mongo';
+  process.env.BACKUP_DIR = process.env.BACKUP_DIR || '/tmp/backups';
+  process.env.BACKUP_ENABLED = 'false'; // no automatic ones; admins can still download a backup
 }
 
 // Refuse to run in production with settings that would make it unsafe.
@@ -89,8 +100,10 @@ const logger = winston.createLogger({
   ),
   defaultMeta: { service: 'mechaspare-backend' },
   transports: [
-    new winston.transports.File({ filename: 'logs/error.log', level: 'error', maxsize: 10 * 1024 * 1024, maxFiles: 5 }),
-    new winston.transports.File({ filename: 'logs/combined.log', maxsize: 10 * 1024 * 1024, maxFiles: 5 }),
+    ...(serverless.enabled() ? [] : [
+      new winston.transports.File({ filename: 'logs/error.log', level: 'error', maxsize: 10 * 1024 * 1024, maxFiles: 5 }),
+      new winston.transports.File({ filename: 'logs/combined.log', maxsize: 10 * 1024 * 1024, maxFiles: 5 })
+    ]),
     new winston.transports.Console({
       format: winston.format.simple()
     })
@@ -107,12 +120,18 @@ const ALLOWED_ORIGINS = [
   'capacitor://localhost'
 ];
 
+// Settled once the database is connected (see below).
+let databaseIsReady; let databaseFailed;
+const dbReady = new Promise((resolve, reject) => { databaseIsReady = resolve; databaseFailed = reject; });
+dbReady.catch(() => {}); // the failure itself is logged below
+
 // Initialize Socket.io
 const io = socketIo(server, {
   cors: {
     origin: ALLOWED_ORIGINS,
     methods: ['GET', 'POST']
-  }
+  },
+  ...(serverless.enabled() ? serverless.socketOptions(dbReady) : {})
 });
 
 // With several server instances behind a load balancer, Socket.IO events are
@@ -142,6 +161,8 @@ if (enableRedis) {
 app.set('io', io);
 app.set('allowedOrigins', ALLOWED_ORIGINS);
 app.set('redisClient', redisClient);
+
+if (serverless.enabled()) app.use(serverless.middleware(dbReady, logger));
 
 // Security middleware
 // SERVE_WEBSITE: folder of the built website, when this server also serves it.
@@ -203,16 +224,19 @@ app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 
 // Connect to MongoDB with error handling
 // Local database: `docker compose up -d` in the project root (port 27018).
-mongoose.connect(process.env.MONGODB_URI || 'mongodb://localhost:27018/mechaspare')
-.then(() => {
+mongoose.connect(process.env.MONGODB_URI || 'mongodb://localhost:27018/mechaspare', serverless.enabled() ? { maxPoolSize: 10 } : {})
+.then(async () => {
   logger.info('MongoDB connected successfully');
-  if (process.env.NODE_ENV !== 'test') {
+  if (serverless.enabled()) await serverless.shareSockets(io);
+  databaseIsReady();
+  if (process.env.NODE_ENV !== 'test' && !serverless.enabled()) {
     require('./utils/mechanicRole').syncMechanicRoles()
       .then(({ toCustomer, toMechanic }) => { if (toCustomer || toMechanic) logger.info(`Mechanic roles corrected: ${toCustomer} to customer, ${toMechanic} to mechanic`); })
       .catch((err) => logger.error(`Checking mechanic roles failed: ${err.message}`));
   }
 })
 .catch(err => {
+  databaseFailed(err);
   logger.error('MongoDB connection error:', err);
   console.error('\n\x1b[31m%s\x1b[0m', '***************************************************');
   console.error('\x1b[31m%s\x1b[0m', 'ERROR: MongoDB Connection Failed');
@@ -232,14 +256,16 @@ mongoose.connect(process.env.MONGODB_URI || 'mongodb://localhost:27018/mechaspar
 // Notifications for people who don't have MechaSpare open.
 require('./services/pushService').init(logger);
 require('./services/smsService').setLogger(logger);
-require('./utils/staleOrders').scheduleStaleOrderCleanup(logger);
-require('./utils/scheduledJobs').scheduleReminders(logger);
-require('./utils/carReminders').scheduleCarReminders(logger);
-require('./services/mailer').scheduleRetries(logger);
-require('./utils/backupReminder').scheduleBackupReminder(logger);
-
-// Daily database backups (plus one at startup if the last is over a day old).
-require('./utils/backup').scheduleBackups(logger);
+// Timers don't run on Vercel; utils/serverless.js runs the same jobs there.
+if (!serverless.enabled()) {
+  require('./utils/staleOrders').scheduleStaleOrderCleanup(logger);
+  require('./utils/scheduledJobs').scheduleReminders(logger);
+  require('./utils/carReminders').scheduleCarReminders(logger);
+  require('./services/mailer').scheduleRetries(logger);
+  require('./utils/backupReminder').scheduleBackupReminder(logger);
+  // Daily database backups (plus one at startup if the last is over a day old).
+  require('./utils/backup').scheduleBackups(logger);
+}
 
 // Handle MongoDB connection events
 mongoose.connection.on('error', (err) => {
@@ -400,7 +426,8 @@ server.on('error', (error) => {
   process.exit(1);
 });
 
-module.exports = { app, server, io };
+// Vercel wants the server itself; the tests use its parts.
+module.exports = Object.assign(server, { app, server, io });
 
 // Global error safety nets
 process.on('unhandledRejection', (reason) => {

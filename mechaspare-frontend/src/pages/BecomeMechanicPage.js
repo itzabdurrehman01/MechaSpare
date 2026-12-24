@@ -3,7 +3,7 @@
 // customer account until our team approves it.
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { BadgeCheck, CircleX, Clock3, CreditCard, FileText, Loader2, Smartphone } from 'lucide-react';
+import { BadgeCheck, CircleX, Clock3, CreditCard, FileText, Loader2, Smartphone, Wrench } from 'lucide-react';
 import useAuth from '../hooks/useAuth';
 import { useToast } from '../contexts/ToastContext';
 import { useT } from '../i18n';
@@ -16,10 +16,11 @@ import './InfoPages.scss';
 import './BecomeMechanicPage.scss';
 
 const SPECIALTIES = ['Engine', 'Brakes', 'Electrical', 'Transmission', 'Suspension', 'AC', 'General'];
-const BLANK = { cnicNumber: '', licenseNumber: '', specialties: [], experience: '', minPrice: '' };
+const BLANK = { cnicNumber: '', licenseNumber: '', specialties: [], experience: '', minPrice: '', workSummary: '' };
 const NEEDS = [
   [CreditCard, 'Your CNIC', 'The number, and clear photos of the front and back'],
   [FileText, 'Your licence', 'A driving or trade licence, with its number'],
+  [Wrench, 'A work demo', 'A photo or short video of you doing a repair, and a few words about it'],
   [Smartphone, 'A mobile number', 'So we can reach you about your application'],
 ];
 
@@ -80,6 +81,11 @@ const DetailsForm = ({ details, onSaved }) => {
           <button key={s} type="button" aria-pressed={form.specialties.includes(s)} className={form.specialties.includes(s) ? 'is-on' : ''} onClick={() => toggle(s)}>{s}</button>
         ))}
       </fieldset>
+      <div className="apply__work">
+        <label htmlFor="workSummary">Describe a repair you’ve done</label>
+        <textarea id="workSummary" name="workSummary" rows={4} minLength={20} maxLength={500} required value={form.workSummary} onChange={set('workSummary')} placeholder="For example: replaced the brake pads and discs on a 2015 Corolla, then road tested it." />
+        <span>{form.workSummary.trim().length < 20 ? 'At least 20 characters' : `${form.workSummary.length} of 500`}</span>
+      </div>
       <Button type="submit" variant={details ? 'secondary' : 'primary'} disabled={busy}>{busy ? 'Saving…' : 'Save details'}</Button>
     </form>
   );
@@ -131,7 +137,7 @@ const BecomeMechanicPage = () => {
   };
 
   const editing = app && ['none', 'draft', 'rejected'].includes(app.status);
-  const saved = !!app?.details?.cnicNumber;
+  const saved = !!(app?.details?.cnicNumber && app.details.workSummary);
   const docsReady = (app?.documents || []).filter((d) => d.required).every((d) => ['pending', 'approved'].includes(d.status));
   const docProblem = waiting && app.documents.some((d) => d.status === 'rejected');
 
@@ -139,7 +145,7 @@ const BecomeMechanicPage = () => {
     <div className="apply">
       <header className="page-head">
         <h1>{t('Become a mechanic')}</h1>
-        <p>We check every mechanic’s CNIC and licence before they can see requests or send offers.</p>
+        <p>We check every mechanic’s CNIC, licence and work before they can see requests or send offers.</p>
       </header>
 
       {!isAuthenticated && <SignedOut />}
@@ -176,20 +182,20 @@ const BecomeMechanicPage = () => {
         </section>
       )}
 
-      {!needsPhone && editing && <DetailsForm details={saved ? app.details : null} onSaved={setApp} />}
+      {!needsPhone && editing && <DetailsForm details={app.details?.cnicNumber ? app.details : null} onSaved={setApp} />}
       {!needsPhone && ((editing && saved) || waiting) && (
         <section className="apply__card">
-          {editing && <h2>2. Your documents</h2>}
+          {editing && <h2>2. Your documents and work demo</h2>}
           <IdDocuments onChange={onDocuments} />
         </section>
       )}
-      {!needsPhone && editing && !saved && <p className="apply__next">Save your details to add your documents.</p>}
+      {!needsPhone && editing && !saved && <p className="apply__next">Save your details to add your documents and work demo.</p>}
       {!needsPhone && editing && saved && (
         <section className="apply__card">
           <h2>3. Send your application</h2>
           <p>Once you’re approved, this account becomes a mechanic account. To book help or buy parts for yourself after that, use a separate customer account.</p>
           <Button variant="primary" onClick={submit} disabled={sending || !docsReady}>{sending ? 'Sending…' : 'Send application'}</Button>
-          {!docsReady && <p className="apply__next">Upload your CNIC (front and back) and licence to send it.</p>}
+          {!docsReady && <p className="apply__next">Upload your CNIC (front and back), licence and work demo to send it.</p>}
         </section>
       )}
     </div>

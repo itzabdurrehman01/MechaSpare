@@ -30,6 +30,17 @@ const SIGNATURES = [
   { ext: '.m4a', mime: 'audio/mp4', test: (b) => b.subarray(4, 8).toString() === 'ftyp' },
   { ext: '.mp3', mime: 'audio/mpeg', test: (b) => b.subarray(0, 3).toString() === 'ID3' || (b[0] === 0xff && (b[1] & 0xe0) === 0xe0) },
 ];
+// Phones record video in the same containers as voice notes, so it's only looked for where a video is expected.
+const VIDEO_MIME = { '.mp4': 'video/mp4', '.mov': 'video/quicktime', '.webm': 'video/webm' };
+const sniffVideo = (b) => {
+  if (b.length <= 12) return null;
+  const as = (ext) => ({ ext, mime: VIDEO_MIME[ext] });
+  if (b[0] === 0x1a && b[1] === 0x45 && b[2] === 0xdf && b[3] === 0xa3) return as('.webm');
+  if (b.subarray(4, 8).toString() !== 'ftyp') return null;
+  const brand = b.subarray(8, 12).toString();
+  if (brand === 'qt  ') return as('.mov');
+  return /^(isom|iso[2-9]|mp4[12]|avc1|M4V |MSNV|3gp|dash|hvc1)/.test(brand) ? as('.mp4') : null; // not audio (M4A) or HEIC photos
+};
 const sniff = (buffer) => SIGNATURES.find((s) => buffer.length > 12 && s.test(buffer)) || null;
 
 let s3 = null;
@@ -103,7 +114,8 @@ const save = async ({ buffer, folder, ext, contentType, isPrivate = false, owner
 const read = async (key) => {
   if (!/^(public|private)\/[a-z-]+\/[\w.-]+$/.test(key)) return null;
   const ext = path.extname(key);
-  const contentType = (SIGNATURES.find((s) => s.ext === ext) || {}).mime || 'application/octet-stream';
+  const video = key.startsWith('private/documents/') && VIDEO_MIME[ext];
+  const contentType = video || (SIGNATURES.find((s) => s.ext === ext) || {}).mime || 'application/octet-stream';
   if (driver() === 's3') {
     const { GetObjectCommand } = require('@aws-sdk/client-s3');
     const out = await s3Client().send(new GetObjectCommand({ Bucket: process.env.S3_BUCKET, Key: key }));
@@ -143,4 +155,4 @@ const isOurPublicUrl = (url, folder) => {
   return !!base && url.startsWith(`${base}/public/${folder}/`);
 };
 
-module.exports = { save, read, remove, sniff, isOurPublicUrl, driver, serveFromDb };
+module.exports = { save, read, remove, sniff, sniffVideo, isOurPublicUrl, driver, serveFromDb };

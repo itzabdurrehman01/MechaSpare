@@ -1,5 +1,5 @@
 // routes/mechanicDocs.js
-// Mechanic ID documents (CNIC, licence, workshop photo): uploaded privately,
+// Mechanic ID documents (CNIC, licence, work demo, workshop photo): uploaded privately,
 // seen only by the mechanic and admins, approved or rejected by an admin.
 
 const express = require('express');
@@ -10,8 +10,9 @@ const Mechanic = require('../models/Mechanic');
 const storage = require('../services/storage');
 
 const router = express.Router();
-const TYPES = ['cnic_front', 'cnic_back', 'license', 'workshop'];
-const REQUIRED = ['cnic_front', 'cnic_back', 'license'];
+const TYPES = ['cnic_front', 'cnic_back', 'license', 'work_demo', 'workshop'];
+const REQUIRED = ['cnic_front', 'cnic_back', 'license', 'work_demo'];
+const IS_VIDEO = /\.(mp4|mov|webm)$/;
 
 const view = (docs = []) => TYPES.map((type) => {
   const d = docs.find((x) => x.type === type);
@@ -32,6 +33,7 @@ router.put('/mine/:type', verifyToken, authorize('mechanic', 'customer'), [
 ], validate, asyncHandler(async (req, res) => {
   const key = req.body.key;
   if (!key.startsWith(`private/documents/${req.user._id}-`)) return res.status(403).json({ message: 'Upload the file from your own account' });
+  if (req.params.type !== 'work_demo' && IS_VIDEO.test(key)) return res.status(400).json({ message: 'Upload a photo or PDF for this one. Videos are only for your work demo.' });
   const m = await Mechanic.findOne({ user: req.user._id });
   if (!m) return res.status(404).json({ message: 'Save your details first, then add your documents.' });
   const old = m.idDocuments.find((d) => d.type === req.params.type);
@@ -81,7 +83,7 @@ router.put('/review/:mechanicId/:docId', verifyToken, authorize('admin'), [
   if (req.body.status === 'rejected') {
     require('../services/pushService').toUser(m.user, {
       title: 'A document needs another look',
-      body: `${doc.type.replace('_', ' ')}: ${doc.note}`,
+      body: `${doc.type.replace(/_/g, ' ')}: ${doc.note}`,
       url: m.verificationStatus === 'approved' ? '/mechanic/onboarding' : '/become-a-mechanic',
       tag: `doc-${doc._id}`
     });

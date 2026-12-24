@@ -11,13 +11,14 @@ const User = require('../models/User');
 const Mechanic = require('../models/Mechanic');
 const ServiceRequest = require('../models/ServiceRequest');
 const mailer = require('../services/mailer');
+const storage = require('../services/storage');
 const { syncMechanicRoles } = require('../utils/mechanicRole');
 
 const PASSWORD = 'password123';
-const DOCS = ['cnic_front', 'cnic_back', 'license'];
+const DOCS = ['cnic_front', 'cnic_back', 'license', 'work_demo'];
 const models = [User, Mechanic, ServiceRequest];
 const as = (token) => ({ Authorization: `Bearer ${token}` });
-const details = { cnicNumber: '61101-1234567-1', licenseNumber: 'isb-12345', specialties: ['Engine', 'Brakes'], experience: 4, minPrice: 900 };
+const details = { cnicNumber: '61101-1234567-1', licenseNumber: 'isb-12345', specialties: ['Engine', 'Brakes'], experience: 4, minPrice: 900, workSummary: 'Replaced the brake pads on a 2015 Corolla' };
 
 describe('Mechanic applications', () => {
   let admin; let person; let other; let applicationId;
@@ -47,9 +48,9 @@ describe('Mechanic applications', () => {
   test('signing up as a mechanic only makes a customer', async () => {
     expect(person.user.role).toBe('customer');
     expect((await request(app).get('/api/mechanics/profile').set(as(person.token))).status).toBe(403);
-    const wrongTab = await login('p1@apply.test', 'mechanic');
-    expect(wrongTab.status).toBe(401);
-    expect(wrongTab.body.message).toMatch(/apply to become a mechanic/);
+    // One form for everyone: whatever an older app sends, the account decides.
+    for (const role of [undefined, 'customer', 'mechanic']) expect((await login('p1@apply.test', role)).body.user.role).toBe('customer');
+    expect((await login('p1@apply.test', 'admin')).status).toBe(401);
   });
 
   test('details are checked', async () => {
@@ -57,6 +58,7 @@ describe('Mechanic applications', () => {
     expect((await save(person.token, { licenseNumber: 'PENDING-1' })).status).toBe(400);
     expect((await save(person.token, { specialties: [] })).status).toBe(400);
     expect((await save(person.token, { minPrice: 0 })).status).toBe(400);
+    expect((await save(person.token, { workSummary: 'Brakes' })).body.errors[0].msg).toMatch(/Describe a repair/);
     expect((await submit(person.token)).status).toBe(400);
   });
 
@@ -90,7 +92,7 @@ describe('Mechanic applications', () => {
     expect((await save(other.token, { cnicNumber: '3520112345671' })).body.message).toMatch(/licence number/);
   });
 
-  test('sending it needs all three documents, and still gives no mechanic access', async () => {
+  test('sending it needs every document and the work demo, and still gives no mechanic access', async () => {
     for (const type of DOCS) expect((await addDoc(person, type)).status).toBe(200);
     const mail = jest.spyOn(mailer, 'sendQuietly').mockResolvedValue(true);
     const sent = await submit(person.token);
@@ -106,12 +108,30 @@ describe('Mechanic applications', () => {
     expect((await save(person.token)).status).toBe(409);
     expect(await roleOf(person)).toBe('customer');
     expect((await request(app).get('/api/mechanics/available-jobs').set(as(person.token))).status).toBe(403);
-    // The mechanic tab signs an applicant in, but only as a customer.
-    const res = await login('p1@apply.test', 'mechanic');
+    // Signing in while they wait still makes them a customer.
+    const res = await login('p1@apply.test');
     expect(res.status).toBe(200);
     expect(res.body.user.role).toBe('customer');
     const waiting = await request(app).get('/api/admin/mechanics?status=pending').set(as(admin));
     expect(waiting.body.mechanics[0].cnicNumber).toBe('6110112345671');
+  });
+
+  test('a work demo can be a photo or a video, and nothing else can be a video', async () => {
+    const mp4 = Buffer.concat([Buffer.from([0, 0, 0, 24]), Buffer.from('ftypisom'), Buffer.alloc(64)]);
+    const heic = Buffer.concat([Buffer.from([0, 0, 0, 24]), Buffer.from('ftypheic'), Buffer.alloc(64)]);
+    const send = (kind, file, name) => request(app).post(`/api/uploads/${kind}`).set(as(other.token)).attach('file', file, name);
+    const up = await send('work-demo', mp4, 'repair.mp4');
+    expect(up.status).toBe(201);
+    expect(up.body.key).toMatch(new RegExp(`^private/documents/${other.user.id}-.+\\.mp4$`));
+    const read = (who) => request(app).get('/api/mechanic-docs/file').query({ key: up.body.key }).set(as(who));
+    expect((await read(admin)).headers['content-type']).toBe('video/mp4');
+    expect((await read(person.token)).status).toBe(403);
+    expect((await send('work-demo', heic, 'photo.mp4')).status).toBe(400);
+    expect((await send('mechanic-document', mp4, 'cnic.mp4')).status).toBe(400);
+    expect((await send('work-demo', Buffer.alloc(20 * 1024 * 1024 + 1), 'big.mp4')).status).toBe(400);
+    const put = await request(app).put('/api/mechanic-docs/mine/license').set(as(other.token)).send({ key: up.body.key });
+    expect(put.status).toBe(400);
+    storage.remove(up.body.key);
   });
 
   test('only an admin can approve, and only after checking each document', async () => {
@@ -139,6 +159,8 @@ describe('Mechanic applications', () => {
 
     expect((await decide('approved')).status).toBe(200);
     expect(await roleOf(person)).toBe('mechanic');
+    expect((await login('p1@apply.test')).body.user.role).toBe('mechanic');
+    expect((await login('p1@apply.test', 'customer')).body.user.role).toBe('mechanic');
     const profile = await request(app).get('/api/mechanics/profile').set(as(person.token));
     expect(profile.status).toBe(200);
     expect(profile.body.mechanic.cnicNumber).toBeUndefined();

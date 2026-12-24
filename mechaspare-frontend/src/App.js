@@ -31,7 +31,7 @@ function App() {
       '/about': { title: 'About Us | MechaSpare', desc: 'Learn about MechaSpare’s mission to make roadside help and parts accessible and reliable.' },
       '/contact': { title: 'Contact Us | MechaSpare', desc: 'Get in touch with MechaSpare support for assistance, partnerships, or feedback.' },
       '/support': { title: 'Support & FAQ | MechaSpare', desc: 'Find answers to common questions and get help with services and orders.' },
-      '/become-a-mechanic': { title: 'Become a mechanic | MechaSpare', desc: 'Apply to join MechaSpare as a mechanic. Send your CNIC and licence, get approved, and take jobs near you.' },
+      '/become-a-mechanic': { title: 'Become a mechanic | MechaSpare', desc: 'Apply to join MechaSpare as a mechanic. Send your CNIC, licence and a work demo, get approved, and take jobs near you.' },
       '/careers': { title: 'Careers | MechaSpare', desc: 'Join MechaSpare to build modern mobility services and customer-first experiences.' },
       '/download-app': { title: 'Download App | MechaSpare', desc: 'Install the MechaSpare app for instant roadside assistance and parts shopping.' },
       '/privacy': { title: 'Privacy Policy | MechaSpare', desc: 'Read how MechaSpare protects your data and respects your privacy.' },

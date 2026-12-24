@@ -5,17 +5,16 @@ import { useToast } from '../../contexts/ToastContext';
 import InputField from '../UI/InputField';
 import Button from '../UI/Button';
 import './AuthForms.scss';
-import { User, Wrench } from 'lucide-react';
 import { useT } from '../../i18n';
 // validation helper not needed; inline checks used
 
-const RegisterForm = ({ referralCode, asMechanic = false }) => {
+const RegisterForm = ({ referralCode, next = '/' }) => {
   const t = useT();
+  const applying = next === '/become-a-mechanic';
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [phone, setPhone] = useState('');
-  const [role, setRole] = useState(asMechanic ? 'mechanic' : 'customer');
   const [isLoading, setIsLoading] = useState(false);
 
   const { register} = useAuth();
@@ -59,8 +58,9 @@ const RegisterForm = ({ referralCode, asMechanic = false }) => {
         email: email.trim(), 
         password, 
         phone: phone.trim(),
-        role, // everyone starts as a customer; this only tells admins who means to apply
-        ...(referralCode && role === 'customer' ? { referralCode } : {})
+        // Everyone starts as a customer; this only tells admins who means to apply.
+        role: applying ? 'mechanic' : 'customer',
+        ...(referralCode ? { referralCode } : {})
       });
       
       if (data && data.user) {
@@ -69,7 +69,6 @@ const RegisterForm = ({ referralCode, asMechanic = false }) => {
         // Small delay for better UX
         setTimeout(() => {
           // Confirm the phone number next, then carry on where they were going.
-          const next = role === 'mechanic' ? '/become-a-mechanic' : '/';
           navigate(data.user.phoneVerified || data.user.phoneRequired === false ? next : `/verify-phone?next=${encodeURIComponent(next)}`);
         }, 500);
       } else {
@@ -86,30 +85,8 @@ const RegisterForm = ({ referralCode, asMechanic = false }) => {
   return (
     <form onSubmit={handleSubmit} className="auth-form">
       <h2 className="auth-form__title">Create your account</h2>
-       {/* --- NEW ROLE SELECTOR --- */}
-      <div className="role-selector">
-        <p>{t('Sign up as')}</p>
-        <div className="role-options">
-          <button 
-            type="button" 
-            className={role === 'customer' ? 'active' : ''} 
-            aria-pressed={role === 'customer'}
-            onClick={() => setRole('customer')}
-          >
-            <User size={18} /> {t('Customer')}
-          </button>
-          <button 
-            type="button" 
-            className={role === 'mechanic' ? 'active' : ''} 
-            aria-pressed={role === 'mechanic'}
-            onClick={() => setRole('mechanic')}
-          >
-            <Wrench size={18} /> {t('Mechanic')}
-          </button>
-        </div>
-      </div>
-      {role === 'mechanic' && (
-        <p className="auth-form__note" style={{ marginTop: 0 }}>Next you’ll send us your CNIC and licence. You can take jobs once we’ve checked and approved them.</p>
+      {applying && (
+        <p className="auth-form__note">First create your account. Next you’ll send your details, documents and a work demo for our team to check.</p>
       )}
 
       <InputField label={t('Full name')} autoComplete="name" name="name" value={name} onChange={(e) => setName(e.target.value)} required />
