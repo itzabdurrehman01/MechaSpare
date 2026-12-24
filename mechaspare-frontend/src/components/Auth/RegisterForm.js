@@ -70,7 +70,7 @@ const RegisterForm = ({ referralCode }) => {
         setTimeout(() => {
           // Confirm the phone number next, then carry on where they were going.
           const next = data.user.role === 'mechanic' ? '/mechanic/onboarding' : '/';
-          navigate(data.user.phoneVerified ? next : `/verify-phone?next=${encodeURIComponent(next)}`);
+          navigate(data.user.phoneVerified || data.user.phoneRequired === false ? next : `/verify-phone?next=${encodeURIComponent(next)}`);
         }, 500);
       } else {
         throw new Error('Invalid response from server');

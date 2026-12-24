@@ -6,6 +6,8 @@
 //
 //   STORAGE_DRIVER=local (default)  public:  uploads/<folder>/...   served at /uploads/...
 //                                   private: private_uploads/<folder>/...  never served directly
+//   STORAGE_DRIVER=mongo            kept in the database (GridFS), for hosts whose disk is wiped on restart.
+//                                   Same addresses as local; counts towards the database's size.
 //   STORAGE_DRIVER=s3               any S3-compatible store (AWS S3, Cloudflare R2, Backblaze, MinIO):
 //                                   S3_BUCKET, S3_REGION, S3_ENDPOINT (non-AWS), S3_ACCESS_KEY_ID,
 //                                   S3_SECRET_ACCESS_KEY, S3_PUBLIC_URL (public base URL for public files)
@@ -43,6 +45,35 @@ const s3Client = () => {
   return s3;
 };
 
+// ---- Files kept in the database ----
+const bucket = () => {
+  const mongoose = require('mongoose');
+  return new mongoose.mongo.GridFSBucket(mongoose.connection.db, { bucketName: 'files' });
+};
+const findInDb = async (key) => (await bucket().find({ filename: key }).limit(1).toArray())[0] || null;
+
+/** Serves /uploads/<folder>/<name> when files live in the database. */
+const serveFromDb = async (req, res, next) => {
+  if (driver() !== 'mongo' || !['GET', 'HEAD'].includes(req.method)) return next();
+  const m = /^\/([a-z-]+)\/([\w.-]+)$/.exec(req.path);
+  try {
+    const file = m && await findInDb(`public/${m[1]}/${m[2]}`);
+    if (!file) return res.status(404).json({ message: 'File not found' });
+    res.set({ 'Content-Type': file.metadata?.contentType || 'application/octet-stream', 'Cache-Control': 'public, max-age=604800', 'Accept-Ranges': 'bytes' });
+    // iPhones ask for audio in pieces.
+    let start = 0; let end = file.length - 1;
+    const range = req.range(file.length);
+    if (range === -1) return res.status(416).set('Content-Range', `bytes */${file.length}`).end();
+    if (Array.isArray(range) && range.type === 'bytes' && range.length === 1) {
+      ({ start, end } = range[0]);
+      res.status(206).set('Content-Range', `bytes ${start}-${end}/${file.length}`);
+    }
+    res.set('Content-Length', String(end - start + 1));
+    if (req.method === 'HEAD') return res.end();
+    return bucket().openDownloadStream(file._id, { start, end: end + 1 }).on('error', () => res.destroy()).pipe(res);
+  } catch (err) { return next(err); }
+};
+
 /**
  * Save an upload. Returns { key, url } (url only for public files).
  * folder: e.g. 'requests', 'voice', 'documents'
@@ -55,6 +86,12 @@ const save = async ({ buffer, folder, ext, contentType, isPrivate = false, owner
     const { PutObjectCommand } = require('@aws-sdk/client-s3');
     await s3Client().send(new PutObjectCommand({ Bucket: process.env.S3_BUCKET, Key: key, Body: buffer, ContentType: contentType, CacheControl: isPrivate ? 'private, no-store' : 'public, max-age=604800' }));
     return { key, url: isPrivate ? undefined : `${(process.env.S3_PUBLIC_URL || '').replace(/\/$/, '')}/${key}` };
+  }
+  if (driver() === 'mongo') {
+    await new Promise((resolve, reject) => {
+      bucket().openUploadStream(key, { metadata: { contentType } }).on('finish', resolve).on('error', reject).end(buffer);
+    });
+    return { key, url: isPrivate ? undefined : `/uploads/${folder}/${name}` };
   }
   const dir = path.join(ROOT, isPrivate ? 'private_uploads' : 'uploads', folder);
   fs.mkdirSync(dir, { recursive: true });
@@ -72,6 +109,10 @@ const read = async (key) => {
     const out = await s3Client().send(new GetObjectCommand({ Bucket: process.env.S3_BUCKET, Key: key }));
     return { stream: out.Body, contentType };
   }
+  if (driver() === 'mongo') {
+    const file = await findInDb(key);
+    return file ? { stream: bucket().openDownloadStream(file._id), contentType } : null;
+  }
   const [scope, folder, name] = key.split('/');
   const file = path.join(ROOT, scope === 'private' ? 'private_uploads' : 'uploads', folder, name);
   if (!fs.existsSync(file)) return null;
@@ -83,6 +124,11 @@ const remove = async (key) => {
   if (driver() === 's3') {
     const { DeleteObjectCommand } = require('@aws-sdk/client-s3');
     await s3Client().send(new DeleteObjectCommand({ Bucket: process.env.S3_BUCKET, Key: key })).catch(() => {});
+    return;
+  }
+  if (driver() === 'mongo') {
+    const file = await findInDb(key).catch(() => null);
+    if (file) await bucket().delete(file._id).catch(() => {});
     return;
   }
   const [scope, folder, name] = key.split('/');
@@ -97,4 +143,4 @@ const isOurPublicUrl = (url, folder) => {
   return !!base && url.startsWith(`${base}/public/${folder}/`);
 };
 
-module.exports = { save, read, remove, sniff, isOurPublicUrl, driver };
+module.exports = { save, read, remove, sniff, isOurPublicUrl, driver, serveFromDb };

@@ -24,4 +24,4 @@ const requirePhoneVerified = async (req, res, next) => {
   }
 };
 
-module.exports = { requirePhoneVerified };
+module.exports = { requirePhoneVerified, phoneRequired: required };

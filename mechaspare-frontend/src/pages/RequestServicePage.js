@@ -192,8 +192,10 @@ const RequestServicePage = () => {
   const nudgeOffer = (delta) => { setOfferTouched(true); setOffer((o) => Math.max(100, Math.round((Number(o) || 0) + delta))); };
 
   // ---- send request ----
+  // Servers without text messages don't ask for a confirmed number.
+  const needsPhone = user && !user.phoneVerified && user.phoneRequired !== false;
   const submit = async () => {
-    if (user && !user.phoneVerified) {
+    if (needsPhone) {
       showToast('Confirm your phone number first. It’s just above the button.', 'error');
       document.getElementById('book-phone')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
       return;
@@ -488,7 +490,7 @@ const RequestServicePage = () => {
                 </p>
               </section>
 
-              {user && !user.phoneVerified && (
+              {needsPhone && (
                 <div id="book-phone">
                   <PhoneVerify compact title="Confirm your number to book" reason="Your mechanic needs to reach you. We’ll text a code to" />
                 </div>

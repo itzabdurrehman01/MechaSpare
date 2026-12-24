@@ -7,7 +7,8 @@ const { successResponse, created, badRequest, unauthorized } = require('../middl
 const User = require('../models/User');
 const Mechanic = require('../models/Mechanic');
 const crypto = require('crypto');
-const nodemailer = require('nodemailer');
+const mailer = require('../services/mailer');
+const { phoneRequired } = require('../middleware/requirePhone');
 
 const router = express.Router();
 
@@ -66,19 +67,13 @@ router.post('/register', registerValidation, validate, asyncHandler(async (req, 
   await user.save();
 
   // Send verification email (dev: log only if no SMTP configured)
-  if (process.env.EMAIL_USER && process.env.EMAIL_PASS) {
+  if (mailer.isConfigured()) {
     try {
-      const transporter = nodemailer.createTransport({
-        host: process.env.EMAIL_HOST || 'smtp.gmail.com',
-        port: Number(process.env.EMAIL_PORT) || 587,
-        secure: false,
-        auth: { user: process.env.EMAIL_USER, pass: process.env.EMAIL_PASS }
-      });
       const verifyUrl = `${process.env.FRONTEND_URL || 'http://localhost:3000'}/verify-email?token=${user.verificationToken}`;
-      await transporter.sendMail({
+      await mailer.sendMail({
         to: user.email,
         subject: 'Verify your MechaSpare account',
-        html: `<p>Hello ${user.name},</p><p>Please verify your email by clicking <a href="${verifyUrl}">here</a>.</p>`
+        html: `<p>Hello ${mailer.escapeHtml(user.name)},</p><p>Please verify your email by clicking <a href="${verifyUrl}">here</a>.</p>`
       });
     } catch (emailError) {
       // Log but don't fail registration if email fails
@@ -115,6 +110,7 @@ router.post('/register', registerValidation, validate, asyncHandler(async (req, 
       email: user.email,
       phone: user.phone,
       phoneVerified: !!user.phoneVerified,
+      phoneRequired: phoneRequired(),
       role: user.role,
       isVerified: user.isVerified
     }
@@ -169,6 +165,7 @@ router.post('/login', loginValidation, validate, asyncHandler(async (req, res) =
       email: user.email,
       phone: user.phone,
       phoneVerified: !!user.phoneVerified,
+      phoneRequired: phoneRequired(),
       role: user.role,
       isVerified: user.isVerified,
       avatar: user.avatar
@@ -196,6 +193,7 @@ router.get('/me', verifyToken, asyncHandler(async (req, res) => {
       email: user.email,
       phone: user.phone,
       phoneVerified: !!user.phoneVerified,
+      phoneRequired: phoneRequired(),
       role: user.role,
       isVerified: user.isVerified,
       avatar: user.avatar,
@@ -247,19 +245,13 @@ router.post('/forgot-password', [
   user.resetPasswordToken = crypto.randomBytes(24).toString('hex');
   user.resetPasswordExpire = new Date(Date.now() + 60 * 60 * 1000);
   await user.save();
-  if (process.env.EMAIL_USER && process.env.EMAIL_PASS) {
-    const transporter = nodemailer.createTransport({
-      host: process.env.EMAIL_HOST || 'smtp.gmail.com',
-      port: Number(process.env.EMAIL_PORT) || 587,
-      secure: false,
-      auth: { user: process.env.EMAIL_USER, pass: process.env.EMAIL_PASS }
-    });
+  if (mailer.isConfigured()) {
     const resetUrl = `${process.env.FRONTEND_URL || 'http://localhost:3000'}/reset-password?token=${user.resetPasswordToken}`;
     try {
-      await transporter.sendMail({
+      await mailer.sendMail({
         to: user.email,
         subject: 'Reset your MechaSpare password',
-        html: `<p>Hello ${user.name},</p><p>Reset your password by clicking <a href="${resetUrl}">here</a>. Link expires in 1 hour.</p>`
+        html: `<p>Hello ${mailer.escapeHtml(user.name)},</p><p>Reset your password by clicking <a href="${resetUrl}">here</a>. Link expires in 1 hour.</p>`
       });
     } catch (emailError) {
       // Same response either way, so the endpoint doesn't reveal which emails exist.

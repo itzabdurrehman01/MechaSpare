@@ -1,5 +1,7 @@
 # MechaSpare Deployment Guide
 
+> **Out of date.** This describes an older manual setup. Use [DEPLOY.md](../DEPLOY.md).
+
 This guide covers deploying the MechaSpare backend and frontend to production.
 
 ## Prerequisites

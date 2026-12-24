@@ -12,6 +12,11 @@ const redis = require('redis');
 const winston = require('winston');
 require('dotenv').config();
 process.env.NODE_ENV = process.env.NODE_ENV || 'development';
+// Render tells the server its own address.
+if (process.env.RENDER_EXTERNAL_URL) {
+  process.env.FRONTEND_URL = process.env.FRONTEND_URL || process.env.RENDER_EXTERNAL_URL;
+  process.env.BACKEND_PUBLIC_URL = process.env.BACKEND_PUBLIC_URL || process.env.RENDER_EXTERNAL_URL;
+}
 
 // Refuse to run in production with settings that would make it unsafe.
 if (process.env.NODE_ENV === 'production') {
@@ -56,6 +61,12 @@ const { registerSocketHandlers } = require('./socket/socketHandlers');
 const app = express();
 const server = http.createServer(app);
 
+// Behind a proxy (Caddy in production) every request arrives from the proxy's
+// address. TRUST_PROXY is how many proxies to look past for the visitor's own
+// address; without it all visitors would share one rate limit. Leave it unset
+// when the API is reached directly, or callers could fake their address.
+if (Number(process.env.TRUST_PROXY) > 0) app.set('trust proxy', Number(process.env.TRUST_PROXY));
+
 // Ensure JWT secret exists (prevent runtime crashes during token generation)
 if (!process.env.JWT_SECRET) {
   if (process.env.NODE_ENV !== 'production') {
@@ -77,8 +88,8 @@ const logger = winston.createLogger({
   ),
   defaultMeta: { service: 'mechaspare-backend' },
   transports: [
-    new winston.transports.File({ filename: 'logs/error.log', level: 'error' }),
-    new winston.transports.File({ filename: 'logs/combined.log' }),
+    new winston.transports.File({ filename: 'logs/error.log', level: 'error', maxsize: 10 * 1024 * 1024, maxFiles: 5 }),
+    new winston.transports.File({ filename: 'logs/combined.log', maxsize: 10 * 1024 * 1024, maxFiles: 5 }),
     new winston.transports.Console({
       format: winston.format.simple()
     })
@@ -132,7 +143,14 @@ app.set('allowedOrigins', ALLOWED_ORIGINS);
 app.set('redisClient', redisClient);
 
 // Security middleware
-app.use(helmet());
+// SERVE_WEBSITE: folder of the built website, when this server also serves it.
+const websiteDir = process.env.SERVE_WEBSITE && path.resolve(process.env.SERVE_WEBSITE);
+app.use(helmet({
+  // The website loads map tiles and photos from other sites, and the map
+  // provider needs to see which site is asking (same headers as nginx.conf).
+  ...(websiteDir ? { contentSecurityPolicy: false } : {}),
+  referrerPolicy: { policy: 'strict-origin-when-cross-origin' }
+}));
 app.use(compression());
 
 // Rate limiting
@@ -260,7 +278,7 @@ app.use('/api/spare-parts', partImageRoutes);
 app.use('/uploads', (req, res, next) => {
   res.set('Cross-Origin-Resource-Policy', 'cross-origin');
   next();
-}, express.static(path.join(__dirname, 'uploads'), { maxAge: '7d', fallthrough: false }));
+}, require('./services/storage').serveFromDb, express.static(path.join(__dirname, 'uploads'), { maxAge: '7d', fallthrough: false }));
 
 // Health check endpoint
 app.get('/api/health', async (req, res) => {
@@ -287,6 +305,21 @@ app.get('/api/health', async (req, res) => {
     database
   });
 });
+
+// The website, when it isn't served separately. Unknown addresses get index.html,
+// because the pages are routed in the browser.
+if (websiteDir) {
+  app.use((req, res, next) => {
+    res.set('Permissions-Policy', 'camera=(self), microphone=(self), geolocation=(self)');
+    next();
+  }, express.static(websiteDir, {
+    index: false,
+    setHeaders: (res, file) => res.set('Cache-Control', file.includes(`${path.sep}static${path.sep}`) ? 'public, max-age=31536000, immutable' : 'no-cache')
+  }));
+  app.get(/^\/(?!api\/|uploads\/|socket\.io\/|static\/)/, (req, res) => {
+    res.set('Cache-Control', 'no-cache').sendFile(path.join(websiteDir, 'index.html'));
+  });
+}
 
 // 404 handler (must be before error handler, after all routes)
 app.use('*', (req, res) => {

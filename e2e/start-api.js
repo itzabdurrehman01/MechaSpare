@@ -17,6 +17,10 @@ Object.assign(process.env, {
   JWT_SECRET: 'browser-tests-only-not-used-anywhere-else',
   BACKUP_ENABLED: 'false',
 });
+// Without keys the API would generate some and save them in mechaspare-backend/.env.
+const keys = require(path.join(backend, 'node_modules', 'web-push')).generateVAPIDKeys();
+process.env.VAPID_PUBLIC_KEY = keys.publicKey;
+process.env.VAPID_PRIVATE_KEY = keys.privateKey;
 
 (async () => {
   const connection = await mongoose.createConnection(MONGODB_URI, { serverSelectionTimeoutMS: 5000 }).asPromise();

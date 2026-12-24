@@ -1,9 +1,8 @@
 // routes/partImages.js — admin photo uploads for spare parts.
-// Files are stored on this machine in uploads/parts and served at /uploads/parts/<file>.
+// Stored by services/storage.js; on disk or in the database they're served at /uploads/parts/<file>.
 
 const express = require('express');
 const path = require('path');
-const fs = require('fs');
 const multer = require('multer');
 const { param } = require('express-validator');
 const { verifyToken, authorize } = require('../middleware/auth');
@@ -12,8 +11,6 @@ const SparePart = require('../models/SparePart');
 const storage = require('../services/storage');
 
 const router = express.Router();
-const UPLOAD_DIR = path.join(__dirname, '..', 'uploads', 'parts');
-fs.mkdirSync(UPLOAD_DIR, { recursive: true });
 
 const TYPES = { 'image/jpeg': '.jpg', 'image/png': '.png', 'image/webp': '.webp' };
 
@@ -60,7 +57,7 @@ router.delete('/:id([0-9a-fA-F]{24})/images/:imageId', verifyToken, authorize('a
   const marker = '/uploads/parts/';
   if (img.url.includes(marker)) {
     const file = path.basename(img.url.split(marker)[1]);
-    fs.unlink(path.join(UPLOAD_DIR, file), () => {});
+    storage.remove(`public/parts/${file}`);
   } else if (process.env.S3_PUBLIC_URL && img.url.startsWith(process.env.S3_PUBLIC_URL)) {
     storage.remove(img.url.slice(process.env.S3_PUBLIC_URL.replace(/\/$/, '').length + 1));
   }

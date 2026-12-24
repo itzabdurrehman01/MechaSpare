@@ -1,11 +1,16 @@
 # Production: database, API, website and HTTPS on one server.
 #   1. Point your domain's DNS (A record) at the server.
-#   2. Create mechaspare-backend/.env.production (see DEPLOY.md).
-#   3. DOMAIN=mechaspare.pk docker compose -f docker-compose.prod.yml up -d --build
+#   2. ./deploy.sh mechaspare.pk      (see DEPLOY.md)
+# Keep each container's log under 30 MB so logs can't fill the disk.
+x-logging: &logging
+  driver: json-file
+  options: { max-size: 10m, max-file: "3" }
+
 services:
   mongo:
     image: mongo:7.0
     restart: unless-stopped
+    logging: *logging
     volumes:
       - mongo-data:/data/db
     healthcheck:
@@ -17,15 +22,18 @@ services:
   redis:
     image: redis:7-alpine
     restart: unless-stopped
+    logging: *logging
     command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "128mb", "--maxmemory-policy", "allkeys-lru"]
 
   backend:
     build: ./mechaspare-backend
     restart: unless-stopped
+    logging: *logging
     env_file: ./mechaspare-backend/.env.production
     environment:
       NODE_ENV: production
       PORT: "5000"
+      TRUST_PROXY: "1" # Caddy
       MONGODB_URI: mongodb://mongo:27017/mechaspare
       REDIS_URL: redis://redis:6379
       FRONTEND_URL: https://${DOMAIN:?Set DOMAIN, e.g. DOMAIN=mechaspare.pk}
@@ -47,10 +55,12 @@ services:
         SITE_URL: https://${DOMAIN}
         REACT_APP_SENTRY_DSN: ${SENTRY_DSN_WEB:-}
     restart: unless-stopped
+    logging: *logging
 
   caddy:
     image: caddy:2-alpine
     restart: unless-stopped
+    logging: *logging
     ports:
       - "80:80"
       - "443:443"

@@ -1,0 +1,27 @@
+# Free hosting on Render: the website and API as one service. See DEPLOY-FREE.md.
+services:
+  - type: web
+    name: mechaspare
+    runtime: node
+    plan: free
+    region: singapore # closest to Pakistan
+    branch: main
+    buildCommand: npm ci --include=dev --prefix mechaspare-frontend && npm run build --prefix mechaspare-frontend && npm ci --omit=dev --prefix mechaspare-backend
+    startCommand: cd mechaspare-backend && node scripts/prepareHosted.js && node server.js
+    healthCheckPath: /api/health
+    envVars:
+      - { key: NODE_VERSION, value: "24" }
+      - { key: NODE_ENV, value: production }
+      - { key: REACT_APP_API_BASE_URL, value: /api }
+      - { key: SERVE_WEBSITE, value: ../mechaspare-frontend/build }
+      - { key: TRUST_PROXY, value: "1" }
+      - { key: JWT_SECRET, generateValue: true }
+      # The free disk is wiped on every restart, so files go in the database.
+      - { key: STORAGE_DRIVER, value: mongo }
+      - { key: BACKUP_ENABLED, value: "false" }
+      # There is no free SMS service. Set to "true" once SMS_PROVIDER is set up.
+      - { key: REQUIRE_PHONE_VERIFICATION, value: "false" }
+      # Render asks for these once, when you create the service.
+      - { key: MONGODB_URI, sync: false }
+      - { key: ADMIN_EMAIL, sync: false }
+      - { key: ADMIN_PASSWORD, sync: false }

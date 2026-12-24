@@ -3,7 +3,7 @@
 const fs = require('fs');
 const path = require('path');
 
-const site = (process.env.SITE_URL || 'https://mechaspare.pk').replace(/\/$/, '');
+const site = (process.env.SITE_URL || process.env.RENDER_EXTERNAL_URL || 'https://mechaspare.pk').replace(/\/$/, '');
 const citiesSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'data', 'cities.js'), 'utf8');
 const slugs = [...citiesSrc.matchAll(/slug: '([a-z-]+)'/g)].map((m) => m[1]);
 
