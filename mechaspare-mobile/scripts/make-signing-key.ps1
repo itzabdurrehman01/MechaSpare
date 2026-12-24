@@ -36,10 +36,19 @@ if (Test-Path $key) {
   }
 }
 
-[Convert]::ToBase64String([IO.File]::ReadAllBytes($key)) | gh secret set ANDROID_KEYSTORE_BASE64 --repo $repo
-if ($LASTEXITCODE -ne 0) { throw 'GitHub did not accept the key. Run "gh auth login" and try again.' }
-[IO.File]::ReadAllText($passwordFile) | gh secret set ANDROID_KEYSTORE_PASSWORD --repo $repo
-if ($LASTEXITCODE -ne 0) { throw 'GitHub did not accept the password. Run "gh auth login" and try again.' }
+# Sent from files, not through a PowerShell pipe, which can add a hidden character.
+function Send-Secret($name, $file) {
+  $p = Start-Process gh -ArgumentList 'secret', 'set', $name, '--repo', $repo -RedirectStandardInput $file -NoNewWindow -Wait -PassThru
+  if ($p.ExitCode -ne 0) { throw "GitHub did not accept $name. Run ""gh auth login"" and try again." }
+}
+$encoded = Join-Path $folder 'temporary.b64'
+try {
+  [IO.File]::WriteAllText($encoded, [Convert]::ToBase64String([IO.File]::ReadAllBytes($key)))
+  Send-Secret 'ANDROID_KEYSTORE_BASE64' $encoded
+  Send-Secret 'ANDROID_KEYSTORE_PASSWORD' $passwordFile
+} finally {
+  Remove-Item $encoded -Force -ErrorAction SilentlyContinue
+}
 
 Write-Host ''
 Write-Host "Done. Your key is in: $folder"
