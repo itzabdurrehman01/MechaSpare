@@ -58,6 +58,7 @@ const MechanicPayoutsPage = lazy(() => import('../pages/mechanic/MechanicPayouts
 const MechanicProfilePage = lazy(() => import('../pages/mechanic/MechanicProfilePage'));
 const MechanicReviewsPage = lazy(() => import('../pages/mechanic/MechanicReviewsPage'));
 const MechanicSupportPage = lazy(() => import('../pages/mechanic/MechanicSupportPage'));
+const BecomeMechanicPage = lazy(() => import('../pages/BecomeMechanicPage'));
 const MechanicOnboardingPage = lazy(() => import('../pages/mechanic/MechanicOnboardingPage'));
 
 const AppRoutes = () => {
@@ -105,6 +106,7 @@ const AppRoutes = () => {
         <Route path="/car-mechanic" element={<CityIndexPage />} />
         <Route path="/car-mechanic/:city" element={<CityPage />} />
         <Route path="/support" element={<SupportPage />} />
+        <Route path="/become-a-mechanic" element={<BecomeMechanicPage />} />
         <Route path="/careers" element={<CareersPage />} />
         <Route path="/download-app" element={<DownloadAppPage />} />
         <Route path="/privacy" element={<PrivacyPolicyPage />} />

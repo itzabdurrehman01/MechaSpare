@@ -12,6 +12,8 @@ const mechanicSchema = new mongoose.Schema({
     required: [true, 'License number is required'],
     unique: true
   },
+  // Private: only the owner and admins are ever sent this.
+  cnicNumber: { type: String, select: false },
   specialties: [{
     type: String,
     enum: ['Engine', 'Brakes', 'Electrical', 'Transmission', 'Suspension', 'AC', 'General']
@@ -95,10 +97,12 @@ const mechanicSchema = new mongoose.Schema({
   },
   verificationStatus: {
     type: String,
-    enum: ['pending', 'approved', 'rejected'],
+    // draft: started but not sent. Only 'approved' makes the account a mechanic (utils/mechanicRole.js).
+    enum: ['draft', 'pending', 'approved', 'rejected'],
     default: 'pending'
   },
   rejectionReason: String,
+  submittedAt: Date,
   isActive: {
     type: Boolean,
     default: true
@@ -122,6 +126,8 @@ const mechanicSchema = new mongoose.Schema({
 
 // Index for location-based queries
 mechanicSchema.index({ 'availability.isAvailable': 1 });
+// One application per person.
+mechanicSchema.index({ cnicNumber: 1 }, { unique: true, partialFilterExpression: { cnicNumber: { $type: 'string' } } });
 
 // Method to update rating
 mechanicSchema.methods.updateRating = function() {

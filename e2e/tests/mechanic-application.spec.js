@@ -1,0 +1,59 @@
+const { test, expect } = require('@playwright/test');
+const { signInAs } = require('./helpers');
+
+// The smallest valid PNG, standing in for a photo of a document.
+const PHOTO = { name: 'document.png', mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64') };
+
+test('someone applies to be a mechanic and only gets in once an admin approves', async ({ page, browser }) => {
+  const stamp = String(Date.now());
+  const name = `Applicant ${stamp.slice(-5)}`;
+  await page.goto('/become-a-mechanic');
+  await page.getByRole('link', { name: 'Create an account' }).click();
+  await expect(page.getByRole('button', { name: 'Mechanic', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await page.getByLabel('Full name').fill(name);
+  await page.locator('input[name="email"]').fill(`apply${stamp}@example.com`);
+  await page.locator('input[name="password"]').fill('e2e-pass-123');
+  await page.locator('input[name="phone"]').fill(`0301${stamp.slice(-7)}`);
+  await page.getByRole('button', { name: 'Create account' }).click();
+  await page.getByRole('button', { name: 'Text me a code' }).click();
+  await page.locator('#phone-code').fill((await page.locator('.phone-verify__dev strong').innerText()).trim());
+  await expect(page).toHaveURL(/\/become-a-mechanic$/);
+
+  // Not a mechanic: the portal sends them away.
+  await page.goto('/mechanic/jobs');
+  await expect(page).not.toHaveURL(/\/mechanic\//);
+
+  await page.goto('/become-a-mechanic');
+  await page.getByLabel('CNIC number').fill(`611${stamp.slice(-10)}`);
+  await page.getByLabel('Licence number').fill(`E2E-${stamp.slice(-8)}`);
+  await page.getByLabel('Years of experience').fill('5');
+  await page.getByLabel(/Lowest price/).fill('900');
+  await page.getByRole('button', { name: 'Brakes' }).click();
+  await page.getByRole('button', { name: 'Save details' }).click();
+  const send = page.getByRole('button', { name: 'Send application' });
+  await expect(send).toBeDisabled();
+  for (const i of [0, 1, 2]) {
+    await page.locator('.id-docs input[type="file"]').nth(i).setInputFiles(PHOTO);
+    await expect(page.locator('.id-docs li').nth(i)).toContainText('Waiting for review');
+  }
+  await send.click();
+  await expect(page.getByRole('heading', { name: 'We’re checking your application' })).toBeVisible();
+
+  const context = await browser.newContext();
+  const admin = await context.newPage();
+  await signInAs(admin, 'admin');
+  await admin.goto('/admin/mechanics');
+  const card = admin.locator('.adm-mech', { hasText: name });
+  await card.getByRole('button', { name: 'Approve', exact: true }).click();
+  await expect(admin.getByText(/Approve these documents first/)).toBeVisible();
+  for (const doc of ['CNIC (front)', 'CNIC (back)', 'Driving or trade licence']) {
+    await card.getByRole('button', { name: `Approve ${doc}` }).click();
+    await expect(card.getByRole('button', { name: `Approve ${doc}` })).toHaveCount(0);
+  }
+  await card.getByRole('button', { name: 'Approve', exact: true }).click();
+  await expect(card).toHaveCount(0);
+  await context.close();
+
+  await page.reload();
+  await expect(page).toHaveURL(/\/mechanic\/dashboard/);
+});

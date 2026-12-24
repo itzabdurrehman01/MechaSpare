@@ -74,7 +74,11 @@ router.get('/profile', verifyToken, authorize('mechanic'), asyncHandler(async (r
 // @access  Private (Mechanic only)
 router.put('/profile', mechanicProfileValidation, validate, verifyToken, authorize('mechanic'), asyncHandler(async (req, res) => {
   // Verification, ratings, earnings and job counters are admin/server controlled.
-  const allowed = ['licenseNumber', 'specialties', 'experience', 'hourlyRate', 'minPrice', 'maxDistance', 'vehicle', 'documents'];
+  const allowed = ['specialties', 'experience', 'hourlyRate', 'minPrice', 'maxDistance', 'vehicle', 'documents'];
+  // The licence was checked when they were approved, so it can't be changed here.
+  if (req.body.licenseNumber !== undefined && !await Mechanic.exists({ user: req.user._id, licenseNumber: req.body.licenseNumber })) {
+    return res.status(400).json({ message: 'Your licence was checked by our team. Contact support to change it.' });
+  }
   const updateData = {};
   allowed.forEach((key) => {
     if (req.body[key] !== undefined) updateData[key] = req.body[key];

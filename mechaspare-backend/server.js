@@ -189,7 +189,7 @@ const actionLimiter = rateLimit({
   skip: (req) => req.method === 'GET',
   message: { success: false, message: 'You’re doing that too often. Please wait a few minutes.' }
 });
-app.use(['/api/services/request', '/api/services/:serviceId/offer', '/api/mechanics/jobs/:jobId/bid', '/api/mechanics/jobs/:jobId/counter-offer', '/api/orders'], actionLimiter);
+app.use(['/api/mechanic-application', '/api/services/request', '/api/services/:serviceId/offer', '/api/mechanics/jobs/:jobId/bid', '/api/mechanics/jobs/:jobId/counter-offer', '/api/orders'], actionLimiter);
 
 // CORS configuration
 app.use(cors({
@@ -206,6 +206,11 @@ app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 mongoose.connect(process.env.MONGODB_URI || 'mongodb://localhost:27018/mechaspare')
 .then(() => {
   logger.info('MongoDB connected successfully');
+  if (process.env.NODE_ENV !== 'test') {
+    require('./utils/mechanicRole').syncMechanicRoles()
+      .then(({ toCustomer, toMechanic }) => { if (toCustomer || toMechanic) logger.info(`Mechanic roles corrected: ${toCustomer} to customer, ${toMechanic} to mechanic`); })
+      .catch((err) => logger.error(`Checking mechanic roles failed: ${err.message}`));
+  }
 })
 .catch(err => {
   logger.error('MongoDB connection error:', err);
@@ -251,6 +256,7 @@ app.use('/api/auth/two-factor', require('./routes/twoFactor'));
 app.use('/api/auth', authRoutes);
 app.use('/api/users', userRoutes);
 app.use('/api/mechanics', mechanicRoutes);
+app.use('/api/mechanic-application', require('./routes/mechanicApplication'));
 app.use('/api/services', serviceRoutes);
 // Catalogue reads are cached for 30 seconds (cleared when parts or stock change).
 app.use('/api/spare-parts', require('./middleware/cacheResponse').cacheResponse('parts:', 30));

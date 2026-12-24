@@ -9,13 +9,13 @@ import { User, Wrench } from 'lucide-react';
 import { useT } from '../../i18n';
 // validation helper not needed; inline checks used
 
-const RegisterForm = ({ referralCode }) => {
+const RegisterForm = ({ referralCode, asMechanic = false }) => {
   const t = useT();
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [phone, setPhone] = useState('');
-  const [role, setRole] = useState('customer');
+  const [role, setRole] = useState(asMechanic ? 'mechanic' : 'customer');
   const [isLoading, setIsLoading] = useState(false);
 
   const { register} = useAuth();
@@ -58,7 +58,6 @@ const RegisterForm = ({ referralCode }) => {
         name: name.trim(), 
         email: email.trim(), 
         password, 
-        role, 
         phone: phone.trim(),
         ...(referralCode && role === 'customer' ? { referralCode } : {})
       });
@@ -69,7 +68,7 @@ const RegisterForm = ({ referralCode }) => {
         // Small delay for better UX
         setTimeout(() => {
           // Confirm the phone number next, then carry on where they were going.
-          const next = data.user.role === 'mechanic' ? '/mechanic/onboarding' : '/';
+          const next = role === 'mechanic' ? '/become-a-mechanic' : '/';
           navigate(data.user.phoneVerified || data.user.phoneRequired === false ? next : `/verify-phone?next=${encodeURIComponent(next)}`);
         }, 500);
       } else {
@@ -88,7 +87,7 @@ const RegisterForm = ({ referralCode }) => {
       <h2 className="auth-form__title">Create your account</h2>
        {/* --- NEW ROLE SELECTOR --- */}
       <div className="role-selector">
-        <p>Sign up as</p>
+        <p>{t('Sign up as')}</p>
         <div className="role-options">
           <button 
             type="button" 
@@ -96,7 +95,7 @@ const RegisterForm = ({ referralCode }) => {
             aria-pressed={role === 'customer'}
             onClick={() => setRole('customer')}
           >
-            <User size={18} /> Customer
+            <User size={18} /> {t('Customer')}
           </button>
           <button 
             type="button" 
@@ -104,10 +103,13 @@ const RegisterForm = ({ referralCode }) => {
             aria-pressed={role === 'mechanic'}
             onClick={() => setRole('mechanic')}
           >
-            <Wrench size={18} /> Mechanic
+            <Wrench size={18} /> {t('Mechanic')}
           </button>
         </div>
       </div>
+      {role === 'mechanic' && (
+        <p className="auth-form__note" style={{ marginTop: 0 }}>Next you’ll send us your CNIC and licence. You can take jobs once we’ve checked and approved them.</p>
+      )}
 
       <InputField label={t('Full name')} autoComplete="name" name="name" value={name} onChange={(e) => setName(e.target.value)} required />
       <InputField label={t('Email')} type="email" autoComplete="email" name="email" value={email} onChange={(e) => setEmail(e.target.value)} required />

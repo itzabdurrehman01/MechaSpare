@@ -21,11 +21,13 @@ const AuthPage = () => {
   const location = useLocation();
   // Invite links look like /auth?ref=CODE and open on sign-up.
   const referralCode = (new URLSearchParams(location.search).get('ref') || '').replace(/[^A-Za-z0-9]/g, '').slice(0, 12);
-  const [mode, setMode] = useState(location.state?.isRegister || referralCode ? 'register' : 'login');
+  const asMechanic = new URLSearchParams(location.search).get('as') === 'mechanic';
+  const startOnSignUp = !!(location.state?.isRegister || referralCode || asMechanic);
+  const [mode, setMode] = useState(startOnSignUp ? 'register' : 'login');
 
   useEffect(() => {
-    setMode(location.state?.isRegister || referralCode ? 'register' : 'login');
-  }, [location.state, referralCode]);
+    setMode(startOnSignUp ? 'register' : 'login');
+  }, [startOnSignUp, location.key]);
 
   return (
     <div className="auth">
@@ -43,7 +45,7 @@ const AuthPage = () => {
           {mode === 'register' && referralCode && (
             <p className="auth__invite">A friend invited you. Sign up as a customer and you’ll both get MechaSpare credit after your first booking.</p>
           )}
-          {mode === 'register' && <RegisterForm referralCode={referralCode} />}
+          {mode === 'register' && <RegisterForm referralCode={referralCode} asMechanic={asMechanic} />}
         </div>
 
         {mode === 'login' && (

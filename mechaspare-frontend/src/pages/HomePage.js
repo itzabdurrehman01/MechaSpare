@@ -318,7 +318,7 @@ const HomePage = () => {
           </div>
           <div className="join__side">
             <div className="join__wheel"><Wheel3D /></div>
-            <Link to="/auth" state={{ isRegister: true }} className="btn-road btn-road--primary">{t('Join as a mechanic')}</Link>
+            <Link to="/become-a-mechanic" className="btn-road btn-road--primary">{t('Join as a mechanic')}</Link>
           </div>
         </Reveal>
       </section>

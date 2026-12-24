@@ -57,10 +57,6 @@ const MechanicProfilePage = () => {
                 hourlyRate: Number(profile.hourlyRate),
                 minPrice: Number(profile.minPrice)
             };
-            if (profile.licenseNumber.trim()) {
-                updateData.licenseNumber = profile.licenseNumber.trim();
-            }
-            
             await mechanicService.updateProfile(updateData);
             showToast("Profile updated successfully", "success");
         } catch (error) {
@@ -87,8 +83,8 @@ const MechanicProfilePage = () => {
                         <InputField 
                             label="License Number" 
                             value={profile.licenseNumber}
-                            onChange={(e) => setProfile({...profile, licenseNumber: e.target.value})}
-                            placeholder="Enter your mechanic license number"
+                            helperText="Checked by our team. Contact support to change it."
+                            disabled
                         />
                         <InputField 
                             label="Specialties (comma-separated)" 

@@ -17,6 +17,12 @@ const { tarFolder } = require('../utils/tar');
 const Settings = require('../models/Settings');
 const downloadLimiter = rateLimit({ windowMs: 60 * 60_000, max: 10, standardHeaders: true, legacyHeaders: false, message: { message: 'Too many downloads. Please try again later.' } });
 const push = require('../services/pushService');
+const mailer = require('../services/mailer');
+const { balanceFor } = require('../utils/payouts');
+const { setRole } = require('../utils/mechanicRole');
+const { ACTIVE_STATUSES, hasActiveJob } = require('../utils/jobDispatch');
+
+const hasOpenRequest = (customer) => ServiceRequest.exists({ customer, status: { $in: ['pending', 'searching', ...ACTIVE_STATUSES] } });
 
 const router = express.Router();
 
@@ -205,6 +211,7 @@ router.get('/mechanics', [
   }
 
   const mechanics = await Mechanic.find(query)
+    .select('+cnicNumber')
     .populate('user', 'name email phone avatar')
     .sort({ createdAt: -1 })
     .limit(limit * 1)
@@ -243,6 +250,19 @@ router.put('/mechanics/:id/verify', [
     }
   }
 
+  const application = await Mechanic.findById(req.params.id).select('user verificationStatus').lean();
+  if (!application) return res.status(404).json({ message: 'Mechanic not found' });
+  if (application.verificationStatus === 'draft') return res.status(400).json({ message: 'They haven’t sent this application yet.' });
+  // Changing the account type mid-job would lock them out of that job.
+  if (status === 'approved' && application.verificationStatus !== 'approved' && await hasOpenRequest(application.user)) {
+    return res.status(409).json({ message: 'This person is getting help as a customer right now. Approve them once that job is finished or cancelled.' });
+  }
+  if (status === 'rejected' && application.verificationStatus === 'approved') {
+    if (await hasActiveJob(application._id)) return res.status(409).json({ message: 'This mechanic is on a job right now. Wait until it’s finished.' });
+    const { available, requested } = await balanceFor(application._id);
+    if (available + requested > 0) return res.status(409).json({ message: `Pay this mechanic the PKR ${(available + requested).toLocaleString('en-US')} they’re owed first.` });
+  }
+
   const mechanic = await Mechanic.findByIdAndUpdate(
     req.params.id,
     {
@@ -257,9 +277,29 @@ router.put('/mechanics/:id/verify', [
     return res.status(404).json({ message: 'Mechanic not found' });
   }
 
+  // The approval is what turns a customer account into a mechanic account.
+  await setRole(application.user, status === 'approved' ? 'mechanic' : 'customer');
+
+  if (status !== application.verificationStatus && mechanic.user) {
+    const approved = status === 'approved';
+    // Not awaited: a slow email service shouldn't hold up the admin.
+    mailer.sendQuietly({
+      to: mechanic.user.email,
+      subject: approved ? 'You’re approved as a MechaSpare mechanic' : 'Your mechanic application needs changes',
+      html: mailer.template({
+        heading: approved ? 'You’re approved' : 'Your application needs changes',
+        greeting: mechanic.user.name,
+        lines: approved
+          ? ['Our team has checked your details. Your account is now a mechanic account: go online and requests near you will arrive.']
+          : [`Our team couldn’t approve your application yet. ${reason ? `The reason: ${reason}` : ''}`.trim(), 'You can correct it and send it again.'],
+        button: approved ? { label: 'Open the mechanic portal', path: '/mechanic/dashboard' } : { label: 'Fix my application', path: '/become-a-mechanic' }
+      })
+    });
+  }
+
   require('../services/pushService').toUser(mechanic.user?._id, status === 'approved'
     ? { title: 'You’re approved', body: 'Go online to start getting requests near you.', url: '/mechanic/dashboard', tag: 'verification' }
-    : { title: 'Your application needs changes', body: reason || 'Check your documents and try again.', url: '/mechanic/onboarding', tag: 'verification' });
+    : { title: 'Your application needs changes', body: reason || 'Check your documents and try again.', url: '/become-a-mechanic', tag: 'verification' });
 
   // Update Elasticsearch index
   await elasticsearchService.indexMechanic(mechanic);

@@ -10,7 +10,7 @@ import { Empty, Failed, Pager, ReasonForm, Skeleton, Tabs, day } from '../../com
 
 const TABS = [['pending', 'Waiting'], ['approved', 'Approved'], ['rejected', 'Rejected']];
 const NONE = {
-  pending: ['No one is waiting', 'New mechanics appear here. Customers can’t see them until you approve them.'],
+  pending: ['No one is waiting', 'Applications appear here once someone has sent their details and documents. They only become a mechanic when you approve them.'],
   approved: ['No approved mechanics yet', 'Mechanics you approve are listed here.'],
   rejected: ['No rejected mechanics', 'Mechanics you turn down are listed here.'],
 };
@@ -40,7 +40,7 @@ const MechanicCard = ({ m, status, onDecided }) => {
         <span className="adm-face" aria-hidden="true">{name.charAt(0)}</span>
         <div>
           <h3>{name}</h3>
-          <p>{m.experience} {m.experience === 1 ? 'year' : 'years'} of experience, signed up {day(m.createdAt)}</p>
+          <p>{m.experience} {m.experience === 1 ? 'year' : 'years'} of experience, {status === 'pending' ? 'applied' : 'joined'} {day(m.submittedAt || m.createdAt)}</p>
         </div>
         <div className="adm-mech__price"><span>From</span><PricePlate value={m.minPrice} size="sm" /></div>
       </header>
@@ -50,6 +50,7 @@ const MechanicCard = ({ m, status, onDecided }) => {
         {status === 'approved' && <span><Star size={15} /> {m.rating?.count ? `${Number(m.rating.average).toFixed(1)} (${m.rating.count})` : 'No ratings yet'}</span>}
       </div>
       <dl className="adm-facts">
+        <div><dt>CNIC</dt><dd>{m.cnicNumber ? m.cnicNumber.replace(/^(\d{5})(\d{7})(\d)$/, '$1-$2-$3') : 'Not given'}</dd></div>
         <div><dt>Licence</dt><dd>{m.licenseNumber || 'Not given'}</dd></div>
         <div><dt>Works on</dt><dd>{m.specialties?.length ? m.specialties.join(', ') : 'Not given'}</dd></div>
         {status === 'approved' && <div><dt>Jobs done</dt><dd>{m.completedJobs || 0}</dd></div>}

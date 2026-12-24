@@ -15,11 +15,4 @@
   p { color: var(--text-secondary); }
 }
 .onboard__icon { color: var(--status-warning); &.is-ok { color: var(--status-success); } &.is-bad { color: var(--status-danger); } }
-.onboard__steps {
-  list-style: none; margin: 0.5rem 0; padding: 0; width: 100%; display: grid; gap: 0.5rem; text-align: left;
-  li { display: flex; align-items: center; gap: 0.7rem; padding: 0.6rem 0.8rem; border-radius: var(--radius-md); color: var(--text-tertiary); }
-  span { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; border: 2px solid var(--border-medium); font-weight: 800; font-size: 0.85rem; }
-  .is-done { color: var(--text-secondary); span { background: var(--safety); border-color: var(--safety); color: var(--safety-ink); } }
-  .is-now { background: var(--bg-surface-secondary); color: var(--text-primary); font-weight: 600; span { border-color: var(--safety); } }
-}
 .onboard__cta { text-decoration: none; padding: 0 1.4rem; &:hover { text-decoration: none; color: var(--safety-ink); } }

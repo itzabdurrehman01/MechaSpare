@@ -40,9 +40,9 @@ const AboutPage = () => (
     <Reveal className="info-band">
       <div>
         <h2>Fix cars, get paid fairly</h2>
-        <p>Join as a mechanic, go online when you’re free and choose the jobs you want.</p>
+        <p>Apply as a mechanic. Once we’ve checked your documents, go online when you’re free and choose the jobs you want.</p>
       </div>
-      <Link to="/auth" state={{ isRegister: true }} className="info-cta">Join as a mechanic</Link>
+      <Link to="/become-a-mechanic" className="info-cta">Join as a mechanic</Link>
     </Reveal>
   </div>
 );

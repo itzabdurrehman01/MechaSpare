@@ -148,6 +148,7 @@ const Header = () => {
                 <>
                   <NavLink to="/history" className="mobile-menu__link">{t('My services & orders')}</NavLink>
                   {user?.role === 'customer' && <NavLink to="/garage" className="mobile-menu__link">{t('My cars')}</NavLink>}
+                  {user?.role === 'customer' && <NavLink to="/become-a-mechanic" className="mobile-menu__link">{t('Become a mechanic')}</NavLink>}
                   <NavLink to="/settings" className="mobile-menu__link">{t('Account settings')}</NavLink>
                   <button
                     type="button"

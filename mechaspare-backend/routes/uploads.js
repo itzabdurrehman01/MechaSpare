@@ -12,7 +12,7 @@ const router = express.Router();
 const KINDS = {
   'request-photo': { folder: 'requests', maxMb: 6, types: ['.jpg', '.png', '.webp'], roles: ['customer'], isPrivate: false },
   'voice-note': { folder: 'voice', maxMb: 3, types: ['.webm', '.ogg', '.m4a', '.mp3'], roles: ['customer', 'mechanic'], isPrivate: false },
-  'mechanic-document': { folder: 'documents', maxMb: 8, types: ['.jpg', '.png', '.webp', '.pdf'], roles: ['mechanic'], isPrivate: true },
+  'mechanic-document': { folder: 'documents', maxMb: 8, types: ['.jpg', '.png', '.webp', '.pdf'], roles: ['customer', 'mechanic'], isPrivate: true },
 };
 
 const memory = multer({ storage: multer.memoryStorage(), limits: { fileSize: 8 * 1024 * 1024, files: 1 } });

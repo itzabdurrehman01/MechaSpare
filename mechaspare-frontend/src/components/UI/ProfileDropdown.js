@@ -3,7 +3,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import { User, Settings, LifeBuoy, LogOut, ChevronDown, Heart, Car } from 'lucide-react';
+import { User, Settings, LifeBuoy, LogOut, ChevronDown, Heart, Car, Wrench } from 'lucide-react';
 import useAuth from '../../hooks/useAuth';
 import GarageModal from '../Garage/GarageModal';
 import './ProfileDropdown.scss';
@@ -70,6 +70,11 @@ const ProfileDropdown = () => {
               <li>
                 <Link to="/garage" onClick={handleLinkClick}>
                   <Car size={16} /> My Cars
+                </Link>
+              </li>
+              <li>
+                <Link to="/become-a-mechanic" onClick={handleLinkClick}>
+                  <Wrench size={16} /> Become a mechanic
                 </Link>
               </li>
               <li>

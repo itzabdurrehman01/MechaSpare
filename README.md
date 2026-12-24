@@ -125,7 +125,7 @@ A full-stack web application that connects customers with nearby mechanics for v
 7. Confirm booking and track service progress
 
 ### Mechanic Flow
-1. Register/Login as a mechanic
+1. Create an account, then apply at `/become-a-mechanic` with your CNIC and licence. An admin approves you before the account becomes a mechanic account
 2. Complete your profile with location and services
 3. Check "Available Jobs" for new service requests
 4. Review request details and submit bid (accept or counter-offer)

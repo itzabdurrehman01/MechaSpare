@@ -40,7 +40,7 @@ const COLUMNS = [
     title: 'Company',
     links: [
       ['/about', 'About MechaSpare'],
-      ['/auth', 'Join as a mechanic'],
+      ['/become-a-mechanic', 'Join as a mechanic'],
       ['/careers', 'Careers'],
       ['/contact', 'Contact'],
     ],

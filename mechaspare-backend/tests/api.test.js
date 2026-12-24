@@ -63,7 +63,7 @@ describe('MechaSpare API Tests', () => {
       customerId = response.body.user.id;
     });
 
-    test('POST /api/auth/register - Register mechanic', async () => {
+    test('POST /api/auth/register - Asking to be a mechanic still makes a customer', async () => {
       const response = await request(app)
         .post('/api/auth/register')
         .send({
@@ -71,20 +71,18 @@ describe('MechaSpare API Tests', () => {
           email: 'mechanic@test.com',
           password: 'password123',
           phone: '+923001234568',
-          role: 'mechanic',
-          licenseNumber: 'LIC123456',
-          specialties: ['Engine', 'Brakes'],
-          experience: 5,
-          hourlyRate: 2000,
-          minPrice: 1000
+          role: 'mechanic'
         });
 
       expect(response.status).toBe(201);
-      expect(response.body.token).toBeDefined();
-      expect(response.body.user.role).toBe('mechanic');
-      
+      expect(response.body.user.role).toBe('customer');
+      expect(await Mechanic.countDocuments({ user: response.body.user.id })).toBe(0);
+
       mechanicToken = response.body.token;
       mechanicId = response.body.user.id;
+      // Approved by the team (the application itself is tested in mechanicApplication.test.js).
+      await User.updateOne({ _id: mechanicId }, { role: 'mechanic' });
+      await Mechanic.create({ user: mechanicId, licenseNumber: 'LIC123456', specialties: ['Engine', 'Brakes'], experience: 5, hourlyRate: 2000, minPrice: 1000, verificationStatus: 'approved' });
     });
 
     test('POST /api/auth/login - Login customer', async () => {

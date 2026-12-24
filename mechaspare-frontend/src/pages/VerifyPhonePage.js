@@ -6,7 +6,7 @@ import { useNavigate, useSearchParams, Link } from 'react-router-dom';
 import useAuth from '../hooks/useAuth';
 import PhoneVerify from '../components/Auth/PhoneVerify';
 
-const safeNext = (n, role) => (n && n.startsWith('/') && !n.startsWith('//') ? n : role === 'mechanic' ? '/mechanic/onboarding' : '/');
+const safeNext = (n, role) => (n && n.startsWith('/') && !n.startsWith('//') ? n : role === 'mechanic' ? '/mechanic/dashboard' : '/');
 
 const VerifyPhonePage = () => {
   const [params] = useSearchParams();

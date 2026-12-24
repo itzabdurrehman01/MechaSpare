@@ -52,6 +52,8 @@ const LoginForm = ({ adminOnly = false }) => {
             navigate('/mechanic/dashboard');
           } else if (data.user.role === 'admin') {
             navigate('/admin');
+          } else if (role === 'mechanic') {
+            navigate('/become-a-mechanic'); // still applying
           } else {
             // Return to the page that asked for sign-in; only same-site paths.
             const target = new URLSearchParams(window.location.search).get('redirect');

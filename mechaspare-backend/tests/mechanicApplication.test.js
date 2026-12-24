@@ -1,0 +1,144 @@
+// Nobody is a mechanic until an admin has checked their documents and approved them.
+process.env.NODE_ENV = 'test';
+process.env.MONGODB_URI = process.env.MONGODB_TEST_URI || 'mongodb://localhost:27018/mechaspare-test';
+process.env.PORT = '0';
+process.env.REQUIRE_MECHANIC_DOCS = 'true';
+
+const request = require('supertest');
+const mongoose = require('mongoose');
+const { app } = require('../server');
+const User = require('../models/User');
+const Mechanic = require('../models/Mechanic');
+const ServiceRequest = require('../models/ServiceRequest');
+const { syncMechanicRoles } = require('../utils/mechanicRole');
+
+const PASSWORD = 'password123';
+const DOCS = ['cnic_front', 'cnic_back', 'license'];
+const models = [User, Mechanic, ServiceRequest];
+const as = (token) => ({ Authorization: `Bearer ${token}` });
+const details = { cnicNumber: '61101-1234567-1', licenseNumber: 'isb-12345', specialties: ['Engine', 'Brakes'], experience: 4, minPrice: 900 };
+
+describe('Mechanic applications', () => {
+  let admin; let person; let other; let applicationId;
+  const signUp = async (n) => (await request(app).post('/api/auth/register').send({ name: `Person ${n}`, email: `p${n}@apply.test`, password: PASSWORD, phone: `+92300111222${n}`, role: 'mechanic' })).body;
+  const login = (email, role) => request(app).post('/api/auth/login').send({ email, password: PASSWORD, role });
+  const save = (token, changes = {}) => request(app).put('/api/mechanic-application').set(as(token)).send({ ...details, ...changes });
+  const submit = (token) => request(app).post('/api/mechanic-application/submit').set(as(token));
+  const addDoc = (who, type) => request(app).put(`/api/mechanic-docs/mine/${type}`).set(as(who.token)).send({ key: `private/documents/${who.user.id}-${type}.jpg` });
+  const decide = (status, reason) => request(app).put(`/api/admin/mechanics/${applicationId}/verify`).set(as(admin)).send({ status, reason });
+  const roleOf = async (who) => (await User.findById(who.user.id)).role;
+
+  beforeAll(async () => {
+    if (mongoose.connection.readyState !== 1) await new Promise((r, j) => { mongoose.connection.once('connected', r); mongoose.connection.once('error', j); });
+    if (!/test/i.test(mongoose.connection.name)) throw new Error('Refusing to run against a real database');
+    await Promise.all(models.map((m) => m.deleteMany({})));
+    await Mechanic.syncIndexes();
+    await User.create({ name: 'Admin', email: 'admin@apply.test', password: PASSWORD, phone: '+923009998877', role: 'admin' });
+    admin = (await login('admin@apply.test', 'admin')).body.token;
+    person = await signUp(1);
+    other = await signUp(2);
+  });
+  afterAll(async () => {
+    if (/test/i.test(mongoose.connection.name)) await Promise.all(models.map((m) => m.deleteMany({})));
+    await mongoose.connection.close();
+  });
+
+  test('signing up as a mechanic only makes a customer', async () => {
+    expect(person.user.role).toBe('customer');
+    expect((await request(app).get('/api/mechanics/profile').set(as(person.token))).status).toBe(403);
+    const wrongTab = await login('p1@apply.test', 'mechanic');
+    expect(wrongTab.status).toBe(401);
+    expect(wrongTab.body.message).toMatch(/apply to become a mechanic/);
+  });
+
+  test('details are checked', async () => {
+    expect((await save(person.token, { cnicNumber: '12345' })).body.errors[0].msg).toMatch(/13-digit/);
+    expect((await save(person.token, { licenseNumber: 'PENDING-1' })).status).toBe(400);
+    expect((await save(person.token, { specialties: [] })).status).toBe(400);
+    expect((await save(person.token, { minPrice: 0 })).status).toBe(400);
+    expect((await submit(person.token)).status).toBe(400);
+  });
+
+  test('an unfinished application is hidden from admins and can’t be approved', async () => {
+    const saved = await save(person.token);
+    expect(saved.status).toBe(200);
+    expect(saved.body).toMatchObject({ status: 'draft', details: { cnicNumber: '6110112345671', licenseNumber: 'ISB-12345' } });
+    applicationId = String((await Mechanic.findOne({ user: person.user.id }))._id);
+    const waiting = await request(app).get('/api/admin/mechanics?status=pending').set(as(admin));
+    expect(waiting.body.mechanics).toHaveLength(0);
+    expect((await decide('approved')).status).toBe(400);
+    expect((await submit(person.token)).body.message).toMatch(/CNIC/);
+  });
+
+  test('a CNIC or licence can only be used once', async () => {
+    expect((await save(other.token, { licenseNumber: 'LHR-99999' })).body.message).toMatch(/CNIC number/);
+    expect((await save(other.token, { cnicNumber: '3520112345671' })).body.message).toMatch(/licence number/);
+  });
+
+  test('sending it needs all three documents, and still gives no mechanic access', async () => {
+    for (const type of DOCS) expect((await addDoc(person, type)).status).toBe(200);
+    const sent = await submit(person.token);
+    expect(sent.body.status).toBe('pending');
+    expect((await submit(person.token)).status).toBe(409);
+    expect((await save(person.token)).status).toBe(409);
+    expect(await roleOf(person)).toBe('customer');
+    expect((await request(app).get('/api/mechanics/available-jobs').set(as(person.token))).status).toBe(403);
+    // The mechanic tab signs an applicant in, but only as a customer.
+    const res = await login('p1@apply.test', 'mechanic');
+    expect(res.status).toBe(200);
+    expect(res.body.user.role).toBe('customer');
+    const waiting = await request(app).get('/api/admin/mechanics?status=pending').set(as(admin));
+    expect(waiting.body.mechanics[0].cnicNumber).toBe('6110112345671');
+  });
+
+  test('only an admin can approve, and only after checking each document', async () => {
+    expect((await request(app).put(`/api/admin/mechanics/${applicationId}/verify`).set(as(person.token)).send({ status: 'approved' })).status).toBe(403);
+    expect((await decide('approved')).status).toBe(400);
+    expect(await roleOf(person)).toBe('customer');
+  });
+
+  test('turned down, corrected, sent again and approved', async () => {
+    await decide('rejected', 'Licence photo is blurry');
+    const mine = await request(app).get('/api/mechanic-application').set(as(person.token));
+    expect(mine.body).toMatchObject({ status: 'rejected', reason: 'Licence photo is blurry' });
+    await addDoc(person, 'license');
+    expect((await Mechanic.findById(applicationId)).verificationStatus).toBe('rejected'); // not sent yet
+    expect((await submit(person.token)).status).toBe(200);
+
+    const { documents } = (await request(app).get(`/api/mechanic-docs/review/${applicationId}`).set(as(admin))).body;
+    for (const d of documents.filter((x) => x.key)) await request(app).put(`/api/mechanic-docs/review/${applicationId}/${d._id}`).set(as(admin)).send({ status: 'approved' });
+    expect((await addDoc(person, 'license')).status).toBe(409); // no swapping after it was checked
+
+    // Not while they're waiting for help themselves.
+    const open = await ServiceRequest.collection.insertOne({ customer: new mongoose.Types.ObjectId(person.user.id), status: 'pending' });
+    expect((await decide('approved')).status).toBe(409);
+    await ServiceRequest.collection.deleteOne({ _id: open.insertedId });
+
+    expect((await decide('approved')).status).toBe(200);
+    expect(await roleOf(person)).toBe('mechanic');
+    const profile = await request(app).get('/api/mechanics/profile').set(as(person.token));
+    expect(profile.status).toBe(200);
+    expect(profile.body.mechanic.cnicNumber).toBeUndefined();
+    expect(profile.body.mechanic.availability.isAvailable).toBe(false);
+  });
+
+  test('an approved mechanic can’t change the checked licence', async () => {
+    const res = await request(app).put('/api/mechanics/profile').set(as(person.token)).send({ licenseNumber: 'FAKE-0001' });
+    expect(res.status).toBe(400);
+  });
+
+  test('turning down an approved mechanic takes the access away', async () => {
+    await decide('rejected', 'Licence expired');
+    expect(await roleOf(person)).toBe('customer');
+    expect((await request(app).get('/api/mechanics/profile').set(as(person.token))).status).toBe(403);
+  });
+
+  test('older accounts are put in the right role at startup', async () => {
+    await User.updateOne({ _id: person.user.id }, { role: 'mechanic' }); // unapproved, from before this change
+    await User.updateOne({ _id: other.user.id }, { role: 'mechanic' }); // no application at all
+    await Mechanic.create({ user: other.user.id, licenseNumber: 'PENDING-1', experience: 0, hourlyRate: 0, minPrice: 0 });
+    expect(await syncMechanicRoles()).toEqual({ toCustomer: 2, toMechanic: 0 });
+    expect((await save(other.token, { cnicNumber: '3520112345671', licenseNumber: 'LHR-99999' })).body.status).toBe('draft'); // can finish it
+    expect(await User.countDocuments({ role: 'admin' })).toBe(1);
+  });
+});

@@ -20,7 +20,7 @@ const { register: registerValidation, login: loginValidation } = authValidations
 // @desc    Register a new user
 // @access  Public
 router.post('/register', registerValidation, validate, asyncHandler(async (req, res) => {
-  const { name, email, password, phone, role = 'customer' } = req.body;
+  const { name, email, password, phone } = req.body;
 
   // Normalize email
   const normalizedEmail = email.toLowerCase().trim();
@@ -31,14 +31,9 @@ router.post('/register', registerValidation, validate, asyncHandler(async (req, 
     return badRequest(res, 'An account with this email already exists. Please login instead.');
   }
 
-  // Validate role
-  if (!['customer', 'mechanic'].includes(role)) {
-    return badRequest(res, 'Invalid role. Must be either customer or mechanic.');
-  }
-
-  // Invited by a friend? (customers only; unknown codes are ignored)
+  // Invited by a friend? (unknown codes are ignored)
   let referredBy;
-  if (role === 'customer' && typeof req.body.referralCode === 'string' && /^[A-Za-z0-9]{3,12}$/.test(req.body.referralCode)) {
+  if (typeof req.body.referralCode === 'string' && /^[A-Za-z0-9]{3,12}$/.test(req.body.referralCode)) {
     const inviter = await User.findOne({ referralCode: req.body.referralCode.toUpperCase() }).select('_id');
     referredBy = inviter?._id;
   }
@@ -49,7 +44,9 @@ router.post('/register', registerValidation, validate, asyncHandler(async (req, 
     email: normalizedEmail,
     password,
     phone: phone.trim(),
-    role,
+    // Always a customer. Mechanics apply afterwards and an admin approves them,
+    // so a role sent by the browser or an older app is ignored.
+    role: 'customer',
     referredBy
   });
 
@@ -81,24 +78,6 @@ router.post('/register', registerValidation, validate, asyncHandler(async (req, 
     })
   });
 
-  // If registering as mechanic, create mechanic profile
-  if (role === 'mechanic') {
-    try {
-      const mechanic = new Mechanic({
-        user: user._id,
-        licenseNumber: req.body.licenseNumber || `PENDING-${Date.now()}`,
-        specialties: req.body.specialties || [],
-        experience: req.body.experience ?? 0,
-        hourlyRate: req.body.hourlyRate ?? 0,
-        minPrice: req.body.minPrice ?? 0
-      });
-      await mechanic.save();
-    } catch (mechanicError) {
-      // Log but don't fail registration if mechanic profile creation fails
-      console.error('Mechanic profile creation failed:', mechanicError);
-    }
-  }
-
   // Generate token
   const token = generateToken(user._id);
 
@@ -129,11 +108,6 @@ router.post('/login', loginValidation, validate, asyncHandler(async (req, res) =
     return unauthorized(res, 'Invalid email or password');
   }
 
-  // Customers and mechanics must pick the matching tab; admins can sign in from either.
-  if (role && role !== 'admin' && user.role !== role && user.role !== 'admin') {
-    return unauthorized(res, `This account is registered as a ${user.role}. Please switch to the ${user.role} tab.`);
-  }
-
   // Check if account is active
   if (!user.isActive) {
     return unauthorized(res, 'Account is deactivated. Please contact support.');
@@ -143,6 +117,15 @@ router.post('/login', loginValidation, validate, asyncHandler(async (req, res) =
   const isMatch = await user.comparePassword(password);
   if (!isMatch) {
     return unauthorized(res, 'Invalid email or password');
+  }
+
+  // Customers and mechanics pick the matching tab; admins can sign in from either.
+  // Someone still applying may use the mechanic tab, but signs in as a customer.
+  if (role && role !== 'admin' && user.role !== role && user.role !== 'admin') {
+    if (user.role === 'mechanic') return unauthorized(res, 'This is a mechanic account. Choose Mechanic above to log in.');
+    if (!await Mechanic.exists({ user: user._id })) {
+      return unauthorized(res, 'This isn’t a mechanic account. Log in as a customer, then apply to become a mechanic.');
+    }
   }
 
   // The admin sign-in page only admits admins. Checked after the password so

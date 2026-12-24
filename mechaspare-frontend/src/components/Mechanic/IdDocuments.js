@@ -9,11 +9,12 @@ import './IdDocuments.scss';
 const ICON = { approved: FileCheck2, pending: FileClock, rejected: FileX2, missing: Upload };
 const STATUS = { approved: 'Approved', pending: 'Waiting for review', rejected: 'Needs a new copy', missing: 'Not uploaded' };
 
-const IdDocuments = () => {
+const IdDocuments = ({ onChange }) => {
   const { showToast } = useToast();
   const [docs, setDocs] = useState(null);
   const [busy, setBusy] = useState(null);
   const inputs = useRef({});
+  useEffect(() => { if (docs?.length) onChange?.(docs); }, [docs, onChange]);
 
   useEffect(() => { docsService.mine().then((d) => setDocs(d.documents)).catch(() => setDocs([])); }, []);
 
@@ -23,7 +24,7 @@ const IdDocuments = () => {
     try {
       const d = await docsService.upload(type, file);
       setDocs(d.documents);
-      showToast(`${DOC_LABELS[type]} uploaded. We’ll review it soon.`, 'success');
+      showToast(`${DOC_LABELS[type]} uploaded`, 'success');
     } catch (e) {
       showToast(e.message, 'error');
     } finally {

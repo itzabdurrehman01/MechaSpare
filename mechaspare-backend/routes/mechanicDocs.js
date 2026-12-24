@@ -19,29 +19,29 @@ const view = (docs = []) => TYPES.map((type) => {
 });
 
 // @route   GET /api/mechanic-docs/mine
-router.get('/mine', verifyToken, authorize('mechanic'), asyncHandler(async (req, res) => {
+router.get('/mine', verifyToken, authorize('mechanic', 'customer'), asyncHandler(async (req, res) => {
   const m = await Mechanic.findOne({ user: req.user._id }).select('idDocuments verificationStatus').lean();
   if (!m) return res.status(404).json({ message: 'Mechanic profile not found' });
   res.json({ documents: view(m.idDocuments), verificationStatus: m.verificationStatus });
 }));
 
 // @route   PUT /api/mechanic-docs/mine/:type  { key }  (key from POST /api/uploads/mechanic-document)
-router.put('/mine/:type', verifyToken, authorize('mechanic'), [
+router.put('/mine/:type', verifyToken, authorize('mechanic', 'customer'), [
   param('type').isIn(TYPES),
   body('key').isString().matches(/^private\/documents\/[\w.-]+$/)
 ], validate, asyncHandler(async (req, res) => {
   const key = req.body.key;
   if (!key.startsWith(`private/documents/${req.user._id}-`)) return res.status(403).json({ message: 'Upload the file from your own account' });
   const m = await Mechanic.findOne({ user: req.user._id });
-  if (!m) return res.status(404).json({ message: 'Mechanic profile not found' });
+  if (!m) return res.status(404).json({ message: 'Save your details first, then add your documents.' });
   const old = m.idDocuments.find((d) => d.type === req.params.type);
+  // A checked document can't be swapped for another one afterwards.
+  if (old?.status === 'approved') return res.status(409).json({ message: 'This document is already approved. Contact support to change it.' });
   if (old) {
     storage.remove(old.key);
     m.idDocuments.pull(old._id);
   }
   m.idDocuments.push({ type: req.params.type, key, status: 'pending' });
-  // A changed document needs a fresh look if they were rejected.
-  if (m.verificationStatus === 'rejected') m.verificationStatus = 'pending';
   await m.save();
   res.json({ documents: view(m.idDocuments) });
 }));
@@ -82,7 +82,7 @@ router.put('/review/:mechanicId/:docId', verifyToken, authorize('admin'), [
     require('../services/pushService').toUser(m.user, {
       title: 'A document needs another look',
       body: `${doc.type.replace('_', ' ')}: ${doc.note}`,
-      url: '/mechanic/onboarding',
+      url: m.verificationStatus === 'approved' ? '/mechanic/onboarding' : '/become-a-mechanic',
       tag: `doc-${doc._id}`
     });
   }
