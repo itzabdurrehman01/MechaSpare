@@ -100,8 +100,10 @@ const AdminMechanicsPage = () => {
   const refreshCounts = useAdminStore((s) => s.refresh);
   const [status, setStatus] = useState('pending');
   const [page, setPage] = useState(1);
-  const [data, setData] = useState(null);
+  const [loaded, setData] = useState(null);
   const [error, setError] = useState('');
+  // Right after a tab is pressed, the old tab's people are still loaded, and they have a different shape.
+  const data = loaded?.status === status ? loaded : null;
 
   const load = useCallback(() => {
     let live = true;
@@ -110,7 +112,7 @@ const AdminMechanicsPage = () => {
     const list = status === 'unfinished'
       ? adminService.getUnfinishedApplications().then((mechanics) => ({ mechanics, pagination: { pages: 1 } }))
       : adminService.getMechanics({ status, page, limit: 12 });
-    list.then((d) => live && setData(d)).catch((e) => live && setError(e.message));
+    list.then((d) => live && setData({ ...d, status })).catch((e) => live && setError(e.message));
     return () => { live = false; };
   }, [status, page]);
   useEffect(() => load(), [load]);

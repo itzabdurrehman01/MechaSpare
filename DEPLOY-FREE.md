@@ -25,15 +25,19 @@ free [MongoDB Atlas](https://www.mongodb.com/atlas) database. You get an address
 ## 2. Website and API (Render)
 1. Sign up with your GitHub account.
 2. **New → Blueprint**, and choose the `MechaSpare` repository. Render reads `render.yaml`.
-3. Fill in the three values it asks for:
+3. Fill in the values it asks for:
 
    | Setting | Value |
    | --- | --- |
    | `MONGODB_URI` | The address from step 1 |
-   | `ADMIN_EMAIL` | Your email, for signing in at `/admin/login` |
-   | `ADMIN_PASSWORD` | A new password, at least 10 characters |
+   | `BREVO_API_KEY` | Your [Brevo](https://www.brevo.com) key, for password reset emails (free, 300 a day) |
+   | `EMAIL_FROM` | A sender you confirmed in Brevo |
+   | `FCM_SERVICE_ACCOUNT` | The Firebase service account key, for Android notifications |
 
-4. Apply. The first start adds the parts catalogue and your admin account.
+   For a brand-new shop with no admin yet, also add `ADMIN_EMAIL` and `ADMIN_PASSWORD`
+   (at least 10 characters) under the service's Environment.
+
+4. Apply. The first start adds the parts catalogue, and your admin account if you set one.
 5. Once you've signed in at `/admin/login`, change the password in Settings, then delete
    `ADMIN_PASSWORD` in Render.
 
@@ -42,7 +46,6 @@ Every push to `main` on GitHub then updates the site by itself.
 ## Optional, under the service's Environment
 | Setting | What it adds |
 | --- | --- |
-| `BREVO_API_KEY`, `EMAIL_FROM` | Password reset emails through [Brevo](https://www.brevo.com) (free, 300 a day). `EMAIL_FROM` must be a sender you confirmed there. Gmail's own mail server can't be used: Render blocks email ports on the free plan. |
 | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` | Browser notifications. Make a pair with `npx web-push generate-vapid-keys`. |
 | `SMS_PROVIDER` and its keys, then `REQUIRE_PHONE_VERIFICATION=true` | Phone confirmation by text (paid). |
 | `JAZZCASH_*`, `EASYPAISA_*`, `STRIPE_SECRET_KEY` | Online payments. |

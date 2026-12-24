@@ -68,6 +68,15 @@ test('someone applies to be a mechanic and only gets in once an admin approves',
   await card.getByRole('textbox').fill('Licence has expired');
   await card.getByRole('button', { name: 'Remove mechanic' }).click();
   await expect(card).toHaveCount(0);
+
+  // Moving between lists that have people in them.
+  await admin.getByRole('button', { name: 'Rejected', exact: true }).click();
+  await expect(card).toBeVisible();
+  await admin.getByRole('button', { name: 'Not finished' }).click();
+  await expect(card).toHaveCount(0);
+  await expect(admin.getByRole('heading', { name: 'Mechanics', exact: true })).toBeVisible();
+  await admin.getByRole('button', { name: 'Rejected', exact: true }).click();
+  await expect(card).toBeVisible();
   await context.close();
   await page.reload();
   await expect(page).not.toHaveURL(/\/mechanic\//);

@@ -6,6 +6,7 @@ services:
     plan: free
     region: singapore # closest to Pakistan
     branch: main
+    autoDeployTrigger: checksPass # update the site only after GitHub's tests pass
     buildCommand: npm ci --include=dev --prefix mechaspare-frontend && npm run build --prefix mechaspare-frontend && npm ci --omit=dev --prefix mechaspare-backend
     startCommand: cd mechaspare-backend && node scripts/prepareHosted.js && node server.js
     healthCheckPath: /api/health
@@ -22,6 +23,8 @@ services:
       # There is no free SMS service. Set to "true" once SMS_PROVIDER is set up.
       - { key: REQUIRE_PHONE_VERIFICATION, value: "false" }
       # Render asks for these once, when you create the service.
+      # A brand-new shop also needs ADMIN_EMAIL and ADMIN_PASSWORD, see DEPLOY-FREE.md.
       - { key: MONGODB_URI, sync: false }
-      - { key: ADMIN_EMAIL, sync: false }
-      - { key: ADMIN_PASSWORD, sync: false }
+      - { key: BREVO_API_KEY, sync: false }
+      - { key: EMAIL_FROM, sync: false }
+      - { key: FCM_SERVICE_ACCOUNT, sync: false }
