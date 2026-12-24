@@ -74,7 +74,7 @@ router.put('/tickets/:id/status', verifyToken, authorize('admin'), [
   if (req.body.resolution) update.resolution = req.body.resolution;
   if (req.body.status === 'resolved') update.resolvedAt = new Date();
   if (req.body.status === 'closed') update.closedAt = new Date();
-  const ticket = await Ticket.findByIdAndUpdate(req.params.id, update, { new: true });
+  const ticket = await Ticket.findByIdAndUpdate(req.params.id, update, { returnDocument: 'after' });
   if (!ticket) return res.status(404).json({ message: 'Ticket not found' });
   res.json({ ticket });
 }));

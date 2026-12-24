@@ -72,7 +72,7 @@ router.put('/profile', updateProfileValidation, validate, verifyToken, asyncHand
   const user = await User.findByIdAndUpdate(
     req.user._id,
     updateData,
-    { new: true, runValidators: true }
+    { returnDocument: 'after', runValidators: true }
   );
 
   res.json({
@@ -110,7 +110,7 @@ router.put('/location', [
   const user = await User.findByIdAndUpdate(
     req.user._id,
     { location },
-    { new: true, runValidators: true }
+    { returnDocument: 'after', runValidators: true }
   );
 
   res.json({
@@ -134,7 +134,7 @@ router.post('/upload-avatar', verifyToken, asyncHandler(async (req, res) => {
   const user = await User.findByIdAndUpdate(
     req.user._id,
     { avatar: avatarUrl },
-    { new: true }
+    { returnDocument: 'after' }
   );
 
   res.json({
@@ -228,13 +228,13 @@ router.post('/favorites/:mechanicId', verifyToken, authorize('customer'), asyncH
   if (!/^[a-f\d]{24}$/i.test(req.params.mechanicId)) return res.status(400).json({ message: 'Invalid mechanic' });
   const worked = await ServiceRequest.exists({ customer: req.user._id, mechanic: req.params.mechanicId, status: 'completed' });
   if (!worked) return res.status(400).json({ message: 'You can favourite mechanics who’ve done a job for you' });
-  const user = await User.findByIdAndUpdate(req.user._id, { $addToSet: { favoriteMechanics: req.params.mechanicId } }, { new: true }).select('favoriteMechanics');
+  const user = await User.findByIdAndUpdate(req.user._id, { $addToSet: { favoriteMechanics: req.params.mechanicId } }, { returnDocument: 'after' }).select('favoriteMechanics');
   res.status(201).json({ favorites: user.favoriteMechanics });
 }));
 
 // @route   DELETE /api/users/favorites/:mechanicId
 router.delete('/favorites/:mechanicId', verifyToken, asyncHandler(async (req, res) => {
-  const user = await User.findByIdAndUpdate(req.user._id, { $pull: { favoriteMechanics: req.params.mechanicId } }, { new: true }).select('favoriteMechanics');
+  const user = await User.findByIdAndUpdate(req.user._id, { $pull: { favoriteMechanics: req.params.mechanicId } }, { returnDocument: 'after' }).select('favoriteMechanics');
   res.json({ favorites: user.favoriteMechanics });
 }));
 

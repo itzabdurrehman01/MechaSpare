@@ -132,20 +132,13 @@ const userSchema = new mongoose.Schema({
 userSchema.index({ location: '2dsphere' });
 
 // Hash password before saving
-userSchema.pre('save', async function(next) {
-  if (!this.isModified('password')) return next();
-  
-  try {
-    const salt = await bcrypt.genSalt(12);
-    this.password = await bcrypt.hash(this.password, salt);
-    next();
-  } catch (error) {
-    next(error);
-  }
+userSchema.pre('save', async function() {
+  if (!this.isModified('password')) return;
+  this.password = await bcrypt.hash(this.password, await bcrypt.genSalt(12));
 });
 
 // Ensure invalid/empty location is not saved for non-mechanics
-userSchema.pre('validate', function(next) {
+userSchema.pre('validate', function() {
   const hasCoords = this.location && Array.isArray(this.location.coordinates) && this.location.coordinates.length === 2;
   if (!hasCoords) {
     // Unset entire location so 2dsphere index ignores this doc
@@ -154,7 +147,6 @@ userSchema.pre('validate', function(next) {
     // If coordinates exist but type not set, set to Point
     this.location.type = 'Point';
   }
-  next();
 });
 
 // Compare password method

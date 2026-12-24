@@ -221,7 +221,7 @@ localizedContentSchema.statics.createOrUpdate = function(contentType, contentId,
   return this.findOneAndUpdate(
     { contentType, contentId, language },
     { fields, isActive: true },
-    { upsert: true, new: true }
+    { upsert: true, returnDocument: 'after' }
   );
 };
 

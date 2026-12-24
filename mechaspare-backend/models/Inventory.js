@@ -130,7 +130,7 @@ inventorySchema.methods.restockQuantity = function(quantity, costPrice) {
 };
 
 // Pre-save middleware to update available quantity
-inventorySchema.pre('save', function(next) {
+inventorySchema.pre('save', function() {
   this.availableQuantity = this.quantity - this.reservedQuantity;
   
   // Update status based on quantity
@@ -142,7 +142,6 @@ inventorySchema.pre('save', function(next) {
     this.status = 'in_stock';
   }
   
-  next();
 });
 
 module.exports = mongoose.model('Inventory', inventorySchema);

@@ -66,7 +66,7 @@ const confirmPayment = async (req, res) => {
         'payment.method': 'card',
         'payment.paidAt': new Date()
       },
-      { new: true }
+      { returnDocument: 'after' }
     );
 
     if (!serviceRequest) {

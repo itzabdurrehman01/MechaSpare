@@ -244,7 +244,7 @@ router.put('/mechanics/:id/verify', [
       rejectionReason: status === 'rejected' ? reason : undefined,
       isVerified: status === 'approved'
     },
-    { new: true }
+    { returnDocument: 'after' }
   ).populate('user', 'name email phone');
 
   if (!mechanic) {
@@ -616,7 +616,7 @@ router.get('/settings', asyncHandler(async (req, res) => {
 router.put('/settings', Object.entries(SETTING_RULES).map(([k, [min, max]]) => body(k).optional().isFloat({ min, max }).withMessage(`${k} must be between ${min} and ${max}`)), validate, asyncHandler(async (req, res) => {
   const update = {};
   Object.keys(SETTING_RULES).forEach((k) => { if (req.body[k] !== undefined) update[k] = Number(req.body[k]); });
-  const settings = await Settings.findOneAndUpdate({ key: 'platform' }, { $set: { ...update, updatedBy: req.user._id } }, { new: true, upsert: true, setDefaultsOnInsert: true }).lean();
+  const settings = await Settings.findOneAndUpdate({ key: 'platform' }, { $set: { ...update, updatedBy: req.user._id } }, { returnDocument: 'after', upsert: true, setDefaultsOnInsert: true }).lean();
   Settings.clearCache();
   res.json({ settings });
 }));

@@ -182,7 +182,7 @@ router.put('/:id([0-9a-fA-F]{24})', sparePartValidation, validate, verifyToken, 
   const sparePart = await SparePart.findByIdAndUpdate(
     req.params.id,
     req.body,
-    { new: true, runValidators: true }
+    { returnDocument: 'after', runValidators: true }
   );
     require('../middleware/cacheResponse').clearPartsCache();
 
@@ -203,7 +203,7 @@ router.delete('/:id([0-9a-fA-F]{24})', verifyToken, authorize('admin'), asyncHan
   const sparePart = await SparePart.findByIdAndUpdate(
     req.params.id,
     { isActive: false },
-    { new: true }
+    { returnDocument: 'after' }
   );
     require('../middleware/cacheResponse').clearPartsCache();
 

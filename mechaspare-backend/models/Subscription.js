@@ -147,11 +147,10 @@ loyaltySchema.index({ referralCode: 1 });
 loyaltySchema.index({ points: -1 });
 
 // Generate referral code
-loyaltySchema.pre('save', function(next) {
+loyaltySchema.pre('save', function() {
   if (this.isNew && !this.referralCode) {
     this.referralCode = this.generateReferralCode();
   }
-  next();
 });
 
 // Generate unique referral code

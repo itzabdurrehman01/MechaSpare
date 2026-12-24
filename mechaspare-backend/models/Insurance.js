@@ -191,12 +191,11 @@ claimSchema.index({ status: 1 });
 claimSchema.index({ 'incidentDetails.date': -1 });
 
 // Pre-save middleware to generate claim number
-claimSchema.pre('save', async function(next) {
+claimSchema.pre('save', async function() {
   if (this.isNew && !this.claimNumber) {
     const count = await this.constructor.countDocuments();
     this.claimNumber = `CLM-${String(count + 1).padStart(6, '0')}`;
   }
-  next();
 });
 
 // Method to check if insurance is active

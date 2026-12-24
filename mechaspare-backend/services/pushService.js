@@ -211,7 +211,7 @@ const subscribe = async (userId, { kind, subscription, token, userAgent }) => {
   const saved = await PushSubscription.findOneAndUpdate(
     { key: doc.key },
     { $set: { ...doc, user: userId, userAgent: userAgent?.slice(0, 300), failures: 0 } },
-    { upsert: true, new: true, setDefaultsOnInsert: true }
+    { upsert: true, returnDocument: 'after', setDefaultsOnInsert: true }
   );
   // Keep the newest few devices per person.
   const extra = await PushSubscription.find({ user: userId }).sort({ updatedAt: -1 }).skip(MAX_DEVICES_PER_USER).select('_id');
@@ -262,7 +262,7 @@ const notifyUser = async (userId, n) => {
       } else if (result === 'gone') {
         await PushSubscription.deleteOne({ _id: sub._id });
       } else if (result === 'error') {
-        const failed = await PushSubscription.findOneAndUpdate({ _id: sub._id }, { $inc: { failures: 1 } }, { new: true });
+        const failed = await PushSubscription.findOneAndUpdate({ _id: sub._id }, { $inc: { failures: 1 } }, { returnDocument: 'after' });
         if (failed && failed.failures >= 10) await PushSubscription.deleteOne({ _id: sub._id });
       }
     }));

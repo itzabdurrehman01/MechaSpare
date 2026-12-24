@@ -27,7 +27,7 @@ const maybeRewardReferral = async (customerId) => {
     const claimed = await User.findOneAndUpdate(
       { _id: customerId, referredBy: { $ne: null }, referralRewarded: { $ne: true } },
       { $set: { referralRewarded: true } },
-      { new: true }
+      { returnDocument: 'after' }
     ).select('referredBy name');
     if (!claimed) return false;
     const { referralReward } = await Settings.current();

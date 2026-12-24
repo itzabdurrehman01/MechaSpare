@@ -122,13 +122,12 @@ ticketSchema.index({ createdAt: -1 });
 
 // Pre-save middleware to generate ticket number
 // Runs before validation so the number exists when the document is checked.
-ticketSchema.pre('validate', async function(next) {
+ticketSchema.pre('validate', async function() {
   if (this.isNew && !this.ticketNumber) {
     const stamp = Date.now().toString(36).toUpperCase();
     const rand = Math.random().toString(36).slice(2, 5).toUpperCase();
     this.ticketNumber = `TKT-${stamp}${rand}`;
   }
-  next();
 });
 
 // Method to add message

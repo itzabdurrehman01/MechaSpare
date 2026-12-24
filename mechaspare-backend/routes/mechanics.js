@@ -83,7 +83,7 @@ router.put('/profile', mechanicProfileValidation, validate, verifyToken, authori
   const mechanic = await Mechanic.findOneAndUpdate(
     { user: req.user._id },
     updateData,
-    { new: true, runValidators: true }
+    { returnDocument: 'after', runValidators: true }
   );
 
   if (!mechanic) {
@@ -126,7 +126,7 @@ router.put('/availability', [
   const mechanic = await Mechanic.findOneAndUpdate(
     { user: req.user._id },
     updateData,
-    { new: true, runValidators: true }
+    { returnDocument: 'after', runValidators: true }
   );
 
   if (!mechanic) {
@@ -157,7 +157,7 @@ router.put('/bank-details', [
       'bankDetails.accountTitle': accountTitle,
       'bankDetails.branchCode': branchCode
     },
-    { new: true }
+    { returnDocument: 'after' }
   );
 
   if (!mechanic) {

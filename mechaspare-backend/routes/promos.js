@@ -48,7 +48,7 @@ router.post('/', verifyToken, authorize('admin'), promoBody, validate, asyncHand
   res.status(201).json({ promo });
 }));
 router.put('/:id', verifyToken, authorize('admin'), [param('id').isMongoId(), body('active').isBoolean()], validate, asyncHandler(async (req, res) => {
-  const promo = await Promo.findByIdAndUpdate(req.params.id, { $set: { active: req.body.active } }, { new: true }).select('-usedBy');
+  const promo = await Promo.findByIdAndUpdate(req.params.id, { $set: { active: req.body.active } }, { returnDocument: 'after' }).select('-usedBy');
   if (!promo) return res.status(404).json({ message: 'Code not found' });
   res.json({ promo });
 }));
