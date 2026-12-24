@@ -40,6 +40,17 @@ jobs:
         run: |
           npm ci --prefix mechaspare-frontend
           npm ci --prefix mechaspare-mobile
+      - name: Turn on push notifications (when Firebase is set up)
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          if [ -n "$GOOGLE_SERVICES_JSON" ]; then
+            printf '%s' "$GOOGLE_SERVICES_JSON" > mechaspare-mobile/android/app/google-services.json
+            jq -e '[.client[].client_info.android_client_info.package_name] | index("com.mechaspare.app")' mechaspare-mobile/android/app/google-services.json > /dev/null \
+              || { echo '::error::GOOGLE_SERVICES_JSON is not for com.mechaspare.app'; exit 1; }
+          else
+            echo '::notice::No GOOGLE_SERVICES_JSON secret, so this app has no push notifications.'
+          fi
       - name: Build website into the app
         working-directory: mechaspare-mobile
         run: npm run build:web && npx cap sync android

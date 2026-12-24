@@ -92,6 +92,15 @@ platform is set up, so the apps build and run fine without any of this.
    set `FCM_SERVICE_ACCOUNT` to that file on the backend.
 4. `npm run sync` and rebuild. The build prints `Push notifications: Android on`.
 
+For the apps built on GitHub, save the same file as a repository secret (run it in Git Bash):
+
+```bash
+gh secret set GOOGLE_SERVICES_JSON < google-services.json
+```
+
+On a host without files, such as Railway, paste the whole private key JSON into the
+`FCM_SERVICE_ACCOUNT` variable instead of a path.
+
 **iPhone**
 1. In Xcode, App target → Signing & Capabilities → + Capability → Push Notifications.
 2. In your Apple Developer account, create an APNs key (.p8) and set `APNS_KEY`,
