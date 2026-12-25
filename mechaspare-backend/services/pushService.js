@@ -21,6 +21,7 @@ const webpush = require('web-push');
 const PushSubscription = require('../models/PushSubscription');
 const User = require('../models/User');
 const Mechanic = require('../models/Mechanic');
+const { inLanguage, languageOf, startRight } = require('../utils/messages');
 
 const MAX_DEVICES_PER_USER = 10;
 let log = console;
@@ -279,17 +280,21 @@ const sendOne = async (sub, n) => {
 /**
  * Notify a person on every device they turned notifications on for.
  * n = { title, body, url, tag }  -  tag groups updates so they replace each other.
+ * title and body made with say() arrive in that person's language; body may be a list of sentences.
  * Never throws; returns how many devices accepted it.
  */
 const notifyUser = async (userId, n) => {
   try {
     if (!userId) return 0;
-    const user = await User.findById(userId).select('preferences.notifications.push isActive').lean();
+    const user = await User.findById(userId).select('preferences isActive').lean();
     if (!user || user.isActive === false || user.preferences?.notifications?.push === false) return 0;
+    const lang = languageOf(user);
+    const text = (t) => { const s = startRight(inLanguage(t, lang) || ''); return s.length > 180 ? `${s.slice(0, 179)}…` : s; };
+    const message = { ...n, title: text(n.title), body: text(n.body) };
     const subs = await PushSubscription.find({ user: userId });
     let delivered = 0;
     await Promise.all(subs.map(async (sub) => {
-      const result = await sendOne(sub, n);
+      const result = await sendOne(sub, message);
       if (result === 'ok') {
         delivered += 1;
         await PushSubscription.updateOne({ _id: sub._id }, { $set: { lastSuccessAt: new Date(), failures: 0 } });

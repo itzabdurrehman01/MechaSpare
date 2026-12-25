@@ -4,6 +4,7 @@
 //   BREVO_API_KEY + EMAIL_FROM       over HTTPS, for hosts that block email ports (Render's free plan)
 // With both set, SMTP goes first and Brevo is the spare.
 const nodemailer = require('nodemailer');
+const { say, inLanguage, startRight } = require('../utils/messages');
 
 const from = () => process.env.EMAIL_FROM || process.env.EMAIL_USER;
 const hasSmtp = () => !!(process.env.EMAIL_USER && process.env.EMAIL_PASS);
@@ -61,28 +62,39 @@ const siteUrl = () => (process.env.FRONTEND_URL || 'http://localhost:3000').spli
 /**
  * The MechaSpare look for every email. All text is escaped here, so pass plain text.
  * Email apps ignore stylesheets, so the styles sit on each element.
+ * Texts made with say() come out in `lang`.
  */
-const template = ({ heading, greeting, lines = [], button, footnote }) => {
-  const e = escapeHtml;
+const template = ({ lang = 'en', heading, greeting, lines = [], button, footnote }) => {
+  const e = (text) => escapeHtml(inLanguage(text, lang));
+  const urdu = lang === 'ur';
+  const font = `${urdu ? "'Noto Nastaliq Urdu','Jameel Noori Nastaleeq','Urdu Typesetting'," : ''}Segoe UI,Roboto,Helvetica,Arial,sans-serif`;
+  const tall = (height) => (urdu ? 2.1 : height); // Urdu letters need more room between lines
   const link = button && (button.url || `${siteUrl()}${button.path || '/'}`);
-  const p = 'margin:0 0 16px;font-size:16px;line-height:1.6;color:#3a424b;';
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta name="color-scheme" content="light"></head>
-<body style="margin:0;padding:0;background:#eff3f6;font-family:Segoe UI,Roboto,Helvetica,Arial,sans-serif;">
+  const p = `margin:0 0 16px;font-size:16px;line-height:${tall(1.6)};color:#3a424b;`;
+  return `<!doctype html><html lang="${lang}" dir="${urdu ? 'rtl' : 'ltr'}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta name="color-scheme" content="light"></head>
+<body style="margin:0;padding:0;background:#eff3f6;font-family:${font};">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#eff3f6;"><tr><td align="center" style="padding:32px 16px;">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border-radius:16px;overflow:hidden;">
-<tr><td style="background:#1c2127;padding:22px 32px;font-size:20px;font-weight:800;color:#ffffff;">Mecha<span style="color:#f2b705;">Spare</span></td></tr>
+<table role="presentation" dir="${urdu ? 'rtl' : 'ltr'}" width="100%" cellpadding="0" cellspacing="0" style="font-family:${font};text-align:${urdu ? 'right' : 'left'};max-width:560px;background:#ffffff;border-radius:16px;overflow:hidden;">
+<tr><td dir="ltr" style="background:#1c2127;padding:22px 32px;font-size:20px;font-weight:800;color:#ffffff;">Mecha<span style="color:#f2b705;">Spare</span></td></tr>
 <tr><td style="background:#f2b705;height:6px;font-size:0;line-height:0;">&nbsp;</td></tr>
 <tr><td style="padding:32px;">
-<h1 style="margin:0 0 16px;font-size:24px;line-height:1.25;color:#15191e;">${e(heading)}</h1>
-${greeting ? `<p style="${p}">Hello ${e(greeting)},</p>` : ''}
+<h1 style="margin:0 0 16px;font-size:24px;line-height:${tall(1.25)};color:#15191e;">${e(heading)}</h1>
+${greeting ? `<p style="${p}">${e(say('Hello {name},', { name: greeting }))}</p>` : ''}
 ${lines.filter(Boolean).map((l) => `<p style="${p}">${e(l)}</p>`).join('\n')}
 ${button ? `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:8px 0 24px;"><tr><td style="background:#f2b705;border-radius:10px;"><a href="${e(link)}" style="display:inline-block;padding:14px 26px;font-size:16px;font-weight:700;color:#1c2127;text-decoration:none;">${e(button.label)}</a></td></tr></table>
-<p style="margin:0 0 16px;font-size:13px;line-height:1.5;color:#646c75;">If the button doesn’t work, copy this address into your browser:<br><a href="${e(link)}" style="color:#1f5eff;word-break:break-all;">${e(link)}</a></p>` : ''}
-${footnote ? `<p style="margin:0;padding-top:16px;border-top:1px solid #dbe1e6;font-size:13px;line-height:1.5;color:#646c75;">${e(footnote)}</p>` : ''}
+<p style="margin:0 0 16px;font-size:13px;line-height:${tall(1.5)};color:#646c75;">${e(say('If the button doesn’t work, copy this address into your browser:'))}<br><a dir="ltr" href="${e(link)}" style="color:#1f5eff;word-break:break-all;">${e(link)}</a></p>` : ''}
+${footnote ? `<p style="margin:0;padding-top:16px;border-top:1px solid #dbe1e6;font-size:13px;line-height:${tall(1.5)};color:#646c75;">${e(footnote)}</p>` : ''}
 </td></tr></table>
-<p style="margin:18px 0 0;font-size:12px;color:#646c75;">MechaSpare. Mechanics who come to you, and spare parts across Pakistan.</p>
+<p dir="${urdu ? 'rtl' : 'ltr'}" style="margin:18px 0 0;font-size:12px;line-height:${tall(1.5)};color:#646c75;">${e(say('MechaSpare. Mechanics who come to you, and spare parts across Pakistan.'))}</p>
 </td></tr></table></body></html>`;
 };
+
+/** Subject and body in one language: { subject, html }. `subject` falls back to the heading. */
+const letter = (lang, { subject, ...rest }) => ({
+  // Some email apps show the invisible direction marks in subjects as boxes.
+  subject: startRight(inLanguage(subject || rest.heading, lang).replace(/[\u2066-\u2069]/g, '')),
+  html: template({ lang, ...rest })
+});
 
 const HOUR = 3600_000;
 
@@ -146,4 +158,4 @@ const scheduleRetries = (logger = console) => {
     .catch((err) => logger.error(`Sending waiting emails failed: ${err.message}`)), 5 * 60_000);
 };
 
-module.exports = { sendMail, sendQuietly, retryWaiting, scheduleRetries, template, isConfigured, escapeHtml };
+module.exports = { sendMail, sendQuietly, retryWaiting, scheduleRetries, template, letter, isConfigured, escapeHtml };

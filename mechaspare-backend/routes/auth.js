@@ -8,6 +8,7 @@ const User = require('../models/User');
 const Mechanic = require('../models/Mechanic');
 const crypto = require('crypto');
 const mailer = require('../services/mailer');
+const { say, languageOf, LANGUAGES } = require('../utils/messages');
 const twoFactor = require('../services/twoFactorAuthService');
 const { phoneRequired } = require('../middleware/requirePhone');
 
@@ -48,7 +49,8 @@ router.post('/register', registerValidation, validate, asyncHandler(async (req, 
     // so a role sent by the browser or an older app is ignored.
     role: 'customer',
     wantsToBeMechanic: req.body.role === 'mechanic' || undefined,
-    referredBy
+    referredBy,
+    preferences: { language: LANGUAGES.includes(req.body.language) ? req.body.language : 'en' }
   });
 
   try {
@@ -69,13 +71,13 @@ router.post('/register', registerValidation, validate, asyncHandler(async (req, 
   // A failed email never fails the sign-up.
   await mailer.sendQuietly({
     to: user.email,
-    subject: 'Confirm your MechaSpare email',
-    html: mailer.template({
-      heading: 'Welcome to MechaSpare',
+    ...mailer.letter(languageOf(user), {
+      subject: say('Confirm your MechaSpare email'),
+      heading: say('Welcome to MechaSpare'),
       greeting: user.name,
-      lines: ['Confirm that this is your email address, so we can reach you about your jobs and orders.'],
-      button: { label: 'Confirm my email', path: `/verify-email?token=${user.verificationToken}` },
-      footnote: 'Didn’t sign up? You can ignore this email.'
+      lines: [say('Confirm that this is your email address, so we can reach you about your jobs and orders.')],
+      button: { label: say('Confirm my email'), path: `/verify-email?token=${user.verificationToken}` },
+      footnote: say('Didn’t sign up? You can ignore this email.')
     })
   });
 
@@ -238,13 +240,13 @@ router.post('/forgot-password', [
   await mailer.sendQuietly({
     to: user.email,
     validFor: 60 * 60 * 1000, // the link stops working after an hour
-    subject: 'Reset your MechaSpare password',
-    html: mailer.template({
-      heading: 'Choose a new password',
+    ...mailer.letter(languageOf(user), {
+      subject: say('Reset your MechaSpare password'),
+      heading: say('Choose a new password'),
       greeting: user.name,
-      lines: ['Someone asked to reset the password for your MechaSpare account. Use this button within 1 hour to choose a new one.'],
-      button: { label: 'Choose a new password', path: `/reset-password?token=${user.resetPasswordToken}` },
-      footnote: 'Didn’t ask for this? Ignore this email and your password stays the same.'
+      lines: [say('Someone asked to reset the password for your MechaSpare account. Use this button within 1 hour to choose a new one.')],
+      button: { label: say('Choose a new password'), path: `/reset-password?token=${user.resetPasswordToken}` },
+      footnote: say('Didn’t ask for this? Ignore this email and your password stays the same.')
     })
   });
   res.json({ message: 'If that email exists, a reset link was sent' });

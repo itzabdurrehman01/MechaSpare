@@ -8,6 +8,7 @@ const User = require('../models/User');
 const Mechanic = require('../models/Mechanic');
 const ServiceRequest = require('../models/ServiceRequest');
 const { distanceKm, roughlyNear } = require('./serviceLifecycle');
+const { say, sayIssue } = require('./messages');
 
 // Tow trucks are few, so a tow request goes out further.
 const TOW_RADIUS_KM = 60;
@@ -116,8 +117,12 @@ const broadcastJob = async (io, job, event = 'new-job', { beyondKm = 0 } = {}) =
     if (isNew) {
       // Required here, not at the top, to avoid a require cycle through the models.
       require('../services/pushService').toUser(m.user?._id, {
-        title: `${job.serviceType === 'tow' ? 'Tow needed' : 'New request'}${summary.distance != null ? ` ${summary.distance} km away` : ' nearby'}`,
-        body: `${summary.issue || 'Help needed'} · ${summary.vehicle} · ${job.fixedJob ? 'set price' : 'customer offers'} PKR ${Number(summary.customerOffer || 0).toLocaleString('en-US')}`,
+        title: say(job.serviceType === 'tow'
+          ? (summary.distance != null ? 'Tow needed {km} km away' : 'Tow needed nearby')
+          : (summary.distance != null ? 'New request {km} km away' : 'New request nearby'), { km: summary.distance }),
+        body: say(job.fixedJob ? '{issue}, {vehicle}. Set price {price}.' : '{issue}, {vehicle}. The customer offers {price}.', {
+          issue: sayIssue(summary.issue, 'Help needed'), vehicle: summary.vehicle, price: `PKR ${Number(summary.customerOffer || 0).toLocaleString('en-US')}`
+        }),
         url: '/mechanic/jobs',
         tag: `new-job-${job._id}`
       });

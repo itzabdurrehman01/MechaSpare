@@ -35,9 +35,10 @@ const maybeRewardReferral = async (customerId) => {
     await User.updateOne({ _id: customerId }, { $inc: { credit: referralReward } });
     await User.updateOne({ _id: claimed.referredBy }, { $inc: { credit: referralReward } });
     const push = require('../services/pushService');
-    const amt = `PKR ${referralReward.toLocaleString('en-US')}`;
-    push.toUser(customerId, { title: `You got ${amt} credit`, body: 'Thanks for joining through a friend. Use it on spare parts.', url: '/settings', tag: 'referral' });
-    push.toUser(claimed.referredBy, { title: `You got ${amt} credit`, body: `${(claimed.name || 'Your friend').split(' ')[0]} finished their first booking. Thanks for inviting them!`, url: '/settings', tag: 'referral' });
+    const { say, firstName } = require('./messages');
+    const price = `PKR ${referralReward.toLocaleString('en-US')}`;
+    push.toUser(customerId, { title: say('You got {price} credit', { price }), body: say('Thanks for joining through a friend. Use it on spare parts.'), url: '/settings', tag: 'referral' });
+    push.toUser(claimed.referredBy, { title: say('You got {price} credit', { price }), body: say('{name} finished their first booking. Thanks for inviting them!', { name: firstName(claimed.name, 'Your friend') }), url: '/settings', tag: 'referral' });
     return true;
   } catch (err) {
     return false;

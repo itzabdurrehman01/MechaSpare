@@ -2,12 +2,18 @@
 
 import React, { createContext, useState, useEffect } from 'react';
 import { authService } from '../services/authService';
+import { syncLanguage } from '../services/accountService';
+import { useLanguageStore } from '../i18n';
 
 export const AuthContext = createContext(null);
 
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
+  const lang = useLanguageStore((s) => s.lang);
+  const userId = user?.id || user?._id;
+
+  useEffect(() => { syncLanguage(userId, lang); }, [userId, lang]);
 
   useEffect(() => {
     const token = localStorage.getItem('token');
@@ -73,7 +79,7 @@ export const AuthProvider = ({ children }) => {
         throw new Error('All fields are required');
       }
 
-      const data = await authService.register(userData);
+      const data = await authService.register({ ...userData, language: lang });
       
       if (!data || !data.user || !data.token) {
         throw new Error('Invalid response from server');

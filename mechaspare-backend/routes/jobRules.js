@@ -8,6 +8,7 @@ const ServiceRequest = require('../models/ServiceRequest');
 const Mechanic = require('../models/Mechanic');
 const User = require('../models/User');
 const push = require('../services/pushService');
+const { say, sayIssue, firstName } = require('../utils/messages');
 const storage = require('../services/storage');
 const rules = require('../utils/jobRules');
 const { hasActiveJob } = require('../utils/jobDispatch');
@@ -50,7 +51,7 @@ router.post('/jobs/:id/extras', verifyToken, authorize('mechanic'), [
   }
   tellBoth(req, job);
   push.toUser(job.customer, {
-    title: `Extra cost: ${pkr(req.body.amount)}`, body: `${(req.user.name || 'Your mechanic').split(' ')[0]} asks for this: ${req.body.label}. Open MechaSpare to say yes or no.`,
+    title: say('Extra cost: {price}', { price: pkr(req.body.amount) }), body: say('{name} asks for this: {what}. Open MechaSpare to say yes or no.', { name: firstName(req.user.name, 'Your mechanic'), what: req.body.label }),
     url: `/track/${job._id}`, tag: `extra-${job._id}`
   });
   return res.status(201).json({ extras: job.extras });
@@ -84,7 +85,8 @@ router.post('/jobs/:id/extras/:extraId/answer', verifyToken, authorize('customer
   if (!job) return res.status(409).json({ message: 'This extra cost is no longer waiting for an answer' });
   tellBoth(req, job);
   push.toMechanic(job.mechanic, {
-    title: approve ? `Approved: ${pkr(extra.amount)}` : 'The customer said no', body: approve ? `${extra.label}. The new total is ${pkr(job.pricing.finalPrice)}.` : `Don’t do this work: ${extra.label}. The price stays ${pkr(job.pricing.finalPrice)}.`,
+    title: approve ? say('Approved: {price}', { price: pkr(extra.amount) }) : say('The customer said no'),
+    body: say(approve ? '{what}. The new total is {price}.' : 'Don’t do this work: {what}. The price stays {price}.', { what: extra.label, price: pkr(job.pricing.finalPrice) }),
     url: `/mechanic/job/${job._id}`, tag: `extra-${job._id}`
   });
   return res.json({ extras: job.extras, finalPrice: job.pricing.finalPrice });
@@ -116,7 +118,7 @@ router.post('/jobs/:id/guarantee', verifyToken, authorize('customer'), [
   if (!saved) return res.status(400).json({ message: 'You already asked for a free repair of this job' });
   if (!mechanic) await rules.toAdmin(saved, 'The mechanic no longer works with MechaSpare.');
   else {
-    push.toMechanic(mechanic._id, { title: 'Free repair needed', body: `A problem you fixed is back: ${job.issue}. Answer within 48 hours.`, url: '/mechanic/jobs', tag: `guarantee-${job._id}` });
+    push.toMechanic(mechanic._id, { title: say('Free repair needed'), body: say('A problem you fixed is back: {issue}. Answer within 48 hours.', { issue: sayIssue(job.issue, 'Job') }), url: '/mechanic/jobs', tag: `guarantee-${job._id}` });
   }
   tellBoth(req, saved);
   return res.status(201).json({ guarantee: saved.guarantee });
@@ -154,7 +156,7 @@ router.post('/guarantees/:id/start', verifyToken, authorize('mechanic'), [id], v
   }
   await ServiceRequest.updateOne({ _id: first._id }, { $set: { 'guarantee.claim.visit': visit._id } });
   tellBoth(req, first);
-  push.toUser(first.customer, { title: 'Your free repair is booked', body: `${(req.user.name || 'Your mechanic').split(' ')[0]} is getting ready to come back.`, url: `/track/${visit._id}`, tag: `guarantee-${first._id}` });
+  push.toUser(first.customer, { title: say('Your free repair is booked'), body: say('{name} is getting ready to come back.', { name: firstName(req.user.name, 'Your mechanic') }), url: `/track/${visit._id}`, tag: `guarantee-${first._id}` });
   return res.status(201).json({ job: visit });
 }));
 
@@ -190,7 +192,7 @@ router.post('/jobs/:id/fake', verifyToken, authorize('mechanic'), [id, body('not
   if (!saved) return res.status(409).json({ message: 'This job has already changed' });
   const paused = await rules.afterFakeReport(job.customer);
   tellBoth(req, saved);
-  push.toUser(job.customer, { title: 'Your mechanic couldn’t find you', body: 'They waited at the pin, then cancelled the job. If you were there, contact us from the Help page.', url: `/track/${job._id}`, tag: `job-${job._id}` });
+  push.toUser(job.customer, { title: say('Your mechanic couldn’t find you'), body: say('They waited at the pin, then cancelled the job. If you were there, contact us from the Help page.'), url: `/track/${job._id}`, tag: `job-${job._id}` });
   notifyAdmins({
     title: 'Possible fake request', body: `${req.user.name} waited and nobody was at the car: ${job.issue}.`, url: '/admin/problems', tag: `fake-${job._id}`, button: 'Decide',
     footnote: paused ? 'Two mechanics have now reported this customer, so they can’t book for 7 days unless you end it.' : undefined
@@ -221,8 +223,8 @@ router.put('/fake-reports/:id', verifyToken, authorize('admin'), [id, body('fake
     await User.updateOne({ _id: job.customer, 'bookingPause.reason': 'fake' }, { $set: { 'bookingPause.until': null } });
   }
   push.toUser(job.customer, fake
-    ? { title: 'You can’t book for 30 days', body: 'Our team checked a report that nobody was at the car. Contact us from the Help page if this is wrong.', url: '/support', tag: 'pause' }
-    : { title: 'The report about you was cleared', body: 'You can book a mechanic as usual.', url: '/request-service', tag: 'pause' });
+    ? { title: say('You can’t book for 30 days'), body: say('Our team checked a report that nobody was at the car. Contact us from the Help page if this is wrong.'), url: '/support', tag: 'pause' }
+    : { title: say('The report about you was cleared'), body: say('You can book a mechanic as usual.'), url: '/request-service', tag: 'pause' });
   return res.json({ message: fake ? 'The customer can’t book for 30 days' : 'Report cleared' });
 }));
 
@@ -243,7 +245,7 @@ router.get('/pauses', verifyToken, authorize('admin'), asyncHandler(async (req, 
 router.delete('/pauses/:id', verifyToken, authorize('admin'), [id], validate, asyncHandler(async (req, res) => {
   const user = await User.findOneAndUpdate({ _id: req.params.id, 'bookingPause.until': { $gt: new Date() } }, { $set: { bookingPause: { until: null, forgivenAt: new Date() } } });
   if (!user) return res.status(404).json({ message: 'This account isn’t paused' });
-  push.toUser(user._id, { title: 'Your account is active again', body: user.role === 'mechanic' ? 'You can take jobs again.' : 'You can book a mechanic again.', url: user.role === 'mechanic' ? '/mechanic/jobs' : '/request-service', tag: 'pause' });
+  push.toUser(user._id, { title: say('Your account is active again'), body: user.role === 'mechanic' ? say('You can take jobs again.') : say('You can book a mechanic again.'), url: user.role === 'mechanic' ? '/mechanic/jobs' : '/request-service', tag: 'pause' });
   return res.json({ message: 'Pause ended' });
 }));
 

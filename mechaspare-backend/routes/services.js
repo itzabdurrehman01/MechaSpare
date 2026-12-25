@@ -1,5 +1,6 @@
 const express = require('express');
 const push = require('../services/pushService');
+const { say, sayIssue } = require('../utils/messages');
 const { requirePhoneVerified } = require('../middleware/requirePhone');
 
 const pkr = (n) => `PKR ${Number(n || 0).toLocaleString('en-US')}`;
@@ -514,8 +515,8 @@ router.post('/:serviceId/offers/:offerId/accept', verifyToken, authorize('custom
     io.to(`service-${job._id}`).emit('service-status-updated', { serviceRequestId: job._id, status: 'accepted', timestamp: new Date() });
   }
   push.toMechanic(mechanic._id, {
-    title: `You got the job: ${pkr(bid.price)}`,
-    body: `${job.issue || 'A customer'} at ${job.location?.address || 'the pinned location'}. Head over when you're ready.`,
+    title: say('You got the job: {price}', { price: pkr(bid.price) }),
+    body: say('{issue} at {place}. Head over when you’re ready.', { issue: sayIssue(job.issue, 'A customer'), place: job.location?.address || say('the pinned location') }),
     url: '/mechanic/jobs',
     tag: `job-${job._id}`
   });
@@ -592,15 +593,15 @@ router.put('/:serviceId/cancel', [
   }
   if (serviceRequest.mechanic && !access.isAssignedMechanic) {
     push.toMechanic(serviceRequest.mechanic, {
-      title: 'Job cancelled',
-      body: `The customer cancelled: ${serviceRequest.issue || 'their request'}.`,
+      title: say('Job cancelled'),
+      body: say('The customer cancelled: {issue}.', { issue: sayIssue(serviceRequest.issue, 'their request') }),
       url: '/mechanic/jobs',
       tag: `job-${serviceRequest._id}`
     });
   } else if (access.isAssignedMechanic) {
     push.toUser(serviceRequest.customer, {
-      title: 'Your mechanic cancelled',
-      body: 'Request again to get new offers from mechanics nearby.',
+      title: say('Your mechanic cancelled'),
+      body: say('Request again to get new offers from mechanics nearby.'),
       url: '/request-service',
       tag: `job-${serviceRequest._id}`
     });

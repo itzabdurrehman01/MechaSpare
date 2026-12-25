@@ -19,6 +19,7 @@ const storage = require('../services/storage');
 const { stockAdded } = require('../utils/stockAlerts');
 const downloadLimiter = rateLimit({ windowMs: 60 * 60_000, max: 10, standardHeaders: true, legacyHeaders: false, message: { message: 'Too many downloads. Please try again later.' } });
 const push = require('../services/pushService');
+const { say, languageOf } = require('../utils/messages');
 const mailer = require('../services/mailer');
 const { balanceFor } = require('../utils/payouts');
 const { setRole } = require('../utils/mechanicRole');
@@ -312,7 +313,7 @@ router.put('/mechanics/:id/verify', [
       isVerified: status === 'approved'
     },
     { returnDocument: 'after' }
-  ).populate('user', 'name email phone');
+  ).populate('user', 'name email phone preferences.language');
 
   if (!mechanic) {
     return res.status(404).json({ message: 'Mechanic not found' });
@@ -327,21 +328,21 @@ router.put('/mechanics/:id/verify', [
     // Not awaited: a slow email service shouldn't hold up the admin.
     mailer.sendQuietly({
       to: mechanic.user.email,
-      subject: approved ? 'You’re approved as a MechaSpare mechanic' : removed ? 'Your MechaSpare mechanic account has been stopped' : 'Your mechanic application needs changes',
-      html: mailer.template({
-        heading: approved ? 'You’re approved' : removed ? 'Your mechanic account has been stopped' : 'Your application needs changes',
+      ...mailer.letter(languageOf(mechanic.user), {
+        subject: approved ? say('You’re approved as a MechaSpare mechanic') : removed ? say('Your MechaSpare mechanic account has been stopped') : say('Your mechanic application needs changes'),
+        heading: approved ? say('You’re approved') : removed ? say('Your mechanic account has been stopped') : say('Your application needs changes'),
         greeting: mechanic.user.name,
         lines: approved
-          ? ['Our team has checked your details. Your account is now a mechanic account: go online and requests near you will arrive.']
-          : [`${removed ? 'You can’t take jobs any more. Your account is now a customer account.' : 'Our team couldn’t approve your application yet.'} ${reason ? `The reason: ${reason}` : ''}`.trim(), 'You can correct it and send it again.'],
-        button: approved ? { label: 'Open the mechanic portal', path: '/mechanic/dashboard' } : { label: 'Fix my application', path: '/become-a-mechanic' }
+          ? [say('Our team has checked your details. Your account is now a mechanic account: go online and requests near you will arrive.')]
+          : [[removed ? say('You can’t take jobs any more. Your account is now a customer account.') : say('Our team couldn’t approve your application yet.'), reason && say('The reason: {reason}', { reason })], say('You can correct it and send it again.')],
+        button: approved ? { label: say('Open the mechanic portal'), path: '/mechanic/dashboard' } : { label: say('Fix my application'), path: '/become-a-mechanic' }
       })
     });
   }
 
   require('../services/pushService').toUser(mechanic.user?._id, status === 'approved'
-    ? { title: 'You’re approved', body: 'Go online to start getting requests near you.', url: '/mechanic/dashboard', tag: 'verification' }
-    : { title: application.verificationStatus === 'approved' ? 'Your mechanic account has been stopped' : 'Your application needs changes', body: reason || 'Check your documents and try again.', url: '/become-a-mechanic', tag: 'verification' });
+    ? { title: say('You’re approved'), body: say('Go online to start getting requests near you.'), url: '/mechanic/dashboard', tag: 'verification' }
+    : { title: application.verificationStatus === 'approved' ? say('Your mechanic account has been stopped') : say('Your application needs changes'), body: reason || say('Check your documents and try again.'), url: '/become-a-mechanic', tag: 'verification' });
 
   // Update Elasticsearch index
   await elasticsearchService.indexMechanic(mechanic);
@@ -461,13 +462,13 @@ router.put('/orders/:id/status', [
 
   const ref = `#${String(order._id).slice(-6).toUpperCase()}`;
   const orderNote = {
-    processing: { title: `Order ${ref} is being packed`, body: 'We’re getting your parts ready to ship.' },
-    shipped: { title: `Order ${ref} is on its way`, body: order.paymentStatus === 'paid' ? 'Your parts have shipped. It’s already paid.' : 'Your parts have shipped. Pay cash when they arrive.' },
-    delivered: { title: `Order ${ref} delivered`, body: 'Your parts have arrived. Thanks for shopping with MechaSpare.' },
-    cancelled: { title: `Order ${ref} cancelled`, body: 'Your order was cancelled. Contact support if this is unexpected.' }
+    processing: { title: say('Order {ref} is being packed', { ref }), body: say('We’re getting your parts ready to ship.') },
+    shipped: { title: say('Order {ref} is on its way', { ref }), body: order.paymentStatus === 'paid' ? say('Your parts have shipped. It’s already paid.') : say('Your parts have shipped. Pay cash when they arrive.') },
+    delivered: { title: say('Order {ref} delivered', { ref }), body: say('Your parts have arrived. Thanks for shopping with MechaSpare.') },
+    cancelled: { title: say('Order {ref} cancelled', { ref }), body: say('Your order was cancelled. Contact support if this is unexpected.') }
   }[status];
   if (status === 'delivered' && order.fitting?.price && !order.fitting.serviceRequest) {
-    orderNote.body = 'Your parts have arrived. Open your orders and tap “Send my mechanic” when you’re ready to have them fitted.';
+    orderNote.body = say('Your parts have arrived. Open your orders and tap “Send my mechanic” when you’re ready to have them fitted.');
   }
   if (orderNote) push.toUser(order.user, { ...orderNote, url: '/history?tab=orders', tag: `order-${order._id}` });
 

@@ -3,6 +3,7 @@
 // Rules for when a job doesn't go to plan: the start code, late cancellations
 // (and the pause that follows several), and the repair guarantee.
 const crypto = require('crypto');
+const { say } = require('./messages');
 const ServiceRequest = require('../models/ServiceRequest');
 const Settings = require('../models/Settings');
 const User = require('../models/User');
@@ -172,7 +173,7 @@ const toAdmin = async (job, why) => {
     details: `Repair guarantee. ${why} The customer said: ${job.guarantee.claim.details}`.slice(0, 2000)
   });
   require('../services/pushService').toUser(job.customer, {
-    title: 'We’re looking into your free repair', body: 'Your mechanic can’t come, so our team will decide what happens next and tell you.',
+    title: say('We’re looking into your free repair'), body: say('Your mechanic can’t come, so our team will decide what happens next and tell you.'),
     url: `/track/${job._id}`, tag: `guarantee-${job._id}`
   });
 };

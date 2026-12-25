@@ -7,6 +7,8 @@ const { verifyToken } = require('../middleware/auth');
 const { validate, asyncHandler } = require('../middleware/errorHandler');
 const push = require('../services/pushService');
 
+const { say } = require('../utils/messages');
+
 const router = express.Router();
 
 // @route   GET /api/push/config
@@ -44,8 +46,8 @@ router.post('/unsubscribe', verifyToken, [
 // @desc    Send a test notification to every device of the signed-in user
 router.post('/test', verifyToken, asyncHandler(async (req, res) => {
   const delivered = await push.notifyUser(req.user._id, {
-    title: 'Notifications are working',
-    body: 'You’ll hear from MechaSpare here about offers, your mechanic and your orders.',
+    title: say('Notifications are working'),
+    body: say('You’ll hear from MechaSpare here about offers, your mechanic and your orders.'),
     url: '/settings',
     tag: 'test'
   });

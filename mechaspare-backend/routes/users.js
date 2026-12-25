@@ -3,6 +3,7 @@ const { body } = require('express-validator');
 const { verifyToken, authorize } = require('../middleware/auth');
 const { validate, asyncHandler } = require('../middleware/errorHandler');
 const User = require('../models/User');
+const { LANGUAGES } = require('../utils/messages');
 
 const router = express.Router();
 
@@ -64,7 +65,7 @@ router.put('/profile', updateProfileValidation, validate, verifyToken, asyncHand
   }
   if (preferences) {
     updateData.preferences = {
-      ...req.user.preferences,
+      ...req.user.toObject().preferences,
       ...preferences
     };
   }
@@ -79,6 +80,14 @@ router.put('/profile', updateProfileValidation, validate, verifyToken, asyncHand
     message: 'Profile updated successfully',
     user
   });
+}));
+
+// @route   PUT /api/users/language  { language }
+// @desc    The language of this person's notifications and emails
+// @access  Private
+router.put('/language', verifyToken, [body('language').isIn(LANGUAGES)], validate, asyncHandler(async (req, res) => {
+  await User.updateOne({ _id: req.user._id }, { $set: { 'preferences.language': req.body.language } });
+  res.json({ language: req.body.language });
 }));
 
 // @route   PUT /api/users/location

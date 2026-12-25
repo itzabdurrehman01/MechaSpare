@@ -3,6 +3,7 @@
 const PartReturn = require('../models/PartReturn');
 const ServiceRequest = require('../models/ServiceRequest');
 const User = require('../models/User');
+const { say, languageOf } = require('./messages');
 
 const DAY = 24 * 3600_000;
 const refOf = (id) => `#${String(id).slice(-6).toUpperCase()}`;
@@ -49,19 +50,19 @@ const withReturns = async (orders, returnDays) => {
 };
 
 const TOLD = {
-  approved: (r) => ({ title: `Return accepted for order ${refOf(r.order)}`, lines: ['You can send the parts back.', r.instructions] }),
-  refused: (r) => ({ title: `Return not accepted for order ${refOf(r.order)}`, lines: [r.note, 'If you think this is wrong, reply to us from the Help page.'] }),
-  refunded: (r) => ({ title: `Refund for order ${refOf(r.order)}`, lines: [`We received your parts and refunded ${pkr(r.refund.amount)}${r.refund.method === 'credit' ? ' as MechaSpare credit' : ' to the way you paid'}.`, r.note].filter(Boolean) })
+  approved: (r) => ({ title: say('Return accepted for order {ref}', { ref: refOf(r.order) }), lines: [say('You can send the parts back.'), r.instructions] }),
+  refused: (r) => ({ title: say('Return not accepted for order {ref}', { ref: refOf(r.order) }), lines: [r.note, say('If you think this is wrong, reply to us from the Help page.')] }),
+  refunded: (r) => ({ title: say('Refund for order {ref}', { ref: refOf(r.order) }), lines: [say(r.refund.method === 'credit' ? 'We received your parts and refunded {price} as MechaSpare credit.' : 'We received your parts and refunded {price} to the way you paid.', { price: pkr(r.refund.amount) }), r.note] })
 };
 
 const tellCustomer = async (doc) => {
   const mailer = require('../services/mailer');
   const { title, lines } = TOLD[doc.status](doc);
   const path = '/history?tab=orders';
-  require('../services/pushService').toUser(doc.user, { title, body: lines.join(' ').slice(0, 180), url: path, tag: `return-${doc._id}` });
-  const customer = await User.findById(doc.user).select('name email').lean();
+  require('../services/pushService').toUser(doc.user, { title, body: lines, url: path, tag: `return-${doc._id}` });
+  const customer = await User.findById(doc.user).select('name email preferences.language').lean();
   if (customer?.email) {
-    await mailer.sendQuietly({ to: customer.email, subject: title, html: mailer.template({ heading: title, greeting: customer.name, lines, button: { label: 'See your order', path } }) });
+    await mailer.sendQuietly({ to: customer.email, ...mailer.letter(languageOf(customer), { heading: title, greeting: customer.name, lines, button: { label: say('See your order'), path } }) });
   }
 };
 

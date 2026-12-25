@@ -3,6 +3,7 @@
 
 const ServiceRequest = require('../models/ServiceRequest');
 const Mechanic = require('../models/Mechanic');
+const { say, sayIssue } = require('./messages');
 
 const remindUpcoming = async () => {
   const push = require('../services/pushService');
@@ -16,10 +17,10 @@ const remindUpcoming = async () => {
   for (const job of due) {
     const claimed = await ServiceRequest.updateOne({ _id: job._id, scheduleReminderSent: { $ne: true } }, { $set: { scheduleReminderSent: true } });
     if (!claimed.modifiedCount) continue;
-    const mins = Math.max(1, Math.round((job.scheduleDate.getTime() - now) / 60_000));
-    push.toUser(job.customer, { title: `Your mechanic is booked in ${mins} min`, body: 'They’ll set off soon. You can track them on the map.', url: `/track/${job._id}`, tag: `job-${job._id}` });
+    const min = Math.max(1, Math.round((job.scheduleDate.getTime() - now) / 60_000));
+    push.toUser(job.customer, { title: say('Your mechanic is booked in {min} min', { min }), body: say('They’ll set off soon. You can track them on the map.'), url: `/track/${job._id}`, tag: `job-${job._id}` });
     const m = await Mechanic.findById(job.mechanic).select('user').lean();
-    if (m) push.toUser(m.user, { title: `Booked job in ${mins} min`, body: `${job.issue || 'Job'} at ${job.location?.address || 'the pinned location'}. Time to head over.`, url: '/mechanic/jobs', tag: `job-${job._id}` });
+    if (m) push.toUser(m.user, { title: say('Booked job in {min} min', { min }), body: say('{issue} at {place}. Time to head over.', { issue: sayIssue(job.issue, 'Job'), place: job.location?.address || say('the pinned location') }), url: '/mechanic/jobs', tag: `job-${job._id}` });
   }
   return due.length;
 };

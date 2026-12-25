@@ -9,6 +9,8 @@ const ServiceRequest = require('../models/ServiceRequest');
 const Order = require('../models/Order');
 const { refund } = require('../utils/refunds');
 
+const { say } = require('../utils/messages');
+
 const router = express.Router();
 
 // @route   POST /api/disputes  { kind, ref, reason, details }
@@ -81,8 +83,8 @@ router.put('/:id/resolve', verifyToken, authorize('admin'), [
   await dispute.save();
 
   require('../services/pushService').toUser(dispute.customer, {
-    title: req.body.status === 'resolved' ? 'Your report was resolved' : 'Update on your report',
-    body: `${req.body.resolution}${dispute.refund?.amount ? ` Refund: PKR ${dispute.refund.amount.toLocaleString('en-US')}${method === 'credit' ? ' as MechaSpare credit' : ''}.` : ''}`.slice(0, 180),
+    title: req.body.status === 'resolved' ? say('Your report was resolved') : say('Update on your report'),
+    body: [req.body.resolution, dispute.refund?.amount && say(method === 'credit' ? 'Refund: {price} as MechaSpare credit.' : 'Refund: {price}.', { price: `PKR ${dispute.refund.amount.toLocaleString('en-US')}` })],
     url: dispute.kind === 'service' ? `/track/${dispute.ref}` : '/history?tab=orders',
     tag: `dispute-${dispute._id}`
   });

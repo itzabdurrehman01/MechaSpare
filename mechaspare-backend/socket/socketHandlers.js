@@ -2,6 +2,7 @@ const jwt = require('jsonwebtoken');
 const User = require('../models/User');
 const Mechanic = require('../models/Mechanic');
 const ServiceRequest = require('../models/ServiceRequest');
+const { say, firstName } = require('../utils/messages');
 
 const sameId = (a, b) => a != null && b != null && String(a) === String(b);
 
@@ -71,7 +72,7 @@ const notifyChatRecipient = async (io, serviceId, sender, text) => {
   const senderDoc = await User.findById(sender.id).select('name').lean();
   const push = require('../services/pushService');
   push.toUser(recipientUserId, {
-    title: `Message from ${(senderDoc?.name || (fromCustomer ? 'your customer' : 'your mechanic')).split(' ')[0]}`,
+    title: say('Message from {name}', { name: firstName(senderDoc?.name, fromCustomer ? 'your customer' : 'your mechanic') }),
     body: text.length > 140 ? `${text.slice(0, 137)}…` : text,
     url: fromCustomer ? '/mechanic/jobs' : `/track/${serviceId}`,
     tag: `chat-${serviceId}`
@@ -217,8 +218,8 @@ const registerSocketHandlers = (io, logger) => {
           const callerDoc = await User.findById(user.id).select('name').lean();
           const otherUser = sameId(svc.customer, user.id) ? (await Mechanic.findById(svc.mechanic).select('user').lean())?.user : svc.customer;
           require('../services/pushService').toUser(otherUser, {
-            title: `${(callerDoc?.name || 'Someone').split(' ')[0]} is calling you`,
-            body: 'Open MechaSpare to answer.',
+            title: say('{name} is calling you', { name: firstName(callerDoc?.name, 'Someone') }),
+            body: say('Open MechaSpare to answer.'),
             url: sameId(svc.customer, user.id) ? `/mechanic/job/${serviceId}` : `/track/${serviceId}`,
             tag: `call-${serviceId}`
           });

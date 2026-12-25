@@ -9,19 +9,19 @@ const Payout = require('../models/Payout');
 const { balanceFor } = require('../utils/payouts');
 const push = require('../services/pushService');
 const mailer = require('../services/mailer');
+const { say, languageOf } = require('../utils/messages');
 
 const router = express.Router();
 router.use(verifyToken);
 const pkr = (n) => `PKR ${Number(n).toLocaleString('en-US')}`;
 
-const tellMechanic = async (payout, { title, text }) => {
-  const mechanic = await Mechanic.findById(payout.mechanic).populate('user', 'name email').lean();
+const tellMechanic = async (payout, { title, lines }) => {
+  const mechanic = await Mechanic.findById(payout.mechanic).populate('user', 'name email preferences.language').lean();
   if (!mechanic?.user) return;
-  push.toUser(mechanic.user._id, { title, body: text, url: '/mechanic/payouts', tag: `payout-${payout._id}` });
+  push.toUser(mechanic.user._id, { title, body: lines, url: '/mechanic/payouts', tag: `payout-${payout._id}` });
   mailer.sendQuietly({
     to: mechanic.user.email,
-    subject: title,
-    html: mailer.template({ heading: title, greeting: mechanic.user.name, lines: [text], button: { label: 'See your payouts', path: '/mechanic/payouts' } })
+    ...mailer.letter(languageOf(mechanic.user), { heading: title, greeting: mechanic.user.name, lines: [lines], button: { label: say('See your payouts'), path: '/mechanic/payouts' } })
   });
 };
 
@@ -89,7 +89,7 @@ router.put('/:id/paid', authorize('admin'), [
     { returnDocument: 'after' }
   );
   if (!done) return res.status(404).json({ message: 'That request was already dealt with.' });
-  await tellMechanic(done, { title: `${pkr(done.amount)} is on its way`, text: `We sent ${pkr(done.amount)} to your ${done.bank.bankName} account. Reference: ${done.reference}.` });
+  await tellMechanic(done, { title: say('{price} is on its way', { price: pkr(done.amount) }), lines: [say('We sent {price} to your {bank} account. Reference: {reference}.', { price: pkr(done.amount), bank: done.bank.bankName, reference: done.reference })] });
   return res.json({ payout: done });
 }));
 
@@ -104,7 +104,7 @@ router.put('/:id/reject', authorize('admin'), [
     { returnDocument: 'after' }
   );
   if (!done) return res.status(404).json({ message: 'That request was already dealt with.' });
-  await tellMechanic(done, { title: 'Your payout request needs a change', text: `${done.note} The money is still in your balance, so you can ask again.` });
+  await tellMechanic(done, { title: say('Your payout request needs a change'), lines: [done.note, say('The money is still in your balance, so you can ask again.')] });
   return res.json({ payout: done });
 }));
 

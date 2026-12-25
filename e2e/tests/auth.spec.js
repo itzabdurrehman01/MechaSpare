@@ -1,5 +1,5 @@
 const { test, expect } = require('@playwright/test');
-const { api } = require('./helpers');
+const { api, signInAs } = require('./helpers');
 
 test.describe('accounts', () => {
   test('sign up, then confirm the phone with a texted code', async ({ page }) => {
@@ -60,4 +60,14 @@ test.describe('accounts', () => {
   test('the API refuses requests without signing in', async () => {
     expect((await api('GET', '/services/active')).status).toBe(401);
   });
+});
+
+test('switching to Urdu also switches the language of notifications and emails', async ({ page }) => {
+  const { token } = await signInAs(page, 'customer');
+  const language = async () => (await api('GET', '/auth/me', token)).data.user.preferences.language;
+  await page.goto('/support');
+  await page.getByRole('button', { name: /Urdu/ }).first().click();
+  await expect.poll(language).toBe('ur');
+  await page.getByRole('button', { name: /English/ }).first().click();
+  await expect.poll(language).toBe('en');
 });

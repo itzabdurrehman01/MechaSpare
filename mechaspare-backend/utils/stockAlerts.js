@@ -4,6 +4,7 @@ const StockAlert = require('../models/StockAlert');
 const SparePart = require('../models/SparePart');
 const User = require('../models/User');
 const mailer = require('../services/mailer');
+const { say, languageOf } = require('./messages');
 
 const tell = async (alert, part, user) => {
   // Whoever removes the request sends the message, so two servers never both do.
@@ -11,18 +12,17 @@ const tell = async (alert, part, user) => {
   const price = `PKR ${part.price.toLocaleString('en-US')}`;
   const path = `/spare-parts/${part._id}`;
   require('../services/pushService').toUser(user._id, {
-    title: `Back in stock: ${part.name}`, body: `${price}. ${part.stock <= 5 ? `Only ${part.stock} left.` : 'Order it before it goes.'}`, url: path, tag: `stock-${part._id}`
+    title: say('Back in stock: {part}', { part: part.name }), body: say(part.stock <= 5 ? '{price}. Only {n} left.' : '{price}. Order it before it goes.', { price, n: part.stock }), url: path, tag: `stock-${part._id}`
   });
   if (user.email) {
     await mailer.sendQuietly({
       to: user.email,
-      subject: `${part.name} is back in stock`,
-      html: mailer.template({
-        heading: `${part.name} is back in stock`,
+      ...mailer.letter(languageOf(user), {
+        heading: say('{part} is back in stock', { part: part.name }),
         greeting: user.name,
-        lines: ['You asked us to tell you when you could buy it again.', `It costs ${price}, and there ${part.stock === 1 ? 'is 1' : `are ${part.stock}`} in stock.`],
-        button: { label: 'See the part', path },
-        footnote: 'This is the only email you’ll get about this part, unless you ask again.'
+        lines: [say('You asked us to tell you when you could buy it again.'), say(part.stock === 1 ? 'It costs {price}, and there is 1 in stock.' : 'It costs {price}, and there are {n} in stock.', { price, n: part.stock })],
+        button: { label: say('See the part'), path },
+        footnote: say('This is the only email you’ll get about this part, unless you ask again.')
       })
     });
   }
@@ -37,7 +37,7 @@ const sendDue = async (partIds) => {
   let told = 0;
   for (const part of parts) {
     const alerts = await StockAlert.find({ part: part._id }).sort({ createdAt: 1 }).limit(200).lean();
-    const users = new Map((await User.find({ _id: { $in: alerts.map((a) => a.user) } }).select('name email').lean()).map((u) => [String(u._id), u]));
+    const users = new Map((await User.find({ _id: { $in: alerts.map((a) => a.user) } }).select('name email preferences.language').lean()).map((u) => [String(u._id), u]));
     for (const a of alerts) if (await tell(a, part, users.get(String(a.user)))) told += 1;
   }
   return told;

@@ -1,5 +1,6 @@
 const express = require('express');
 const push = require('../services/pushService');
+const { say, firstName } = require('../utils/messages');
 const { requirePhoneVerified } = require('../middleware/requirePhone');
 
 const pkr = (n) => `PKR ${Number(n || 0).toLocaleString('en-US')}`;
@@ -289,7 +290,7 @@ router.post('/jobs/:jobId/bid', [
       broadcastJob(live, taken, 'job-removed').catch(() => {});
     }
     push.toUser(job.customer, {
-      title: 'Your mechanic is booked', body: `${(req.user.name || 'Your mechanic').split(' ')[0]} took the job for ${pkr(price)}. Watch them come to you on the map.`,
+      title: say('Your mechanic is booked'), body: say('{name} took the job for {price}. Watch them come to you on the map.', { name: firstName(req.user.name, 'Your mechanic'), price: pkr(price) }),
       url: `/track/${job._id}`, tag: `offers-${job._id}`
     });
     return res.json({ message: 'The job is yours', booked: true, job: taken });
@@ -322,8 +323,8 @@ router.post('/jobs/:jobId/bid', [
     io.to(`service-${job._id}`).emit('new-offer', { serviceRequestId: job._id, offer });
   }
   push.toUser(job.customer, {
-    title: `New offer: ${pkr(price)}`,
-    body: `${offer.mechanic.name} can be with you${offer.eta ? ` in about ${offer.eta} min` : ' soon'}. Open MechaSpare to accept.`,
+    title: say('New offer: {price}', { price: pkr(price) }),
+    body: say(offer.eta ? '{name} can be with you in about {min} min. Open MechaSpare to accept.' : '{name} can be with you soon. Open MechaSpare to accept.', { name: offer.mechanic.name, min: offer.eta }),
     url: '/request-service',
     tag: `offers-${job._id}`
   });
@@ -465,8 +466,8 @@ router.put('/jobs/:jobId/counter-offer', [
     io.to(`user-${job.customer}`).emit('counter-offer', { serviceRequestId: job._id, price: req.body.amount });
   }
   push.toUser(job.customer, {
-    title: `Counter-offer: ${pkr(req.body.amount)}`,
-    body: `${req.user.name || 'A mechanic'} offered a different price for your job.`,
+    title: say('Counter-offer: {price}', { price: pkr(req.body.amount) }),
+    body: say('{name} offered a different price for your job.', { name: req.user.name || say('A mechanic') }),
     url: '/request-service',
     tag: `offers-${job._id}`
   });
@@ -521,13 +522,13 @@ router.put('/jobs/:jobId/status', [
   if (io) {
     io.to(`user-${job.customer}`).emit('service-status-updated', { serviceRequestId: job._id, status, timestamp: new Date() });
   }
-  const who = (req.user.name || 'Your mechanic').split(' ')[0];
+  const name = firstName(req.user.name, 'Your mechanic');
   const statusNote = {
-    on_the_way: { title: `${who} is on the way`, body: 'Watch them come to you on the map.' },
-    arrived: { title: `${who} has arrived`, body: status === 'arrived' ? `Give them your start code: ${await rules.startCodeOf(job._id)}.` : '' },
-    in_progress: { title: 'Work has started', body: `${who} is working on your car.` },
-    completed: { title: 'Job done', body: job.pricing?.finalPrice > 0 ? `Pay ${pkr(job.pricing.finalPrice)} to finish, then rate ${who}.` : 'There is nothing to pay.' },
-    cancelled: { title: 'Your job was cancelled', body: `${who} can't make it. Request again to get new offers.` }
+    on_the_way: { title: say('{name} is on the way', { name }), body: say('Watch them come to you on the map.') },
+    arrived: { title: say('{name} has arrived', { name }), body: status === 'arrived' ? say('Give them your start code: {code}.', { code: await rules.startCodeOf(job._id) }) : '' },
+    in_progress: { title: say('Work has started'), body: say('{name} is working on your car.', { name }) },
+    completed: { title: say('Job done'), body: job.pricing?.finalPrice > 0 ? say('Pay {price} to finish, then rate {name}.', { price: pkr(job.pricing.finalPrice), name }) : say('There is nothing to pay.') },
+    cancelled: { title: say('Your job was cancelled'), body: say("{name} can't make it. Request again to get new offers.", { name }) }
   }[status];
   if (statusNote) push.toUser(job.customer, { ...statusNote, url: `/track/${job._id}`, tag: `job-${job._id}` });
 

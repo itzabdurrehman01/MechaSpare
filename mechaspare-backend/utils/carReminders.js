@@ -7,6 +7,8 @@ const USUAL_KM_A_DAY = 1000 / 30; // until two readings show how much this car i
 const TWO_YEARS = 730;
 
 /** Kilometres a day, from the first and last reading when they're at least two weeks apart. */
+const { say } = require('./messages');
+
 const kmPerDay = (readings) => {
   const [first, last] = [readings[0], readings[readings.length - 1]];
   const days = (new Date(last.at) - new Date(first.at)) / DAY;
@@ -26,7 +28,7 @@ const sendDue = async () => {
   for (const r of due) {
     const claimed = await Reminder.updateOne({ _id: r._id, sentAt: null }, { $set: { sentAt: new Date() } });
     if (!claimed.modifiedCount) continue;
-    push.toUser(r.user, { title: `${r.title}: ${r.vehicle}`, body: r.dueKm ? `Your car should be close to ${r.dueKm.toLocaleString('en-US')} km. Check the meter, then book a mechanic to come to you.` : 'Book a mechanic to come to you, or shop the parts.', url: '/garage', tag: `reminder-${r._id}` });
+    push.toUser(r.user, { title: say('{label}: {notes}', { label: say(r.title), notes: r.vehicle }), body: r.dueKm ? say('Your car should be close to {km} km. Check the meter, then book a mechanic to come to you.', { km: r.dueKm.toLocaleString('en-US') }) : say('Book a mechanic to come to you, or shop the parts.'), url: '/garage', tag: `reminder-${r._id}` });
   }
   return due.length;
 };

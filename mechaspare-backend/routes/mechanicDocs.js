@@ -11,6 +11,9 @@ const storage = require('../services/storage');
 
 const router = express.Router();
 const TYPES = ['cnic_front', 'cnic_back', 'license', 'work_demo', 'workshop'];
+const { say } = require('../utils/messages');
+
+const LABELS = { cnic_front: say('CNIC (front)'), cnic_back: say('CNIC (back)'), license: say('Driving or trade licence'), work_demo: say('Work demo'), workshop: say('Workshop or tools photo') };
 const REQUIRED = ['cnic_front', 'cnic_back', 'license', 'work_demo'];
 const IS_VIDEO = /\.(mp4|mov|webm)$/;
 
@@ -82,8 +85,8 @@ router.put('/review/:mechanicId/:docId', verifyToken, authorize('admin'), [
   await m.save();
   if (req.body.status === 'rejected') {
     require('../services/pushService').toUser(m.user, {
-      title: 'A document needs another look',
-      body: `${doc.type.replace(/_/g, ' ')}: ${doc.note}`,
+      title: say('A document needs another look'),
+      body: say('{label}: {notes}', { label: LABELS[doc.type], notes: req.body.note || say('Please upload a clearer copy') }),
       url: m.verificationStatus === 'approved' ? '/mechanic/onboarding' : '/become-a-mechanic',
       tag: `doc-${doc._id}`
     });
