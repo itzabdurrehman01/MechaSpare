@@ -14,13 +14,14 @@ const MINUTE = 60_000;
 
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));
 
-// Every copy of the server has its own connections, and the free database turns
-// some away when many open at once. So: few of them, opened one at a time, and
-// the indexes are checked by a job instead of at every start.
-const databaseOptions = { maxPoolSize: 5, maxConnecting: 1, maxIdleTimeMS: 60_000, autoIndex: false, autoCreate: false };
+// Every copy of the server has its own connections, a paused copy keeps the ones
+// it has open, and the free database allows 500 in all. So: few of them, closed
+// soon after use, and the indexes are checked by a job instead of at every start.
+const DB_IDLE = 2_000;
+const databaseOptions = { maxPoolSize: 4, maxConnecting: 1, maxIdleTimeMS: DB_IDLE, autoIndex: false, autoCreate: false };
 
 /** Try something again a few times before giving up. */
-const retry = async (fn, times = 4) => {
+const retry = async (fn, times = 6) => {
   for (let n = 1; ; n += 1) {
     try { return await fn(); } catch (err) {
       if (n >= times) throw err;
@@ -79,10 +80,10 @@ const middleware = (dbReady, logger) => (req, res, next) => {
   waitUntil(new Promise((resolve) => {
     res.on('close', async () => {
       const wrote = !['GET', 'HEAD', 'OPTIONS'].includes(req.method) || res.statusCode >= 500;
-      const work = [wrote ? pause(AFTER_WRITE) : null];
+      const work = [pause(wrote ? AFTER_WRITE : DB_IDLE + 500)]; // at least until idle connections are closed
       if (Date.now() >= nextCheck && mongoose.connection.readyState === 1) {
         nextCheck = Date.now() + MINUTE;
-        work.push(runDueJobs(logger).then((ran) => (ran.length ? pause(AFTER_WRITE) : null)));
+        work.push(runDueJobs(logger).then((ran) => (ran.length ? pause(AFTER_WRITE) : pause(DB_IDLE + 500))));
       }
       await Promise.all(work);
       resolve();

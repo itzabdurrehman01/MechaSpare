@@ -224,7 +224,8 @@ app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 
 // Connect to MongoDB with error handling
 // Local database: `docker compose up -d` in the project root (port 27018).
-mongoose.connect(process.env.MONGODB_URI || 'mongodb://localhost:27018/mechaspare', serverless.enabled() ? serverless.databaseOptions : {})
+const connectToDatabase = () => mongoose.connect(process.env.MONGODB_URI || 'mongodb://localhost:27018/mechaspare', serverless.enabled() ? serverless.databaseOptions : {});
+(serverless.enabled() ? serverless.retry(connectToDatabase) : connectToDatabase())
 .then(async () => {
   logger.info('MongoDB connected successfully');
   if (serverless.enabled()) await serverless.retry(() => serverless.shareSockets(io));
