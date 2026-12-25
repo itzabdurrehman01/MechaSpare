@@ -93,10 +93,15 @@ const useDatabaseKeys = () => {
 let fcmAccount = null;
 let fcmToken = null; // { token, expiresAt }
 
+// Copying a key between hosts' settings pages can escape its quotes and turn the
+// \n inside the private key into real line breaks. Put both back.
+const repairJson = (text) => text.replace(/\\"/g, '"')
+  .replace(/"(?:[^"\\]|\\[\s\S])*"/g, (str) => str.replace(/\\?\r?\n/g, '\\n'));
+
 const loadJsonSetting = (value) => {
   if (!value) return null;
   const text = value.trim().startsWith('{') ? value : fs.readFileSync(path.resolve(value), 'utf8');
-  return JSON.parse(text);
+  try { return JSON.parse(text); } catch { return JSON.parse(repairJson(text)); }
 };
 
 const setupFcm = () => {
@@ -325,5 +330,6 @@ module.exports = {
   notifyUser,
   notifyMechanic,
   toUser,
-  toMechanic
+  toMechanic,
+  loadJsonSetting
 };

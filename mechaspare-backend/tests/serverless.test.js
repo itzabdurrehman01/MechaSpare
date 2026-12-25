@@ -66,6 +66,15 @@ describe('Running on Vercel', () => {
     expect(await UploadPart.countDocuments()).toBe(0);
   });
 
+  test('a Firebase key garbled while copying it between hosts still works', () => {
+    const { loadJsonSetting } = require('../services/pushService');
+    const key = { type: 'service_account', private_key: '-----BEGIN PRIVATE KEY-----\nabc\ndef\n-----END PRIVATE KEY-----\n', client_email: 'a@b.test' };
+    const good = JSON.stringify(key, null, 2);
+    const newlines = good.replace(/\\n/g, '\n');
+    expect([good, newlines, newlines.replace(/"/g, '\\"'), good.replace(/\\n/g, '\\\n').replace(/"/g, '\\"')].map(loadJsonSetting)).toEqual([key, key, key, key]);
+    expect(() => loadJsonSetting('{ nonsense')).toThrow();
+  });
+
   test('each job runs once when due, even with several servers', async () => {
     const quiet = { error: (m) => { throw new Error(m); } };
     const now = new Date();
