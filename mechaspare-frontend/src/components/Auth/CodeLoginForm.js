@@ -1,6 +1,6 @@
 // src/components/Auth/CodeLoginForm.js
 // Log in without a password: we email a one-time code, they type it here.
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import InputField from '../UI/InputField';
 import Button from '../UI/Button';
@@ -41,6 +41,14 @@ const CodeLoginForm = ({ email: typed = '', next = '/', onUsePassword }) => {
     setSent(true);
     setWait(60);
   });
+  // "Email me a code" with the email already typed: send it, don't ask for a second press.
+  const started = useRef(false);
+  useEffect(() => {
+    if (started.current || !/^\S+@\S+\.\S+$/.test(typed)) return;
+    started.current = true;
+    send();
+  }); // the ref makes it happen once
+
   const enter = () => run(async () => {
     if (!/^\d{6}$/.test(emailCode)) throw new Error('Enter the 6-digit code from the email');
     const { user } = await loginWithCode(email.trim(), emailCode, askApp ? appCode.trim() : undefined);

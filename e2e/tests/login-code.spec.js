@@ -11,8 +11,8 @@ test('log in with an emailed code, no password', async ({ page }) => {
   await page.locator('input[name="email"]').fill(email);
   await shot(page, 'otp-1');
   await page.getByRole('button', { name: 'Email me a code instead' }).click();
-  await expect(page.locator('input[name="email"]')).toHaveValue(email); // no need to type it again
-  await page.getByRole('button', { name: 'Send code' }).click();
+  // The email was already typed, so one press is enough.
+  await expect(page.getByRole('button', { name: /Send again in/ })).toBeVisible();
   const { code } = await mailTo(email, /login code/);
   await page.getByLabel('6-digit code').fill(code === '111111' ? '222222' : '111111');
   await page.locator('form').getByRole('button', { name: 'Log in' }).click();
