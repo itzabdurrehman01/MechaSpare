@@ -225,6 +225,8 @@ const ur = {
   'Where should the car go?': 'گاڑی کہاں لے جانی ہے؟',
   'Nothing found. Try the area or a landmark nearby.': 'کچھ نہیں ملا۔ علاقہ یا قریبی مشہور جگہ لکھیں۔',
   'About {km} km by road.': 'سڑک سے تقریباً {km} کلومیٹر۔',
+  'A fair starting offer is about {price}. Parts are extra.': 'شروع کے لیے مناسب پیشکش تقریباً {price} ہے۔ پرزوں کی قیمت الگ ہے۔',
+  'Pick a problem to see a fair starting offer.': 'مناسب پیشکش دیکھنے کے لیے مسئلہ منتخب کریں۔',
   'A fair price for this distance is about {price}.': 'اس فاصلے کی مناسب قیمت تقریباً {price} ہے۔',
   'Choose where the car should go to see a fair price.': 'مناسب قیمت دیکھنے کے لیے بتائیں گاڑی کہاں لے جانی ہے۔',
 

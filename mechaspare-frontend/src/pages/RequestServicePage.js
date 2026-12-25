@@ -32,17 +32,18 @@ import NotificationsCard from '../components/UI/NotificationsCard';
 import './RequestServicePage.scss';
 
 // Starting prices are suggestions only; the customer sets the final offer.
+// `like`: use the set price of the same job, so the two never disagree.
 const PROBLEMS = [
-  { id: 'battery', label: 'Battery / jump start', icon: BatteryWarning, price: 1200, type: 'emergency' },
-  { id: 'tyre', label: 'Flat tyre', icon: CircleDot, price: 800, type: 'emergency' },
-  { id: 'nostart', label: "Car won't start", icon: KeyRound, price: 1500, type: 'emergency' },
-  { id: 'overheat', label: 'Overheating', icon: Thermometer, price: 1800, type: 'repair' },
+  { id: 'battery', label: 'Battery / jump start', icon: BatteryWarning, price: 2000, like: 'jump_start', type: 'emergency' },
+  { id: 'tyre', label: 'Flat tyre', icon: CircleDot, price: 1500, like: 'tyre_change', type: 'emergency' },
+  { id: 'nostart', label: "Car won't start", icon: KeyRound, price: 2000, type: 'emergency' },
+  { id: 'overheat', label: 'Overheating', icon: Thermometer, price: 3000, type: 'repair' },
   { id: 'engine', label: 'Engine check', icon: Cog, price: 2000, type: 'diagnostic' },
-  { id: 'brakes', label: 'Brakes', icon: Disc3, price: 1500, type: 'repair' },
-  { id: 'electrical', label: 'Electrical', icon: Zap, price: 1500, type: 'repair' },
-  { id: 'fuel', label: 'Out of fuel', icon: Fuel, price: 900, type: 'emergency' },
-  { id: 'tow', label: 'Towing', icon: Truck, price: 4500, type: 'tow' },
-  { id: 'other', label: 'Something else', icon: Wrench, price: 1500, type: 'repair' },
+  { id: 'brakes', label: 'Brakes', icon: Disc3, price: 2500, type: 'repair' },
+  { id: 'electrical', label: 'Electrical', icon: Zap, price: 2000, type: 'repair' },
+  { id: 'fuel', label: 'Out of fuel', icon: Fuel, price: 2000, type: 'emergency' },
+  { id: 'tow', label: 'Towing', icon: Truck, price: 5500, type: 'tow' },
+  { id: 'other', label: 'Something else', icon: Wrench, price: 2000, type: 'repair' },
 ];
 // Common jobs with a set price. The prices come from the server.
 const FIXED_ICONS = { jump_start: BatteryCharging, tyre_change: CircleDot, oil_change: Droplets, checkup: ClipboardCheck };
@@ -99,7 +100,7 @@ const RequestServicePage = () => {
     }).catch(() => {});
   }, [fitOrderId]);
   const savedCars = useGarageStore((st) => st.vehicles);
-  const [offer, setOffer] = useState(presetProblem ? presetProblem.price : 1500);
+  const [offer, setOffer] = useState(presetProblem ? presetProblem.price : 2000);
   const [offerTouched, setOfferTouched] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
@@ -192,16 +193,24 @@ const RequestServicePage = () => {
     setResults([]);
   };
 
+  // Set prices arrive after the page opens, and can change while it's open.
+  const prices = usePrices();
+  const withSetPrice = (p) => ({ ...p, price: prices?.fixedJobs.find((j) => j.id === p.like)?.price || p.price });
+
   const chooseProblem = (p) => {
     // A set price can't be changed, and what was typed for another problem doesn't carry over from it.
     if (p.fixedJob || problem?.fixedJob || !offerTouched) { setOffer(p.price); setOfferTouched(false); }
     setProblem(p);
   };
 
-  // Set prices arrive after the page opens, and can change while it's open.
-  const prices = usePrices();
   const wantedJob = routerLocation.state?.problem;
   useEffect(() => {
+    if (problem?.like) {
+      const p = withSetPrice(problem);
+      setProblem(p);
+      if (!offerTouched) setOffer(p.price);
+      return;
+    }
     const id = problem ? problem.fixedJob : wantedJob;
     const listed = id && prices?.fixedJobs.find((j) => j.id === id);
     if (listed && (!problem || problem.price !== listed.price)) { setProblem(asProblem(listed)); setOffer(listed.price); }
@@ -473,7 +482,7 @@ const RequestServicePage = () => {
                         data-problem={p.id}
                         className={`problem ${problem?.id === p.id ? 'is-on' : ''}`}
                         aria-pressed={problem?.id === p.id}
-                        onClick={() => chooseProblem(p)}
+                        onClick={() => chooseProblem(withSetPrice(p))}
                       >
                         <span className="problem__icon"><Icon size={20} aria-hidden="true" /></span>
                         <span>{t(p.label)}</span>
@@ -552,7 +561,7 @@ const RequestServicePage = () => {
                 </div>
                 <p className="book__hint">
                   {isTow ? (towPrice ? t('A fair price for this distance is about {price}.', { price: pkr(towPrice) }) : t('Choose where the car should go to see a fair price.'))
-                    : problem ? `Most ${problem.label.toLowerCase()} jobs nearby go for about ${pkr(problem.price)}.` : 'Pick a problem to see a typical price.'}
+                    : problem ? t('A fair starting offer is about {price}. Parts are extra.', { price: pkr(problem.price) }) : t('Pick a problem to see a fair starting offer.')}
                   {' '}Mechanics can accept your price or offer their own.
                 </p>
                 </>)}
