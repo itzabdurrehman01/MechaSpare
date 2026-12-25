@@ -789,6 +789,7 @@ const urCustomer = {
   'Faisalabad': 'فیصل آباد',
   'Multan': 'ملتان',
   'Islamabad, Pakistan': 'اسلام آباد، پاکستان',
+  'Open 24 hours, every day': 'روزانہ 24 گھنٹے کھلا',
   'Every day, 8am to 10pm': 'روزانہ، صبح 8 سے رات 10 بجے تک',
   'Car won’t start': 'گاڑی اسٹارٹ نہیں ہوتی',
   'Puncture repair or spare fitted where you are.': 'آپ کی جگہ پر پنکچر یا اسٹپنی لگانا۔',
