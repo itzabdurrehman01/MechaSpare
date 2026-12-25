@@ -1,0 +1,24 @@
+name: Reminder visits
+
+# The server only does background work while someone uses it. This visits it
+# every 10 minutes, so booking reminders also go out on quiet days.
+# GitHub pauses scheduled workflows after 60 days without changes to the
+# project: switch it back on under Actions > Reminder visits.
+on:
+  schedule:
+    - cron: '3-59/10 * * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: reminder-visits
+  cancel-in-progress: true
+
+jobs:
+  visit:
+    name: Visit the server
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - run: curl --fail --silent --show-error --max-time 30 --retry 3 --retry-delay 10 --retry-all-errors https://mechaspare-api.vercel.app/api/health
