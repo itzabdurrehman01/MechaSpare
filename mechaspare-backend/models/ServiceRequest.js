@@ -33,6 +33,8 @@ const serviceRequestSchema = new mongoose.Schema({
     required: [true, 'Issue description is required'],
     maxlength: [500, 'Issue description cannot exceed 500 characters']
   },
+  // Which problem was picked on the booking page (services/areaPrices.js has the list).
+  problem: { type: String, maxlength: 20 },
   details: {
     type: String,
     maxlength: [1000, 'Details cannot exceed 1000 characters']
@@ -55,7 +57,9 @@ const serviceRequestSchema = new mongoose.Schema({
     customerOffer: { type: Number, required: true },
     mechanicPrice: Number,
     finalPrice: Number,
-    currency: { type: String, default: 'PKR' }
+    currency: { type: String, default: 'PKR' },
+    // Lowest, fair and highest price in this area when it was asked for. None = any price.
+    range: { min: Number, fair: Number, max: Number }
   },
   bids: [{
     mechanic: { type: mongoose.Schema.Types.ObjectId, ref: 'Mechanic' },

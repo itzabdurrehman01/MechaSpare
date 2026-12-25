@@ -18,6 +18,7 @@ const settingsSchema = new mongoose.Schema({
   // Used to suggest a price for a tow; the customer can offer more or less.
   towBase: { type: Number, default: 3000, min: 0 },
   towPerKm: { type: Number, default: 120, min: 0 },
+  limitPrices: { type: Boolean, default: true },                      // refuse offers outside the area's price range
   lastBackupDownloadAt: Date,
   backupReminderAt: Date,
   // Shown across the site; empty ones are hidden.

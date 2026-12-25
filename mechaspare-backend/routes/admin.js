@@ -763,6 +763,7 @@ const CONTACT_FIELDS = ['supportPhone', 'supportWhatsapp', 'supportEmail', 'supp
 
 router.put('/settings', [
   ...Object.entries(SETTING_RULES).map(([k, [min, max]]) => body(k).optional().isFloat({ min, max }).withMessage(`${k} must be between ${min} and ${max}`)),
+  body('limitPrices').optional().isBoolean({ strict: true }),
   phoneRule('supportPhone', 'phone number'),
   phoneRule('supportWhatsapp', 'WhatsApp number'),
   body('supportEmail').optional().isString().trim().if((v) => v !== '').isEmail().withMessage('Enter a valid email address'),
@@ -774,6 +775,7 @@ router.put('/settings', [
 ], validate, asyncHandler(async (req, res) => {
   const update = {};
   Object.keys(SETTING_RULES).forEach((k) => { if (req.body[k] !== undefined) update[k] = Number(req.body[k]); });
+  if (req.body.limitPrices !== undefined) update.limitPrices = req.body.limitPrices;
   CONTACT_FIELDS.forEach((k) => { if (req.body[k] !== undefined) update[k] = req.body[k]; });
   if (req.body.transferAccounts) update.transferAccounts = req.body.transferAccounts.map(({ method, title, number }) => ({ method, title, number }));
   const settings = await Settings.findOneAndUpdate({ key: 'platform' }, { $set: { ...update, updatedBy: req.user._id } }, { returnDocument: 'after', upsert: true, setDefaultsOnInsert: true }).lean();

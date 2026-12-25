@@ -26,7 +26,8 @@ const {
   ACTIVE_STATUSES
 } = require('../utils/jobDispatch');
 
-const { FIXED_JOBS, priceList, roadKm } = require('../utils/fixedJobs');
+const { FIXED_JOBS, priceList } = require('../utils/fixedJobs');
+const areaPrices = require('../services/areaPrices');
 
 const router = express.Router();
 
@@ -69,6 +70,7 @@ const serviceRequestValidation = [
   body('images').optional().isArray({ max: 4 }).withMessage('Add up to 4 photos'),
   body('images.*').custom((v) => require('../services/storage').isOurPublicUrl(v, 'requests')).withMessage('Upload photos through MechaSpare'),
   body('fitOrder').optional().isMongoId(),
+  body('problem').optional().isString().isLength({ max: 20 }),
   body('fixedJob').optional().isIn(Object.keys(FIXED_JOBS)).withMessage('That job isn’t on the price list'),
   body('tow.destination.coordinates').if(body('serviceType').equals('tow')).isArray({ min: 2, max: 2 }).withMessage('Choose where the car should be taken'),
   body('tow.destination.coordinates.0').if(body('serviceType').equals('tow')).isFloat({ min: -90, max: 90 }),
@@ -94,10 +96,18 @@ router.post('/request', serviceRequestValidation, validate, verifyToken, authori
     // The customer must have seen the price they're agreeing to.
     if (customerOffer !== listed.price) return res.status(409).json({ message: `The price is now ${pkr(listed.price)}. Check it and book again.`, price: listed.price });
   }
-  const { minCustomerOffer } = await require('../models/Settings').current();
+  const { minCustomerOffer, limitPrices } = await require('../models/Settings').current();
   if (!fixedJob && customerOffer < minCustomerOffer) {
     return res.status(400).json({ message: `The lowest offer is PKR ${minCustomerOffer.toLocaleString('en-US')}` });
   }
+  const from = location.coordinates.map(Number);
+  const towTo = serviceType === 'tow' ? req.body.tow.destination.coordinates.map(Number) : null;
+  const km = towTo ? areaPrices.towKm(from, towTo, req.body.tow.km) : undefined;
+  const problem = areaPrices.jobOf({ ...req.body, serviceType });
+  // The range is kept with the request, so it doesn't change under anyone while they agree a price.
+  const range = limitPrices ? await areaPrices.estimate({ job: problem, at: from, when: scheduleDate || Date.now(), km }) : null;
+  const refused = areaPrices.outside(range, customerOffer);
+  if (refused) return res.status(400).json({ message: refused, range });
 
   // Only client-owned fields are accepted; status, bids, payment and rating are server-controlled.
   const serviceData = {
@@ -114,21 +124,22 @@ router.post('/request', serviceRequestValidation, validate, verifyToken, authori
     details,
     location: {
       type: 'Point',
-      coordinates: location.coordinates.map(Number),
+      coordinates: from,
       address: location.address,
       // Address ends with the city ("F-7 Markaz, Islamabad") when the app didn't send one.
       city: location.city || (typeof location.address === 'string' && location.address.includes(',') ? location.address.split(',').pop().trim().slice(0, 60) : undefined),
       province: location.province
     },
-    pricing: { customerOffer },
+    pricing: { customerOffer, range: range ? { min: range.min, fair: range.fair, max: range.max } : undefined },
+    problem: problem || (fixedJob ? undefined : req.body.problem),
     scheduleDate: scheduleDate ? new Date(scheduleDate) : undefined,
     isScheduled: !!scheduleDate,
     images: Array.isArray(images) ? images.slice(0, 4) : undefined,
     fitOrder: linkedOrder?._id,
     fixedJob,
     tow: serviceType === 'tow' ? {
-      destination: { coordinates: req.body.tow.destination.coordinates.map(Number), address: req.body.tow.destination.address },
-      km: roadKm(location.coordinates.map(Number), req.body.tow.destination.coordinates.map(Number))
+      destination: { coordinates: towTo, address: req.body.tow.destination.address },
+      km
     } : undefined,
     isEmergency: !scheduleDate && (['emergency', 'tow'].includes(serviceType) || !!isEmergency),
     status: 'pending'
@@ -441,6 +452,9 @@ router.put('/:serviceId/offer', [
   if (Number(req.body.amount) < minCustomerOffer) {
     return res.status(400).json({ message: `The lowest offer is PKR ${minCustomerOffer.toLocaleString('en-US')}` });
   }
+
+  const refused = areaPrices.outside(job.pricing.range, Math.round(Number(req.body.amount)));
+  if (refused) return res.status(400).json({ message: refused });
 
   job.pricing.customerOffer = Math.round(Number(req.body.amount));
   await job.save();

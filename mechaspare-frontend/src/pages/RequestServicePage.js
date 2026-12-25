@@ -25,6 +25,7 @@ import PhotoPicker from '../components/Booking/PhotoPicker';
 import { orderService } from '../services/orderService';
 import { useT } from '../i18n';
 import PricePlate from '../components/Cards/PricePlate';
+import PriceRange from '../components/Booking/PriceRange';
 import TowPlace from '../components/Booking/TowPlace';
 import MechanicProfileModal from '../components/Mechanic/MechanicProfileModal';
 import { loadSite, usePrices } from '../stores/siteStore';
@@ -230,7 +231,27 @@ const RequestServicePage = () => {
   const towPrice = prices?.tow && towKm != null ? Math.round((prices.tow.base + prices.tow.perKm * towKm) / 100) * 100 : null;
   useEffect(() => { if (isTow && towPrice && !offerTouched) setOffer(towPrice); }, [isTow, towPrice]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const nudgeOffer = (delta) => { setOfferTouched(true); setOffer((o) => Math.max(100, Math.round((Number(o) || 0) + delta))); };
+  // ---- what this job usually costs around here ----
+  const [area, setArea] = useState(null); // { job, range, limited }
+  const priceJob = problem && !problem.fixedJob && !fitOrderId && problem.id !== 'other' ? problem.id : null;
+  const towKey = isTow && towTo ? `${towTo.coordinates.join(',')}|${towKm ?? ''}` : '';
+  useEffect(() => {
+    if (!priceJob || job || (isTow && !towTo)) { setArea(null); return undefined; }
+    let live = true;
+    const timer = setTimeout(() => {
+      bookingService.priceRange({
+        job: priceJob, lat: center[0], lng: center[1], at: when || undefined,
+        ...(isTow ? { toLat: towTo.coordinates[0], toLng: towTo.coordinates[1], km: towKm ?? undefined } : {}),
+      }).then((d) => live && setArea(d.range ? { ...d, job: priceJob } : null)).catch(() => live && setArea(null));
+    }, 250);
+    return () => { live = false; clearTimeout(timer); };
+  }, [priceJob, pinKey, when, towKey, !!job]); // eslint-disable-line react-hooks/exhaustive-deps
+  const range = area?.job === priceJob ? area?.range : null;
+  useEffect(() => { if (range && !offerTouched) setOffer(range.fair); }, [range]); // eslint-disable-line react-hooks/exhaustive-deps
+  const lowest = area?.limited && range ? range.min : 100;
+  const highest = area?.limited && range ? range.max : Infinity;
+
+  const nudgeOffer = (delta) => { setOfferTouched(true); setOffer((o) => Math.min(highest, Math.max(lowest, Math.round((Number(o) || 0) + delta)))); };
 
   // ---- send request ----
   // Servers without text messages don't ask for a confirmed number.
@@ -246,6 +267,10 @@ const RequestServicePage = () => {
     if (!vehicle.model.trim()) { showToast('Add your car model so the mechanic brings the right tools.', 'error'); return; }
     const year = Number(vehicle.year);
     if (!year || year < 1970 || year > new Date().getFullYear() + 1) { showToast('Add the year your car was made, e.g. 2016.', 'error'); return; }
+    if (offer < lowest || offer > highest) {
+      showToast(t('Offers for this job here are between {min} and {max}.', { min: pkr(lowest), max: pkr(highest) }), 'error');
+      return;
+    }
     setSubmitting(true);
     try {
       localStorage.setItem(VEHICLE_KEY, JSON.stringify({ ...vehicle, year }));
@@ -253,7 +278,8 @@ const RequestServicePage = () => {
       const data = await bookingService.createRequest({
         serviceType: problem.type,
         fixedJob: problem.fixedJob,
-        tow: isTow ? { destination: towTo } : undefined,
+        problem: problem.fixedJob ? undefined : problem.id,
+        tow: isTow ? { destination: towTo, km: towKm ?? undefined } : undefined,
         isEmergency: problem.type === 'emergency',
         vehicle: { make: vehicle.make, model: vehicle.model.trim(), year },
         issue: issue.length < 10 ? `${issue} (help needed)` : issue.slice(0, 500),
@@ -559,10 +585,11 @@ const RequestServicePage = () => {
                   </label>
                   <button type="button" onClick={() => nudgeOffer(100)} aria-label="Raise offer by 100"><Plus size={18} /></button>
                 </div>
+                {range && <PriceRange range={range} offer={offer} limited={area.limited} onPick={(v) => { setOfferTouched(true); setOffer(v); }} />}
                 <p className="book__hint">
-                  {isTow ? (towPrice ? t('A fair price for this distance is about {price}.', { price: pkr(towPrice) }) : t('Choose where the car should go to see a fair price.'))
+                  {range ? null : isTow ? (towPrice ? t('A fair price for this distance is about {price}.', { price: pkr(towPrice) }) : t('Choose where the car should go to see a fair price.'))
                     : problem ? t('A fair starting offer is about {price}. Parts are extra.', { price: pkr(problem.price) }) : t('Pick a problem to see a fair starting offer.')}
-                  {' '}Mechanics can accept your price or offer their own.
+                  {' '}{range && t('Parts are extra.')} {t('Mechanics can accept your price or offer their own.')}
                 </p>
                 </>)}
               </section>
@@ -590,10 +617,10 @@ const RequestServicePage = () => {
                 <button type="button" className="book__cancel" onClick={cancelRequest}>Cancel</button>
               </div>
 
-              {!job.fixedJob && <div className="book__raise">
+              {!job.fixedJob && !(job.pricing.range?.max && job.pricing.customerOffer + 50 > job.pricing.range.max) && <div className="book__raise">
                 <span>Raise your offer</span>
                 <div className="book__raise-chips">
-                  {[50, 100, 200, 500].map((d) => (
+                  {[50, 100, 200, 500].filter((d) => !job.pricing.range?.max || job.pricing.customerOffer + d <= job.pricing.range.max).map((d) => (
                     <button type="button" key={d} className={`chip ${raiseBy === d ? 'is-on' : ''}`} onClick={() => setRaiseBy(raiseBy === d ? 0 : d)}>+{d}</button>
                   ))}
                 </div>

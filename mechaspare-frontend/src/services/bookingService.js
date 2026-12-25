@@ -12,6 +12,8 @@ export const bookingService = {
   // Places & routes
   searchPlaces: (q) => call(() => api.get('/locations/search', { params: { q } }), 'Search failed').then((d) => d.results || []),
   reverse: (lat, lng) => call(() => api.get('/locations/reverse', { params: { lat, lng } }), 'Could not find this address'),
+  // { range: { min, fair, max, seen } or null, limited }
+  priceRange: (params) => call(() => api.get('/area-prices/estimate', { params }), 'Could not load prices for this area'),
   route: (from, to) => call(() => api.get('/locations/route', { params: { from: from.join(','), to: to.join(',') } }), 'No route'),
 
   // Customer

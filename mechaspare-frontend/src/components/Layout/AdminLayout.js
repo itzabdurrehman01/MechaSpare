@@ -4,7 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate, Link } from 'react-router-dom';
 import {
   LayoutDashboard, UserCheck, Radar, PackageCheck, Boxes, Scale, Inbox, TicketPercent,
-  SlidersHorizontal, LogOut, Banknote, Bug, Sun, Moon, Globe, MoreHorizontal, X,
+  SlidersHorizontal, LogOut, Banknote, Bug, Sun, Moon, Globe, MoreHorizontal, X, MapPinned,
 } from 'lucide-react';
 import useAuth from '../../hooks/useAuth';
 import { useAdminStore } from '../../stores/adminStore';
@@ -18,6 +18,7 @@ const GROUPS = [
     { to: '/admin', icon: LayoutDashboard, label: 'Overview' },
     { to: '/admin/mechanics', icon: UserCheck, label: 'Mechanics', count: 'mechanics' },
     { to: '/admin/jobs', icon: Radar, label: 'Jobs' },
+    { to: '/admin/prices', icon: MapPinned, label: 'Area prices' },
     { to: '/admin/payouts', icon: Banknote, label: 'Payouts', count: 'payouts' },
   ] },
   { title: 'Shop', links: [

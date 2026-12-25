@@ -137,12 +137,16 @@ test('a tow: the price follows the distance, and only tow trucks see it', async 
   await page.getByLabel('Where should the car go?').fill('City Workshop');
   await page.getByRole('button', { name: /City Workshop/ }).click();
   await expect(page.getByText('About 20 km by road.')).toBeVisible();
-  await expect(page.getByLabel('Offer in PKR')).toHaveValue('5400'); // 3,000 + 20 x 120
+  // The offer starts at the fair price here for 20 km.
+  await expect(page.locator('.range__fair strong')).toBeVisible();
+  const fair = (await page.locator('.range__fair strong').innerText()).replace(/\D/g, '');
+  expect(Number(fair)).toBeGreaterThan(3000);
+  await expect(page.getByLabel('Offer in PKR')).toHaveValue(fair);
   await page.getByPlaceholder('Model, e.g. Mehran').fill('Mehran');
   await page.getByPlaceholder('Year').fill('2015');
   await page.getByText('About 20 km by road.').scrollIntoViewIfNeeded();
   await shot(page, 'book-tow');
-  await page.getByRole('button', { name: 'Find a mechanic for PKR 5,400' }).click();
+  await page.getByRole('button', { name: `Find a mechanic for PKR ${Number(fair).toLocaleString('en-US')}` }).click();
   await expect(page.getByText('Take the car to: Saddar, Rawalpindi')).toBeVisible();
   const { token } = await loginApi('mechanic'); // repairs only
   expect((await api('GET', '/mechanics/available-jobs?maxDistance=50', token)).data.jobs.filter((j) => j.tow)).toHaveLength(0);

@@ -265,6 +265,7 @@ if (!serverless.enabled()) {
   require('./utils/stockAlerts').scheduleStockAlerts(logger);
   require('./services/mailer').scheduleRetries(logger);
   require('./utils/backupReminder').scheduleBackupReminder(logger);
+  require('./services/areaPrices').scheduleTraining(logger);
   // Daily database backups (plus one at startup if the last is over a day old).
   require('./utils/backup').scheduleBackups(logger);
 }
@@ -301,6 +302,7 @@ app.use('/api/garage', garageRoutes);
 app.use('/api/share', shareRoutes);
 app.use('/api/mechanic-docs', mechanicDocRoutes);
 app.use('/api/promos', promoRoutes);
+app.use('/api/area-prices', require('./routes/areaPrices'));
 // Prices the website shows before checkout (delivery fee etc.).
 app.get('/api/settings/public', async (req, res, next) => {
   try {

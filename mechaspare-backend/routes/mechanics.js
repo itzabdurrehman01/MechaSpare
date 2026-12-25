@@ -11,6 +11,7 @@ const User = require('../models/User');
 const ServiceRequest = require('../models/ServiceRequest');
 const { applyStatusChange, distanceKm } = require('../utils/serviceLifecycle');
 const storage = require('../services/storage');
+const areaPrices = require('../services/areaPrices');
 const { sendCsv, readPeriod, pkDate } = require('../utils/csv');
 const { REQUEST_TTL_MS, ACTIVE_STATUSES, jobSummary, formatOffer, hasActiveJob, canTake, broadcastJob } = require('../utils/jobDispatch');
 // Customers and mechanics reach each other through in-app calls and chat, so
@@ -292,6 +293,8 @@ router.post('/jobs/:jobId/bid', [
 
   // Every other offer waits for the customer to choose (they may get several).
   const price = Math.round(Number(amount));
+  const refused = price === job.pricing.customerOffer ? null : areaPrices.outside(job.pricing.range, price);
+  if (refused) return res.status(400).json({ message: refused });
   const existing = job.bids.find((b) => String(b.mechanic) === String(mechanic._id));
   if (existing && existing.status === 'rejected') {
     return res.status(409).json({ message: 'The customer declined your offer on this job' });

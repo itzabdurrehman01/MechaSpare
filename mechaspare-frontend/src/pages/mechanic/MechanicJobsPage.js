@@ -100,7 +100,7 @@ const JobCard = ({ job, selected, onSelect, onOffer, busy }) => {
           </button>
           {job.fixedJob ? <p className="req__set">The first mechanic to take it gets the job.</p> : <div className="req__counter">
             <span>Or offer</span>
-            {[100, 200, 400].map((d) => (
+            {[100, 200, 400].filter((d) => !job.range || job.customerOffer + d <= job.range.max).map((d) => (
               <button type="button" key={d} disabled={busy} onClick={() => send(job.customerOffer + d)}>{pkr(job.customerOffer + d)}</button>
             ))}
             <form onSubmit={(e) => { e.preventDefault(); if (Number(custom) >= 100) send(Number(custom)); }}>
@@ -113,6 +113,7 @@ const JobCard = ({ job, selected, onSelect, onOffer, busy }) => {
               />
               <button type="submit" disabled={busy || Number(custom) < 100}>Send</button>
             </form>
+            {job.range && <p className="req__range">Offers for this job here can be from {pkr(job.range.min)} to {pkr(job.range.max)}. A fair price is about {pkr(job.range.fair)}.</p>}
           </div>}
         </div>
       )}

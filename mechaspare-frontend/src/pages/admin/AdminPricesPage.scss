@@ -1,0 +1,30 @@
+.prices { display: grid; gap: 1.25rem; min-width: 0; > section { min-width: 0; } p { max-width: 70ch; } }
+.prices-switch {
+  display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin: 1rem 0;
+  span { display: grid; gap: 0.2rem; } small { color: var(--text-secondary); font-size: 0.9rem; line-height: 1.45; } button { flex-shrink: 0; }
+}
+.prices-place { display: grid; grid-template-columns: minmax(0, 14rem) minmax(0, 1fr); gap: 0.75rem 1rem; margin-bottom: 1rem; @media (max-width: 620px) { grid-template-columns: minmax(0, 1fr); } }
+.prices-search { display: flex; gap: 0.5rem; input { flex: 1; min-width: 0; } }
+.prices-found {
+  grid-column: 1 / -1; list-style: none; margin: 0; padding: 0; border: 1px solid var(--border-light); border-radius: var(--radius-md); overflow: hidden;
+  button { display: grid; gap: 0.15rem; width: 100%; min-height: 48px; padding: 0.6rem 0.85rem; border: 0; background: var(--bg-surface); color: var(--text-primary); font: inherit; text-align: start; cursor: pointer; &:hover { background: var(--bg-tertiary); } }
+  span { color: var(--text-secondary); font-size: 0.88rem; }
+  li + li { border-top: 1px solid var(--border-light); }
+}
+.prices-scroll { overflow-x: auto; }
+.prices-table {
+  width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums;
+  th, td { padding: 0.7rem 0.6rem; border-bottom: 1px solid var(--border-light); text-align: end; white-space: nowrap; }
+  th:first-child { text-align: start; padding-inline-start: 0; }
+  thead th { color: var(--text-secondary); font-size: 0.88rem; font-weight: 600; }
+  tbody th { font-weight: 600; }
+  @media (max-width: 560px) { font-size: 0.9rem; th, td { padding-inline: 0.25rem; } tbody th, thead th:last-child { white-space: normal; } }
+}
+.prices-learn { align-items: center; }
+.prices-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: 0.75rem 1rem; align-items: end; .prices-place { grid-column: 1 / -1; margin: 0; } }
+.prices-known {
+  list-style: none; margin: 1.25rem 0 0; padding: 0;
+  li { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 0.6rem 0; border-top: 1px solid var(--border-light); }
+  span { display: grid; gap: 0.15rem; min-width: 0; } small { color: var(--text-secondary); overflow-wrap: anywhere; }
+}
+.prices-sources { margin: 0; padding-inline-start: 1.2rem; line-height: 2; }

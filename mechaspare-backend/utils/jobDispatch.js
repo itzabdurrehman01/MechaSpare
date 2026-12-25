@@ -64,6 +64,7 @@ const jobSummary = (job, mechanicCoords) => {
     location: job.location.address || 'Pinned location',
     coordinates: job.location.coordinates,
     customerOffer: job.pricing.customerOffer,
+    range: job.pricing.range?.max ? { min: job.pricing.range.min, fair: job.pricing.range.fair, max: job.pricing.range.max } : undefined,
     isScheduled: !!job.isScheduled,
     scheduleDate: job.isScheduled ? job.scheduleDate : undefined,
     images: job.images || [],
