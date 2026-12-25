@@ -1,30 +1,56 @@
 // services/mailer.js
 // Sends account emails (address confirmation, password reset).
-//   BREVO_API_KEY + EMAIL_FROM       over HTTPS; works on hosts that block email ports (Render's free plan)
-//   EMAIL_USER + EMAIL_PASS (SMTP)   Gmail or any mail server
+//   EMAIL_USER + EMAIL_PASS (SMTP)   Gmail (with an app password) or any mail server
+//   BREVO_API_KEY + EMAIL_FROM       over HTTPS, for hosts that block email ports (Render's free plan)
+// With both set, SMTP goes first and Brevo is the spare.
 const nodemailer = require('nodemailer');
 
 const from = () => process.env.EMAIL_FROM || process.env.EMAIL_USER;
-const isConfigured = () => !!(process.env.BREVO_API_KEY ? from() : process.env.EMAIL_USER && process.env.EMAIL_PASS);
+const hasSmtp = () => !!(process.env.EMAIL_USER && process.env.EMAIL_PASS);
+const hasBrevo = () => !!(process.env.BREVO_API_KEY && from());
+const isConfigured = () => hasSmtp() || hasBrevo();
 
-const sendMail = async ({ to, subject, html }) => {
-  if (process.env.BREVO_API_KEY) {
-    const res = await fetch('https://api.brevo.com/v3/smtp/email', {
-      method: 'POST',
-      headers: { 'api-key': process.env.BREVO_API_KEY, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ sender: { name: 'MechaSpare', email: from() }, to: [{ email: to }], subject, htmlContent: html }),
-      signal: AbortSignal.timeout(15_000)
-    });
-    if (!res.ok) throw Object.assign(new Error(`Brevo refused the email (${res.status}): ${(await res.text()).slice(0, 200)}`), { status: res.status });
-    return;
-  }
+const sendWithSmtp = async ({ to, subject, html }) => {
   const port = Number(process.env.EMAIL_PORT) || 587;
-  await nodemailer.createTransport({
-    host: process.env.EMAIL_HOST || 'smtp.gmail.com',
-    port,
-    secure: port === 465,
-    auth: { user: process.env.EMAIL_USER, pass: process.env.EMAIL_PASS }
-  }).sendMail({ from: `"MechaSpare" <${from()}>`, to, subject, html });
+  const host = process.env.EMAIL_HOST || 'smtp.gmail.com';
+  // Google shows app passwords with spaces, which aren't part of them.
+  const pass = host === 'smtp.gmail.com' ? process.env.EMAIL_PASS.replace(/\s/g, '') : process.env.EMAIL_PASS;
+  try {
+    await nodemailer.createTransport({
+      host,
+      port,
+      secure: port === 465,
+      connectionTimeout: 10_000,
+      greetingTimeout: 10_000,
+      socketTimeout: 15_000,
+      auth: { user: process.env.EMAIL_USER.trim(), pass }
+    }).sendMail({ from: `"MechaSpare" <${from().trim()}>`, to, subject, html });
+  } catch (err) {
+    // A 5xx answer about the address means the email itself is wrong.
+    const badAddress = err.code === 'EENVELOPE' && err.responseCode >= 500;
+    throw Object.assign(new Error(`The mail server refused the email (${err.responseCode || err.code || 'no answer'}): ${String(err.message).slice(0, 200)}`), badAddress ? { status: 400 } : {});
+  }
+};
+
+const sendWithBrevo = async ({ to, subject, html }) => {
+  const res = await fetch('https://api.brevo.com/v3/smtp/email', {
+    method: 'POST',
+    headers: { 'api-key': process.env.BREVO_API_KEY, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ sender: { name: 'MechaSpare', email: from() }, to: [{ email: to }], subject, htmlContent: html }),
+    signal: AbortSignal.timeout(15_000)
+  });
+  if (!res.ok) throw Object.assign(new Error(`Brevo refused the email (${res.status}): ${(await res.text()).slice(0, 200)}`), { status: res.status });
+};
+
+const sendMail = async (mail) => {
+  if (!hasSmtp()) return sendWithBrevo(mail);
+  try {
+    return await sendWithSmtp(mail);
+  } catch (err) {
+    if (err.status === 400 || !hasBrevo()) throw err;
+    console.error(`${err.message}. Trying Brevo instead.`);
+    return sendWithBrevo(mail).catch(() => { throw err; });
+  }
 };
 
 // Names are typed by whoever signs up, so never put them in an email as HTML.
