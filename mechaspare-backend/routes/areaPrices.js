@@ -4,6 +4,7 @@ const { body, query, param } = require('express-validator');
 const { verifyToken, authorize } = require('../middleware/auth');
 const { validate, asyncHandler } = require('../middleware/errorHandler');
 const areaPrices = require('../services/areaPrices');
+const { suggest, around } = require('../services/suggestedPrice');
 const online = require('../utils/onlinePrices');
 const KnownPrice = require('../models/KnownPrice');
 const Settings = require('../models/Settings');
@@ -19,14 +20,15 @@ router.get('/estimate', [
   query('lat').isFloat({ min: -90, max: 90 }).toFloat(), query('lng').isFloat({ min: -180, max: 180 }).toFloat(),
   query('toLat').optional().isFloat({ min: -90, max: 90 }).toFloat(), query('toLng').optional().isFloat({ min: -180, max: 180 }).toFloat(),
   query('km').optional().isFloat({ min: 0, max: 3000 }).toFloat(),
-  query('at').optional().isISO8601()
+  query('at').optional().isISO8601(),
+  query('vehicle').optional().isIn(['car', 'suv', 'van', 'truck', 'motorcycle', 'rickshaw'])
 ], validate, asyncHandler(async (req, res) => {
-  const { job, at } = req.query;
+  const { job, at, vehicle } = req.query;
   const n = (k) => (req.query[k] === undefined ? undefined : Number(req.query[k]));
   const from = [n('lat'), n('lng')];
   const km = n('toLat') !== undefined && n('toLng') !== undefined ? areaPrices.towKm(from, [n('toLat'), n('toLng')], n('km')) : undefined;
-  const [range, { limitPrices }] = await Promise.all([areaPrices.estimate({ job, at: from, when: at || Date.now(), km }), Settings.current()]);
-  res.json({ range, limited: !!(range && limitPrices) });
+  const [range, { limitPrices }, near] = await Promise.all([suggest({ job, at: from, when: at, km, vehicle }), Settings.current(), around(from)]);
+  res.json({ range, limited: !!(range && limitPrices), mechanicsNearby: near.mechanics });
 }));
 
 const summary = async () => {

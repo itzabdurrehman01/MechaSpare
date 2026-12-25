@@ -132,13 +132,13 @@ router.put('/location', [
 // @desc    Upload user avatar
 // @access  Private
 router.post('/upload-avatar', verifyToken, asyncHandler(async (req, res) => {
-  // This would typically use multer and cloudinary
-  // For now, we'll just accept a URL
   const { avatarUrl } = req.body;
-  
-  if (!avatarUrl) {
-    return res.status(400).json({ message: 'Avatar URL is required' });
+  // Only a photo this person uploaded themselves (POST /api/uploads/avatar).
+  const storage = require('../services/storage');
+  if (!storage.isOurPublicUrl(avatarUrl, 'avatars', req.user._id)) {
+    return res.status(400).json({ message: 'Upload photos through MechaSpare' });
   }
+  if (storage.isOurPublicUrl(req.user.avatar, 'avatars', req.user._id)) storage.removeUrl(req.user.avatar);
 
   const user = await User.findByIdAndUpdate(
     req.user._id,
@@ -170,7 +170,7 @@ router.get('/service-history', verifyToken, authorize('customer'), asyncHandler(
 // @desc    Deactivate user account
 // @access  Private
 router.delete('/account', verifyToken, asyncHandler(async (req, res) => {
-  await User.findByIdAndUpdate(req.user._id, { isActive: false, $unset: { emergencyContact: 1 } });
+  await User.findByIdAndUpdate(req.user._id, { isActive: false, $unset: { emergencyContact: 1, trustedContacts: 1 } });
   
   res.json({ message: 'Account deactivated successfully' });
 }));

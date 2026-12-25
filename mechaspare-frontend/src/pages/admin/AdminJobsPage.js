@@ -4,6 +4,8 @@ import { Car, Flag, MapPin, Radar, User, Wrench } from 'lucide-react';
 import { adminService } from '../../services/adminService';
 import { bookingService } from '../../services/bookingService';
 import PricePlate from '../../components/Cards/PricePlate';
+import { VoicePlayer } from '../../components/Booking/VoiceNote';
+import { placeLabel } from '../../config/requests';
 import { Empty, Failed, Pager, PhotoRow, SearchBox, Skeleton, day, words } from '../../components/Admin/AdminBits';
 
 const STATUSES = ['pending', 'searching', 'assigned', 'accepted', 'on_the_way', 'arrived', 'in_progress', 'completed', 'cancelled'];
@@ -53,11 +55,15 @@ const AdminJobsPage = () => {
               <ul className="adm-lines">
                 <li><Car size={16} /> {[j.vehicle?.make, j.vehicle?.model, j.vehicle?.year].filter(Boolean).join(' ') || 'Car not given'}</li>
                 <li><MapPin size={16} /> {j.location?.address || j.location?.city || 'Pin on the map'}</li>
+                {j.landmark && <li><MapPin size={16} /> Landmark: {j.landmark}</li>}
+                {j.place && j.place !== 'roadside' && <li><Wrench size={16} /> {placeLabel(j.place)}</li>}
                 {j.tow?.destination && <li><Flag size={16} /> Tow to {j.tow.destination.address || 'a pin on the map'}</li>}
                 <li><User size={16} /> {j.customer?.name || 'Deleted account'}</li>
                 <li><Wrench size={16} /> {j.mechanic?.user?.name || 'No mechanic yet'}</li>
               </ul>
               {j.extras?.length > 0 && <p className="adm-note">Extra costs: {j.extras.map((x) => `${x.label}, PKR ${x.amount.toLocaleString('en-US')} (${{ approved: 'approved', declined: 'refused', pending: 'not answered' }[x.status]})`).join('; ')}</p>}
+              <VoicePlayer url={j.voiceNote} />
+              {j.visitOnly && <p className="adm-note">Closed with the visit fee only</p>}
               {j.cancellation?.late && <p className="adm-note">Cancelled late by the {j.cancellation.by}</p>}
               {['accepted', 'on_the_way', 'arrived'].includes(j.status) && <StartCodeButton job={j} />}
               {j.photos?.before?.length > 0 && <PhotoRow label="Before" photos={j.photos.before} />}

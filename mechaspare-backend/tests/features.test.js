@@ -108,13 +108,15 @@ describe('New features', () => {
 
   test('a tow only reaches mechanics with a tow truck, who don’t see repairs', async () => {
     expect((await ask({ serviceType: 'tow' })).status).toBe(400);
-    const { serviceRequest: tow } = (await ask({ serviceType: 'tow', pricing: { customerOffer: 4000 }, tow: { destination: { coordinates: [33.6, 73.04], address: 'Rawalpindi' } } })).body;
+    // Dearer at night, so the test asks what a fair price is now.
+    const { fair: price } = (await request(app).get('/api/area-prices/estimate').query({ job: 'tow', lat: 33.72, lng: 73.04, toLat: 33.6, toLng: 73.04 })).body.range;
+    const { serviceRequest: tow } = (await ask({ serviceType: 'tow', pricing: { customerOffer: price }, tow: { destination: { coordinates: [33.6, 73.04], address: 'Rawalpindi' } } })).body;
     expect(tow.tow.km).toBeGreaterThan(13);
     const seen = async (who) => (await call('get', '/mechanics/available-jobs?maxDistance=25', who)).body.jobs;
     expect(await seen('zain')).toHaveLength(0);
     expect((await seen('bilal'))[0].tow.address).toBe('Rawalpindi');
-    expect((await call('post', `/mechanics/jobs/${tow._id}/bid`, 'zain', { amount: 4000 })).status).toBe(403);
-    expect((await call('post', `/mechanics/jobs/${tow._id}/bid`, 'bilal', { amount: 4500 })).status).toBe(200);
+    expect((await call('post', `/mechanics/jobs/${tow._id}/bid`, 'zain', { amount: price })).status).toBe(403);
+    expect((await call('post', `/mechanics/jobs/${tow._id}/bid`, 'bilal', { amount: price + 50 })).status).toBe(200);
     await jobs();
     await ask();
     expect(await seen('bilal')).toHaveLength(0);
@@ -194,7 +196,7 @@ describe('New features', () => {
     const doc = await ServiceRequest.findById(online._id);
     expect([doc.payment.amount, doc.payment.tip]).toEqual([1200, 100]);
     const balance = await balanceFor(mech[4]._id);
-    expect([balance.received, balance.fee, balance.available]).toEqual([1300, 120, 1180]);
+    expect([balance.received, balance.fee, balance.available]).toEqual([1300, 120, 1060]); // also the fee on the job paid in cash
     const end = (await Mechanic.findById(mech[4]._id)).earnings;
     expect([end.total - start.total, end.paid - start.paid]).toEqual([2700, 2700]);
     const { totals } = (await call('get', '/mechanics/statement', 'zain')).body;

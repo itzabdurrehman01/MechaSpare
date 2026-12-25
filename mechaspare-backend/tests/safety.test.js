@@ -60,7 +60,7 @@ describe('Safety and money', () => {
       await job({ amount: 5000 }); // cash went straight to the mechanic
       await job({ amount: 2000, provider: 'sandbox', feePercent: 10 });
       await job({ amount: 1000, provider: 'sandbox', feePercent: 0, refundAmount: 400 });
-      expect(await balanceFor(mechanic._id)).toEqual({ received: 2600, fee: 200, paidOut: 0, requested: 0, available: 2400 });
+      expect(await balanceFor(mechanic._id)).toMatchObject({ received: 2600, fee: 200, paidOut: 0, requested: 0, available: 2400 });
     });
 
     test('needs a bank account, and only one request can be open', async () => {

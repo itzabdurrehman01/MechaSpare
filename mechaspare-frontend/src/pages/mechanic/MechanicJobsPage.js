@@ -20,6 +20,7 @@ import { useMechanicStore } from '../../stores/mechanicStore';
 import PhoneVerify from '../../components/Auth/PhoneVerify';
 import { untilOf } from '../../components/Booking/OfferTimer';
 import JobCard from '../../components/Booking/JobCard';
+import { SelfieNotice } from '../../components/Mechanic/SelfieCheck';
 import { FreeRepairs, PauseNotice } from '../../components/Booking/JobRules';
 import './MechanicJobsPage.scss';
 
@@ -85,10 +86,10 @@ const MechanicJobsPage = () => {
     }
   };
 
-  const makeOffer = async (job, amount) => {
+  const makeOffer = async (job, amount, eta) => {
     setBusyId(job._id);
     try {
-      const res = await bookingService.makeOffer(job._id, amount);
+      const res = await bookingService.makeOffer(job._id, amount, eta);
       if (res.booked) { navigate(`/mechanic/job/${job._id}`); return; }
       patch(job._id, { myBid: amount, myBidStatus: 'pending', myCounter: null, until: untilOf(res.offer?.secondsLeft) });
       showToast(res.message || 'Offer sent', 'success');
@@ -125,7 +126,7 @@ const MechanicJobsPage = () => {
           <label className="jobs-feed__radius">
             <span>{t('Within')}</span>
             <select value={radius} onChange={(e) => setRadius(Number(e.target.value))} disabled={!online}>
-              {[5, 10, 25, 50].map((r) => <option key={r} value={r}>{t('{km} km', { km: r })}</option>)}
+              {[3, 5, 10, 25, 50].map((r) => <option key={r} value={r}>{t('{km} km', { km: r })}</option>)}
             </select>
           </label>
           <button type="button" className={`online-toggle ${online ? 'is-on' : ''}`} onClick={toggleOnline} aria-pressed={online}>
@@ -141,6 +142,7 @@ const MechanicJobsPage = () => {
       )}
       {online && !inHours(profile?.availability) && <div className="jobs-feed__notice">{t('It’s outside your working hours, so you won’t get alerts. You can still take requests from this list.')} <Link to="/mechanic/profile">{t('Change working hours')}</Link></div>}
       <PauseNotice mechanic onPause={setPaused} />
+      {approved && <SelfieNotice className="jobs-feed__notice" />}
       <FreeRepairs busyWithJob={!!activeJob} />
       {profile && !approved && (
         <div className="jobs-feed__notice">{t('Your profile is waiting for admin approval. You can see requests but can’t send offers yet.')}</div>

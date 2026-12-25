@@ -3,7 +3,6 @@
 import React, { useEffect, useState } from 'react';
 import { Check, Loader2, MapPin, MessageCircle, Phone, Siren } from 'lucide-react';
 import Modal from '../UI/Modal';
-import api from '../../services/apiService';
 import { bookingService } from '../../services/bookingService';
 import { useT } from '../../i18n';
 import './Emergency.scss';
@@ -17,17 +16,17 @@ const Sheet = ({ job, customer }) => {
   const t = useT();
   const [at, setAt] = useState(null);
   const [link, setLink] = useState('');
-  const [contact, setContact] = useState(undefined); // undefined while loading, null when there is none
+  const [contacts, setContacts] = useState(null); // null while loading
   const [form, setForm] = useState(null);
   const [told, setTold] = useState(''); // '' | sending | sent
   const [error, setError] = useState('');
 
   useEffect(() => {
     whereAmI().then(setAt);
-    bookingService.emergencyContact().then(setContact).catch(() => setContact(null));
+    bookingService.trustedContacts().then(setContacts).catch(() => setContacts([]));
     // Family can follow the job on the map without an account.
-    if (customer) api.post(`/share/job/${job._id}`).then((r) => setLink(`${window.location.origin}${r.data.path}`)).catch(() => {});
-  }, [job._id, customer]);
+    bookingService.shareJob(job._id).then(setLink).catch(() => {});
+  }, [job._id]);
 
   const alertTeam = async () => {
     setTold('sending');
@@ -40,11 +39,11 @@ const Sheet = ({ job, customer }) => {
   const saveContact = async (e) => {
     e.preventDefault();
     setError('');
-    try { setContact(await bookingService.saveEmergencyContact(form)); setForm(null); } catch (err) { setError(err.message); }
+    try { setContacts(await bookingService.saveTrustedContacts([...contacts, form])); setForm(null); } catch (err) { setError(err.message); }
   };
 
   const spot = at || job.location.coordinates;
-  const text = [t('I need help. I am here:'), `https://www.google.com/maps?q=${spot.map((n) => Number(n).toFixed(5)).join(',')}`, link && `${t('Follow my mechanic on the map:')} ${link}`].filter(Boolean).join('\n');
+  const text = [t('I need help. I am here:'), `https://www.google.com/maps?q=${spot.map((n) => Number(n).toFixed(5)).join(',')}`, link && `${t(customer ? 'Follow my mechanic on the map:' : 'Follow my job on the map:')} ${link}`].filter(Boolean).join('\n');
   return (
     <div className="sos">
       <a className="sos__call" href="tel:1122"><Siren size={22} aria-hidden="true" /> <span><strong>{t('Call Rescue 1122')}</strong><small>{t('Injury, fire or accident')}</small></span></a>
@@ -59,16 +58,15 @@ const Sheet = ({ job, customer }) => {
         )}
       </section>
 
-      {contact !== undefined && (
+      {contacts && (
         <section>
-          {contact && !form && (
-            <>
-              <a className="sos__msg" href={`https://wa.me/${contact.phone.replace('+', '')}?text=${encodeURIComponent(text)}`} target="_blank" rel="noreferrer"><MessageCircle size={18} aria-hidden="true" /> {t('WhatsApp {name}', { name: contact.name || contact.phone })}</a>
-              <a className="sos__msg" href={`sms:${contact.phone}?body=${encodeURIComponent(text)}`}><MessageCircle size={18} aria-hidden="true" /> {t('Text {name}', { name: contact.name || contact.phone })}</a>
-              <button type="button" className="sos__link" onClick={() => setForm({ name: contact.name, phone: contact.phone })}>{t('Change this person')}</button>
-            </>
-          )}
-          {!contact && !form && <button type="button" onClick={() => setForm({ name: '', phone: '' })}><MessageCircle size={18} aria-hidden="true" /> {t('Add someone to message')}</button>}
+          {contacts.map((c) => (
+            <div className="sos__person" key={c.phone}>
+              <a className="sos__msg" href={`https://wa.me/${c.phone.replace('+', '')}?text=${encodeURIComponent(text)}`} target="_blank" rel="noreferrer"><MessageCircle size={18} aria-hidden="true" /> {t('WhatsApp {name}', { name: c.name || c.phone })}</a>
+              <a className="sos__msg" href={`sms:${c.phone}?body=${encodeURIComponent(text)}`}><MessageCircle size={18} aria-hidden="true" /> {t('Text {name}', { name: c.name || c.phone })}</a>
+            </div>
+          ))}
+          {contacts.length < 5 && !form && <button type="button" onClick={() => setForm({ name: '', phone: '' })}><MessageCircle size={18} aria-hidden="true" /> {contacts.length ? t('Add another person') : t('Add someone to message')}</button>}
           {form && (
             <form onSubmit={saveContact}>
               <label><span>{t('Their name')}</span><input value={form.name} maxLength={60} required onChange={(e) => setForm({ ...form, name: e.target.value })} /></label>

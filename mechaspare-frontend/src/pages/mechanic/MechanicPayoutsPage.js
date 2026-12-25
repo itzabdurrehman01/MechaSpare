@@ -9,6 +9,7 @@ import { useToast } from '../../contexts/ToastContext';
 import Button from '../../components/UI/Button';
 import InputField from '../../components/UI/InputField';
 import LoadingSpinner from '../../components/UI/LoadingSpinner';
+import Wallet from '../../components/Mechanic/Wallet';
 import './MechanicPayoutsPage.scss';
 
 const pkr = (n) => `PKR ${Number(n || 0).toLocaleString('en-US')}`;
@@ -71,6 +72,7 @@ const MechanicPayoutsPage = () => {
 
   return (
     <div className="mechanic-payouts-page">
+      <Wallet />
       <div className="payouts-grid">
         <div className="widget balance-widget">
           <h4>{t('Ready to be paid out')}</h4>

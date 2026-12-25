@@ -52,6 +52,10 @@
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>MechaSpare uses your location to send nearby mechanics to you and to show them on the map.</string>
 	<!-- Reaching a backend on a computer on the same Wi-Fi during development -->
+	<key>NSMicrophoneUsageDescription</key>
+	<string>MechaSpare uses the microphone when you record a voice message or call someone in the app.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>MechaSpare uses the camera when you take a photo of the problem or a selfie check.</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>MechaSpare connects to the MechaSpare server on your local network.</string>
 	<!-- App Transport Security: allow plain-HTTP backends on the local network

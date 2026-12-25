@@ -4,11 +4,15 @@
 // taking back their other offers once they're busy or offline.
 
 const ServiceRequest = require('../models/ServiceRequest');
+const Mechanic = require('../models/Mechanic');
+const Settings = require('../models/Settings');
 
-const OFFER_LASTS_MS = 5 * 60 * 1000;
 const BOOKING_OFFER_LASTS_MS = 24 * 60 * 60 * 1000; // for a job on another day
 
-const offerEnds = (job, from = Date.now()) => new Date(from + (job.isScheduled ? BOOKING_OFFER_LASTS_MS : OFFER_LASTS_MS));
+/** Until when an offer made now counts. */
+const offerEnds = async (job, from = Date.now()) => new Date(from + (job.isScheduled ? BOOKING_OFFER_LASTS_MS : (await Settings.current()).offerSeconds * 1000));
+/** Until when a request sent now stays open; bookings for later stay open until their time. */
+const requestEnds = async (job, from = Date.now()) => (job.isScheduled ? undefined : new Date(from + (await Settings.current()).requestMinutes * 60_000));
 
 /** Is this offer still standing? */
 const isLive = (bid, now = Date.now()) => bid?.status === 'pending' && !(bid.expiresAt && +bid.expiresAt <= now);
@@ -26,13 +30,37 @@ const withdrawOffers = async (io, mechanicId, exceptJobId = null) => {
   return jobs.length;
 };
 
+/** The price or the request changed, so what was offered before no longer stands. Returns the job. */
+const cancelOffers = (jobId, set = {}) => ServiceRequest.findOneAndUpdate(
+  { _id: jobId, status: 'pending' }, { $set: { ...set, 'bids.$[open].status': 'withdrawn' } },
+  { arrayFilters: [{ 'open.status': 'pending' }], returnDocument: 'after' }
+);
+
+const LOCK_MS = 10_000;
+
+/**
+ * Two customers can pick the same mechanic at the same moment. Only one at a time gets
+ * past here, and `run` isn't called while the mechanic already has a job.
+ */
+const whileFree = async (mechanicId, jobId, run) => {
+  const now = new Date();
+  const mine = await Mechanic.updateOne({ _id: mechanicId, $or: [{ bookingLock: null }, { bookingLock: { $lt: new Date(now - LOCK_MS) } }] }, { $set: { bookingLock: now } });
+  if (!mine.modifiedCount) return null;
+  try {
+    if (await require('./jobDispatch').hasActiveJob(mechanicId, jobId)) return null;
+    return await run();
+  } finally {
+    await Mechanic.updateOne({ _id: mechanicId, bookingLock: now }, { $unset: { bookingLock: 1 } });
+  }
+};
+
 /**
  * Give an open job to a mechanic at `price`. `only` are extra conditions the job must still
  * meet. Returns the job, or null when someone else was first.
  */
-const book = async (io, job, mechanicId, price, only = {}) => {
+const book = (io, job, mechanicId, price, only = {}) => whileFree(mechanicId, job._id, async () => {
   const mine = job.bids.find((b) => String(b.mechanic) === String(mechanicId));
-  const set = { status: 'accepted', mechanic: mechanicId, 'pricing.mechanicPrice': price, 'pricing.finalPrice': price };
+  const set = { status: 'accepted', acceptedAt: new Date(), mechanic: mechanicId, 'pricing.mechanicPrice': price, 'pricing.finalPrice': price };
   const taken = mine
     ? await ServiceRequest.findOneAndUpdate(
       { _id: job._id, status: 'pending', ...only },
@@ -54,6 +82,6 @@ const book = async (io, job, mechanicId, price, only = {}) => {
   }
   await withdrawOffers(io, mechanicId, job._id);
   return taken;
-};
+});
 
-module.exports = { OFFER_LASTS_MS, offerEnds, isLive, secondsLeft, withdrawOffers, book };
+module.exports = { offerEnds, requestEnds, cancelOffers, isLive, secondsLeft, withdrawOffers, book };

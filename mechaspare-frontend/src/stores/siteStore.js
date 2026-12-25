@@ -17,7 +17,7 @@ const useSiteStore = create(persist((set) => ({
       const { data } = await api.get('/settings/public');
       if (data.contact) set({ contact: data.contact });
       if (data.returnDays != null) set({ shop: { returnDays: data.returnDays, shippingFee: data.shippingFee, freeShippingOver: data.freeShippingOver } });
-      if (data.fixedJobs) set({ prices: { fixedJobs: data.fixedJobs, fittingPrice: data.fittingPrice, tow: data.tow } });
+      if (data.fixedJobs) set({ prices: { fixedJobs: data.fixedJobs, fittingPrice: data.fittingPrice, tow: data.tow, jobsOff: data.jobsOff || [], visitFee: data.visitFee, travelFee: data.travelFee } });
     } catch { /* keep the last known details */ }
   },
 }), { name: 'mechaspare-site', partialize: ({ contact }) => ({ contact }) }));

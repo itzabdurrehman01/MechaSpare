@@ -9,12 +9,16 @@ const { asyncHandler } = require('../middleware/errorHandler');
 const ServiceRequest = require('../models/ServiceRequest');
 
 const router = express.Router();
+/** The person's own job: either side can share it with family. */
+const mine = async (req) => (req.user.role === 'mechanic'
+  ? { _id: req.params.id, mechanic: (await require('../models/Mechanic').findOne({ user: req.user._id }).select('_id'))?._id || null }
+  : { _id: req.params.id, customer: req.user._id });
 const ENDED = ['completed', 'cancelled'];
 
-// @route   POST /api/share/job/:id   (customer who owns the job)
-router.post('/job/:id', verifyToken, authorize('customer'), asyncHandler(async (req, res) => {
+// @route   POST /api/share/job/:id   (the customer or the mechanic on the job)
+router.post('/job/:id', verifyToken, authorize('customer', 'mechanic'), asyncHandler(async (req, res) => {
   if (!/^[a-f\d]{24}$/i.test(req.params.id)) return res.status(404).json({ message: 'Job not found' });
-  const job = await ServiceRequest.findOne({ _id: req.params.id, customer: req.user._id });
+  const job = await ServiceRequest.findOne(await mine(req));
   if (!job) return res.status(404).json({ message: 'Job not found' });
   if (ENDED.includes(job.status)) return res.status(400).json({ message: 'This job has ended' });
   if (!job.share?.token) {

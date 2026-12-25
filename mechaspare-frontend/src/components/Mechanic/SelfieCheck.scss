@@ -1,0 +1,9 @@
+.selfie { display: grid; gap: 0.9rem; justify-items: start;
+  button { display: inline-flex; align-items: center; justify-content: center; gap: 0.45rem; min-height: 46px; padding: 0 1.1rem; border: 1px solid var(--border-medium); border-radius: var(--radius-md); background: var(--bg-surface); color: var(--text-primary); font: inherit; font-weight: 700; cursor: pointer; &:disabled { opacity: 0.6; } &:focus-visible { outline: 3px solid var(--signal); outline-offset: 2px; } }
+  .selfie__main { border-color: var(--safety); background: var(--safety); color: var(--safety-ink); }
+}
+.selfie__state { display: flex; gap: 0.8rem; svg { flex-shrink: 0; margin-top: 0.1rem; color: var(--text-secondary); } div { display: grid; gap: 0.2rem; } span { color: var(--text-secondary); line-height: 1.5; } }
+.selfie.is-approved .selfie__state svg { color: var(--status-success); }
+.selfie.is-rejected .selfie__state svg { color: var(--status-error); }
+.selfie__take { display: grid; gap: 0.8rem; width: 100%; p { margin: 0; line-height: 1.5; strong { display: block; font-size: 1.1rem; } } video { width: 100%; max-width: 380px; aspect-ratio: 3 / 4; object-fit: cover; border-radius: var(--radius-lg); background: #111; transform: scaleX(-1); } }
+.selfie__buttons { display: flex; flex-wrap: wrap; gap: 0.6rem; }

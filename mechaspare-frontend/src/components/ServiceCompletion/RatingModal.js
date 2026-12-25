@@ -3,6 +3,8 @@ import React, { useState } from 'react';
 import Modal from '../UI/Modal';
 import Button from '../UI/Button';
 import { Star } from 'lucide-react';
+import TagPicker, { fitting } from '../Booking/TagPicker';
+import { FOR_MECHANIC } from '../../config/ratingTags';
 import './RatingModal.scss';
 import { useT } from '../../i18n';
 
@@ -13,13 +15,14 @@ const RatingModal = ({ isOpen, onClose, onSubmit, mechanicName }) => {
     const [rating, setRating] = useState(0);
     const [hover, setHover] = useState(0);
     const [comment, setComment] = useState('');
+    const [tags, setTags] = useState([]);
     const [submitting, setSubmitting] = useState(false);
 
     const handleSubmit = async () => {
         if (!rating) return;
         setSubmitting(true);
         try {
-            await onSubmit?.(rating, comment.trim());
+            await onSubmit?.(rating, comment.trim(), fitting(FOR_MECHANIC, rating, tags));
         } finally {
             setSubmitting(false);
         }
@@ -51,6 +54,7 @@ const RatingModal = ({ isOpen, onClose, onSubmit, mechanicName }) => {
                     ))}
                 </div>
                 <p className="rating-label" aria-live="polite">{active ? t(LABELS[active]) : '\u00a0'}</p>
+                <TagPicker lists={FOR_MECHANIC} stars={rating} value={tags} onChange={setTags} />
                 <textarea
                     placeholder={t('Leave a detailed review (optional)...')}
                     rows="4"

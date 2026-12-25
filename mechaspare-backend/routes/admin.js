@@ -290,6 +290,9 @@ router.put('/mechanics/:id/verify', [
     if (missing.length) {
       return res.status(400).json({ message: `Approve these documents first: ${missing.map((t) => t.replace(/_/g, ' ')).join(', ')}` });
     }
+    const face = (await Mechanic.findById(req.params.id).select('verificationStatus +selfies').lean());
+    // People who applied before selfies existed are asked for one after they're approved.
+    if (face?.selfies?.length && face.selfies.at(-1).status !== 'approved') return res.status(400).json({ message: 'Compare their selfie with the CNIC and approve it first.' });
   }
 
   const application = await Mechanic.findById(req.params.id).select('user verificationStatus').lean();
@@ -354,6 +357,74 @@ router.put('/mechanics/:id/verify', [
     message: `Mechanic ${status} successfully`,
     mechanic
   });
+}));
+
+// @route   GET /api/admin/live
+// @desc    Every open request and job, and the mechanics who are online, for the live map
+router.get('/live', asyncHandler(async (req, res) => {
+  const { stillOpen } = require('../utils/jobDispatch');
+  const [open, active, online] = await Promise.all([
+    ServiceRequest.find({ status: 'pending', ...stillOpen() }).select('issue status location pricing.customerOffer searchKm createdAt isScheduled scheduleDate customer').populate('customer', 'name').limit(300).lean(),
+    ServiceRequest.find({ status: { $in: ACTIVE_STATUSES } }).select('issue status location pricing.finalPrice createdAt customer mechanic').populate('customer', 'name').populate({ path: 'mechanic', select: 'user', populate: { path: 'user', select: 'name location' } }).limit(300).lean(),
+    Mechanic.find({ verificationStatus: 'approved', isActive: true, 'availability.isAvailable': true }).select('user rating').populate('user', 'name location').limit(500).lean()
+  ]);
+  const busy = new Set(active.map((j) => String(j.mechanic?._id)));
+  const at = (u) => (u?.location?.coordinates?.length === 2 && u.location.coordinates.some(Boolean) ? u.location.coordinates : null);
+  res.json({
+    jobs: [...open, ...active].map((j) => ({ _id: j._id, issue: j.issue, status: j.status, at: j.location.coordinates, address: j.location.address, price: j.pricing?.finalPrice || j.pricing?.customerOffer, customer: j.customer?.name, mechanic: j.mechanic?.user?.name, mechanicAt: at(j.mechanic?.user), searchKm: j.searchKm, createdAt: j.createdAt, scheduleDate: j.isScheduled ? j.scheduleDate : undefined })),
+    mechanics: online.filter((m) => at(m.user)).map((m) => ({ _id: m._id, name: m.user.name, at: at(m.user), busy: busy.has(String(m._id)), rating: m.rating?.count ? Math.round(m.rating.average * 10) / 10 : null }))
+  });
+}));
+
+// @route   PUT /api/admin/users/:id/ban  { banned, reason }
+// @desc    Shut an account out, or let it back in
+router.put('/users/:id/ban', [param('id').isMongoId(), body('banned').isBoolean({ strict: true }), body('reason').if(body('banned').equals('true')).trim().isLength({ min: 5, max: 300 }).withMessage('Write why, for your own records')], validate, asyncHandler(async (req, res) => {
+  const { banned, reason } = req.body;
+  const user = await User.findById(req.params.id);
+  if (!user || user.role === 'admin') return res.status(404).json({ message: 'Account not found' });
+  if (banned && !(reason?.length >= 5)) return res.status(400).json({ message: 'Write why, for your own records' });
+  const mechanic = await Mechanic.findOne({ user: user._id }).select('_id');
+  if (banned && (await hasOpenRequest(user._id) || (mechanic && await hasActiveJob(mechanic._id)))) return res.status(409).json({ message: 'This person is on a job right now. Finish or cancel it first.' });
+  await User.updateOne({ _id: user._id }, banned ? { $set: { isActive: false, ban: { at: new Date(), reason, by: req.user._id } } } : { $set: { isActive: true }, $unset: { ban: 1 } });
+  if (mechanic) {
+    await Mechanic.updateOne({ _id: mechanic._id }, { $set: { isActive: !banned, ...(banned ? { 'availability.isAvailable': false } : {}) } });
+    if (banned) await require('../utils/offers').withdrawOffers(req.app.get('io'), mechanic._id);
+  }
+  await cacheService.del('admin:dashboard:stats');
+  return res.json({ message: banned ? 'This account can’t be used any more' : 'This account can be used again' });
+}));
+
+// @route   GET /api/admin/cancellations
+// @desc    Cancellation fees customers still owe, and jobs mechanics cancelled at the car
+router.get('/cancellations', asyncHandler(async (req, res) => {
+  const jobs = await ServiceRequest.find({ $or: [{ 'cancellation.fee.status': { $in: ['due', 'collecting'] } }, { 'cancellation.review': 'open' }] })
+    .select('issue cancellation cancellationReason customer mechanic').sort({ 'cancellation.at': -1 }).limit(200)
+    .populate('customer', 'name phone').populate({ path: 'mechanic', select: 'user', populate: { path: 'user', select: 'name phone' } }).lean();
+  const view = (j) => ({ _id: j._id, issue: j.issue, at: j.cancellation.at, reason: j.cancellationReason, customer: j.customer, mechanic: j.mechanic?.user, fee: j.cancellation.fee });
+  res.json({ fees: jobs.filter((j) => ['due', 'collecting'].includes(j.cancellation.fee?.status)).map(view), reviews: jobs.filter((j) => j.cancellation.review === 'open').map(view) });
+}));
+
+// @route   PUT /api/admin/cancellations/:id  { waive: true } or { fair: true|false }
+router.put('/cancellations/:id', [param('id').isMongoId(), body('waive').optional().isBoolean({ strict: true }), body('fair').optional().isBoolean({ strict: true })], validate, asyncHandler(async (req, res) => {
+  if (req.body.waive) {
+    const done = await ServiceRequest.updateOne({ _id: req.params.id, 'cancellation.fee.status': 'due' }, { $set: { 'cancellation.fee.status': 'waived' } });
+    return done.modifiedCount ? res.json({ message: 'The customer doesn’t have to pay this' }) : res.status(404).json({ message: 'This fee is already on a bill or settled' });
+  }
+  const { fair } = req.body;
+  if (fair === undefined) return res.status(400).json({ message: 'Choose what to do' });
+  // A good reason doesn't count against them.
+  const job = await ServiceRequest.findOneAndUpdate({ _id: req.params.id, 'cancellation.review': 'open' }, { $set: { 'cancellation.review': fair ? 'fair' : 'unfair', ...(fair ? { 'cancellation.late': false } : {}) } });
+  if (!job) return res.status(404).json({ message: 'This was already decided' });
+  if (fair) {
+    const m = await Mechanic.findById(job.mechanic);
+    if (m) {
+      const at = +job.cancellation.at;
+      m.letDowns = (m.letDowns || []).filter((d) => Math.abs(+d - at) > 60_000);
+      m.updateRating();
+      await m.save();
+    }
+  }
+  return res.json({ message: fair ? 'It no longer counts against the mechanic' : 'It stays on the mechanic’s record' });
 }));
 
 // @route   GET /api/admin/service-requests
@@ -753,7 +824,10 @@ router.post('/backups', asyncHandler(async (req, res) => {
 const SETTING_RULES = {
   commissionPercent: [0, 50], shippingFee: [0, 10000], freeShippingOver: [0, 1000000], referralReward: [0, 5000], minCustomerOffer: [0, 100000],
   priceJumpStart: [0, 100000], priceTyreChange: [0, 100000], priceOilChange: [0, 100000], priceCheckup: [0, 100000], priceFitting: [0, 100000],
-  towBase: [0, 100000], towPerKm: [0, 5000], cancelLimit: [0, 20], guaranteeDays: [0, 90], returnDays: [0, 60]
+  towBase: [0, 100000], towPerKm: [0, 5000], cancelLimit: [0, 20], guaranteeDays: [0, 90], returnDays: [0, 60],
+  offerSeconds: [15, 600], requestMinutes: [2, 120], ringSeconds: [10, 600], nightPercent: [0, 100], demandPercent: [0, 100],
+  vehicleMotorcycle: [10, 300], vehicleRickshaw: [10, 300], vehicleSuv: [10, 300], vehicleVan: [10, 300], vehicleTruck: [10, 400],
+  travelFee: [0, 5000], visitFee: [0, 10000], walletMinimum: [-50000, 10000], selfieDays: [0, 90]
 };
 
 router.get('/settings', asyncHandler(async (req, res) => {
@@ -766,6 +840,7 @@ const CONTACT_FIELDS = ['supportPhone', 'supportWhatsapp', 'supportEmail', 'supp
 router.put('/settings', [
   ...Object.entries(SETTING_RULES).map(([k, [min, max]]) => body(k).optional().isFloat({ min, max }).withMessage(`${k} must be between ${min} and ${max}`)),
   body('limitPrices').optional().isBoolean({ strict: true }),
+  body('jobsOff').optional().isArray({ max: 20 }), body('jobsOff.*').isString().matches(/^[a-z_]{2,20}$/),
   phoneRule('supportPhone', 'phone number'),
   phoneRule('supportWhatsapp', 'WhatsApp number'),
   body('supportEmail').optional().isString().trim().if((v) => v !== '').isEmail().withMessage('Enter a valid email address'),
@@ -778,6 +853,7 @@ router.put('/settings', [
   const update = {};
   Object.keys(SETTING_RULES).forEach((k) => { if (req.body[k] !== undefined) update[k] = Number(req.body[k]); });
   if (req.body.limitPrices !== undefined) update.limitPrices = req.body.limitPrices;
+  if (req.body.jobsOff) update.jobsOff = [...new Set(req.body.jobsOff)];
   CONTACT_FIELDS.forEach((k) => { if (req.body[k] !== undefined) update[k] = req.body[k]; });
   if (req.body.transferAccounts) update.transferAccounts = req.body.transferAccounts.map(({ method, title, number }) => ({ method, title, number }));
   const settings = await Settings.findOneAndUpdate({ key: 'platform' }, { $set: { ...update, updatedBy: req.user._id } }, { returnDocument: 'after', upsert: true, setDefaultsOnInsert: true }).lean();
@@ -821,6 +897,18 @@ router.get('/analytics/overview', [query('days').optional().isInt({ min: 7, max:
     ServiceRequest.aggregate([{ $match: { createdAt: { $gte: since } } }, { $group: { _id: { $ifNull: ['$location.city', { $trim: { input: { $arrayElemAt: [{ $split: [{ $ifNull: ['$location.address', 'Unknown'] }, ','] }, -1] } } }] }, count: { $sum: 1 } } }, { $sort: { count: -1 } }, { $limit: 8 }])
   ]);
 
+  // Minutes from request to booking, and why jobs were cancelled.
+  const [match, reasons] = await Promise.all([
+    ServiceRequest.aggregate([
+      { $match: { createdAt: { $gte: since }, acceptedAt: { $ne: null }, isScheduled: { $ne: true } } },
+      { $group: { _id: null, avg: { $avg: { $divide: [{ $subtract: ['$acceptedAt', '$createdAt'] }, 60000] } } } }
+    ]),
+    ServiceRequest.aggregate([
+      { $match: { createdAt: { $gte: since }, status: 'cancelled' } },
+      { $group: { _id: { by: '$cancellation.by', reason: '$cancellationReason' }, count: { $sum: 1 } } }, { $sort: { count: -1 } }, { $limit: 10 }
+    ])
+  ]);
+
   const series = [];
   for (let d = 0; d < days; d += 1) {
     const date = new Date(Date.now() - (days - 1 - d) * 86400_000 + 5 * 3600_000).toISOString().slice(0, 10);
@@ -833,6 +921,8 @@ router.get('/analytics/overview', [query('days').optional().isInt({ min: 7, max:
   res.json({
     days, series, totals,
     completionRate: totals.requests ? Math.round((totals.completed / totals.requests) * 100) : 0,
+    avgMinutesToMatch: match[0] ? Math.round(match[0].avg * 10) / 10 : null,
+    cancelReasons: reasons.map((r) => ({ by: r._id.by || 'unknown', reason: r._id.reason || 'No reason provided', count: r.count })),
     avgMinutesToFirstOffer: responseTimes[0] ? Math.round(responseTimes[0].avg * 10) / 10 : null,
     statusCounts: Object.fromEntries(statusCounts.map((s) => [s._id, s.count])),
     topMechanics: topMechanics.map((m) => ({ name: m.name || 'Mechanic', jobs: m.jobs, revenue: m.revenue || 0, rating: m.rating ? Math.round(m.rating * 10) / 10 : null })),

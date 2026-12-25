@@ -49,10 +49,14 @@ const checkStartCode = async (jobId, given) => {
 const SLOW_MECHANIC = 60 * MINUTE; // set off this long ago and still not there
 const NO_SHOW = 15 * MINUTE;       // how long a mechanic waits at the car
 const COUNT_FOR = 30 * DAY;
+const CHANGED_MIND = 2 * MINUTE;   // a customer can still cancel freely this soon after booking
 
 /** Would cancelling now let the other side down? `by` is customer, mechanic or admin. */
 const isLateCancel = (job, by, now = Date.now()) => {
+  // They were asked to agree again after something changed.
+  if (job.change?.at) return false;
   if (by === 'customer') {
+    if (job.acceptedAt && now - job.acceptedAt < CHANGED_MIND) return false;
     if (job.status === 'on_the_way') return !(job.leftAt && now - job.leftAt > SLOW_MECHANIC);
     return job.status === 'arrived';
   }
@@ -62,6 +66,15 @@ const isLateCancel = (job, by, now = Date.now()) => {
     return job.status === 'on_the_way';
   }
   return false;
+};
+
+/** What the customer owes the mechanic when they cancel now: { amount, kind } or null. */
+const cancelFee = async (job, by, now = Date.now()) => {
+  if (by !== 'customer' || !job.mechanic || job.guaranteeOf || job.place === 'workshop' || !isLateCancel(job, by, now)) return null;
+  const { travelFee, visitFee } = await Settings.current();
+  const kind = job.status === 'arrived' ? 'visit' : 'travel';
+  const amount = Math.min(kind === 'visit' ? visitFee : travelFee, job.pricing?.finalPrice || 0);
+  return amount > 0 ? { amount, kind } : null;
 };
 
 const lateCount = async (userId, by, mechanicId, now = Date.now()) => {
@@ -83,7 +96,7 @@ const pause = (userId, until, reason) => User.updateOne(
 const cancelPreview = async (job, by, userId, mechanicId) => {
   const { cancelLimit } = await Settings.current();
   const late = cancelLimit > 0 && isLateCancel(job, by);
-  return { late, count: late ? await lateCount(userId, by, mechanicId) : 0, limit: cancelLimit };
+  return { late, count: late ? await lateCount(userId, by, mechanicId) : 0, limit: cancelLimit, fee: (await cancelFee(job, by))?.amount || 0 };
 };
 
 /** After a late cancellation: count it, and pause the account at the limit. Returns a message or ''. */
@@ -102,11 +115,18 @@ const afterLateCancel = async (userId, by, mechanicId) => {
 const pauseOf = async (userId) => {
   const [user, { cancelLimit }] = await Promise.all([User.findById(userId).select('bookingPause').lean(), Settings.current()]);
   const { until, reason = 'late' } = user?.bookingPause || {};
-  return until > new Date() && (cancelLimit > 0 || reason === 'fake') ? { until, reason } : null;
+  return until > new Date() && (cancelLimit > 0 || reason !== 'late') ? { until, reason } : null;
 };
 const pausedUntil = async (userId) => (await pauseOf(userId))?.until || null;
 
-const pauseMessage = (until, by, reason) => (reason === 'fake'
+/** For holds that only an admin ends. */
+const UNTIL_REVIEWED = () => new Date(Date.now() + 3650 * DAY);
+
+const pauseMessage = (until, by, reason) => (reason === 'review'
+  ? 'Your account is on hold while our team looks into a safety report. We’ll contact you. You can also write to us from the Help page.'
+  : reason === 'rating'
+  ? 'Your account is on hold because of a low rating. Our team will contact you. You can also write to us from the Help page.'
+  : reason === 'fake'
   ? `A mechanic reported that nobody was at the car, so you can’t book a mechanic until ${pkTime(until)}. Contact us from the Help page if this is a mistake.`
   : `You cancelled late several times, so you can’t ${by === 'mechanic' ? 'take jobs' : 'book a mechanic'} until ${pkTime(until)}. Contact us from the Help page if this is a mistake.`);
 
@@ -150,14 +170,15 @@ const customerRecords = async (customers, now = Date.now()) => {
 };
 
 /** Part of a User query that leaves out paused accounts. */
-const notPaused = async () => ((await Settings.current()).cancelLimit > 0 ? { 'bookingPause.until': { $not: { $gt: new Date() } } } : {});
+const notPaused = async () => ((await Settings.current()).cancelLimit > 0 ? { 'bookingPause.until': { $not: { $gt: new Date() } } }
+  : { $nor: [{ 'bookingPause.until': { $gt: new Date() }, 'bookingPause.reason': { $in: ['fake', 'review', 'rating'] } }] });
 
 // ---- Repair guarantee ----
 const NO_GUARANTEE = { problem: ['battery', 'fuel', 'tow'], fixedJob: ['jump_start', 'checkup'] }; // help that isn't a repair
 
 /** Until when a job finished now is covered, or null. */
 const guaranteeUntil = async (job, now = Date.now()) => {
-  if (job.guaranteeOf || job.serviceType === 'tow' || NO_GUARANTEE.problem.includes(job.problem) || NO_GUARANTEE.fixedJob.includes(job.fixedJob)) return null;
+  if (job.visitOnly || job.guaranteeOf || job.serviceType === 'tow' || NO_GUARANTEE.problem.includes(job.problem) || NO_GUARANTEE.fixedJob.includes(job.fixedJob)) return null;
   const { guaranteeDays } = await Settings.current();
   return guaranteeDays > 0 ? new Date(now + guaranteeDays * DAY) : null;
 };
@@ -195,6 +216,6 @@ const approvedExtras = (job) => (job.extras || []).filter((e) => e.status === 'a
 const extrasTotal = (job) => approvedExtras(job).reduce((sum, e) => sum + e.amount, 0);
 
 module.exports = {
-  startCodeOf, checkStartCode, isLateCancel, cancelPreview, afterLateCancel, pause, pauseOf, pausedUntil, pauseMessage, notPaused, FAKE_WAIT, FAKE_LIMIT, fakeReporters, afterFakeReport, customerRecords,
+  startCodeOf, checkStartCode, isLateCancel, cancelFee, cancelPreview, UNTIL_REVIEWED, afterLateCancel, pause, pauseOf, pausedUntil, pauseMessage, notPaused, FAKE_WAIT, FAKE_LIMIT, fakeReporters, afterFakeReport, customerRecords,
   guaranteeUntil, toAdmin, escalateGuarantees, approvedExtras, extrasTotal
 };

@@ -83,7 +83,7 @@
 
 .settings__car-form {
   display: grid;
-  grid-template-columns: 1fr 1.2fr 0.7fr 1fr auto;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
   gap: 0.5rem;
   select, input {
     min-height: 44px;
@@ -154,4 +154,7 @@
   button { min-height: 44px; min-width: 7rem; padding: 0 1rem; border: 2px solid var(--border-color); border-radius: var(--radius-md, 12px); background: none; color: var(--text-primary); font: inherit; font-weight: 700; cursor: pointer;
     &.is-on { border-color: var(--safety); background: color-mix(in srgb, var(--safety) 12%, transparent); }
     &[lang='ur'] { font-family: 'Noto Nastaliq Urdu', serif; } } }
-
+.settings__contact-form { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.9rem; input { flex: 1 1 11rem; min-height: 46px; padding: 0 0.8rem; border: 1px solid var(--border-medium); border-radius: var(--radius-md); background: var(--input-bg); color: var(--text-primary); font: inherit; } }
+.profile-photo { display: flex; align-items: center; gap: 1rem; margin-bottom: 1.2rem; button { display: inline-flex; align-items: center; gap: 0.45rem; min-height: 44px; padding: 0 1rem; border: 1px solid var(--border-medium); border-radius: var(--radius-md); background: var(--bg-surface); color: var(--text-primary); font: inherit; font-weight: 600; cursor: pointer; } }
+.profile-photo__face { display: grid; place-items: center; width: 72px; height: 72px; flex-shrink: 0; overflow: hidden; border-radius: 50%; background: var(--safety); color: var(--safety-ink); font-size: 1.7rem; font-weight: 800; img { width: 100%; height: 100%; object-fit: cover; } }
+.settings__again { display: inline-flex; align-items: center; min-height: 44px; font-weight: 700; }

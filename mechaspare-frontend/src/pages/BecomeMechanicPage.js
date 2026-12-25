@@ -3,12 +3,13 @@
 // customer account until our team approves it.
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { BadgeCheck, CircleX, Clock3, CreditCard, FileText, Loader2, Smartphone, Wrench } from 'lucide-react';
+import { BadgeCheck, CircleX, Clock3, CreditCard, FileText, Loader2, ScanFace, Smartphone, Wrench } from 'lucide-react';
 import useAuth from '../hooks/useAuth';
 import { useToast } from '../contexts/ToastContext';
 import { useT } from '../i18n';
 import { applicationService } from '../services/applicationService';
 import { disconnectSocket } from '../services/realtime';
+import SelfieCheck from '../components/Mechanic/SelfieCheck';
 import IdDocuments from '../components/Mechanic/IdDocuments';
 import SpecialtyPicker from '../components/Mechanic/SpecialtyPicker';
 import InputField from '../components/UI/InputField';
@@ -21,6 +22,7 @@ const NEEDS = [
   [CreditCard, 'Your CNIC', 'The number, and clear photos of the front and back'],
   [FileText, 'Your licence', 'A driving or trade licence, with its number'],
   [Wrench, 'A work demo', 'A photo or short video of you doing a repair, and a few words about it'],
+  [ScanFace, 'A selfie', 'Taken when you apply, to compare with your CNIC'],
   [Smartphone, 'A mobile number', 'So we can reach you about your application'],
 ];
 
@@ -114,6 +116,7 @@ const BecomeMechanicPage = () => {
     return () => window.removeEventListener('focus', load);
   }, [waiting, load]);
 
+  const onSelfie = useCallback((selfie) => setApp((a) => (a ? { ...a, selfie } : a)), []);
   const onDocuments = useCallback((documents) => setApp((a) => (a ? { ...a, documents } : a)), []);
 
   const submit = async () => {
@@ -137,7 +140,8 @@ const BecomeMechanicPage = () => {
   const editing = app && ['none', 'draft', 'rejected'].includes(app.status);
   const saved = !!(app?.details?.cnicNumber && app.details.workSummary);
   const docsReady = (app?.documents || []).filter((d) => d.required).every((d) => ['pending', 'approved'].includes(d.status));
-  const docProblem = waiting && app.documents.some((d) => d.status === 'rejected');
+  const selfieReady = ['pending', 'approved'].includes(app?.selfie?.status);
+  const docProblem = waiting && (app.selfie?.status === 'rejected' || app.documents.some((d) => d.status === 'rejected'));
 
   return (
     <div className="apply">
@@ -168,8 +172,8 @@ const BecomeMechanicPage = () => {
         <section className={`apply__status ${docProblem ? 'is-bad' : ''}`} role="status">
           <Clock3 size={28} aria-hidden="true" />
           <div>
-            <h2>{docProblem ? t('We need a new copy of a document') : t('We’re checking your application')}</h2>
-            <p>{docProblem ? t('Upload it again below. You don’t need to send the application again.') : t('We’ll let you know when it’s decided. Until then you can keep using MechaSpare as a customer.')}</p>
+            <h2>{docProblem ? t(app.selfie?.status === 'rejected' ? 'We need a new selfie' : 'We need a new copy of a document') : t('We’re checking your application')}</h2>
+            <p>{docProblem ? t(app.selfie?.status === 'rejected' ? 'Take it again below. You don’t need to send the application again.' : 'Upload it again below. You don’t need to send the application again.') : t('We’ll let you know when it’s decided. Until then you can keep using MechaSpare as a customer.')}</p>
           </div>
         </section>
       )}
@@ -185,6 +189,7 @@ const BecomeMechanicPage = () => {
         <section className="apply__card">
           {editing && <h2>{t('2. Your documents and work demo')}</h2>}
           <IdDocuments onChange={onDocuments} />
+          <div className="apply__selfie"><SelfieCheck onChange={onSelfie} /></div>
         </section>
       )}
       {!needsPhone && editing && !saved && <p className="apply__next">{t('Save your details to add your documents and work demo.')}</p>}
@@ -192,8 +197,9 @@ const BecomeMechanicPage = () => {
         <section className="apply__card">
           <h2>{t('3. Send your application')}</h2>
           <p>{t('Once you’re approved, this account becomes a mechanic account. To book help or buy parts for yourself after that, use a separate customer account.')}</p>
-          <Button variant="primary" onClick={submit} disabled={sending || !docsReady}>{sending ? t('Sending…') : t('Send application')}</Button>
+          <Button variant="primary" onClick={submit} disabled={sending || !docsReady || !selfieReady}>{sending ? t('Sending…') : t('Send application')}</Button>
           {!docsReady && <p className="apply__next">{t('Upload your CNIC (front and back), licence and work demo to send it.')}</p>}
+          {docsReady && !selfieReady && <p className="apply__next">{t('Take your selfie to send it.')}</p>}
         </section>
       )}
     </div>

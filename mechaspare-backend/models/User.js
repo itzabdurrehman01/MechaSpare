@@ -103,8 +103,10 @@ const userSchema = new mongoose.Schema({
     count: { type: Number, default: 0 }
   },
   // After several late cancellations or fake job reports (utils/jobRules.js).
-  bookingPause: { until: Date, forgivenAt: Date, reason: { type: String, enum: ['late', 'fake'] } },
-  // Who the emergency button offers to message.
+  bookingPause: { until: Date, forgivenAt: Date, reason: { type: String, enum: ['late', 'fake', 'review', 'rating'] } },
+  ban: { at: Date, reason: String, by: { type: mongoose.Schema.Types.ObjectId, ref: 'User' } }, // shut out by an admin
+  // Who the emergency button offers to message, up to 5. The single contact below is from before.
+  trustedContacts: { type: [{ _id: false, name: { type: String, trim: true, maxlength: 60 }, phone: { type: String, trim: true, maxlength: 20 } }], default: undefined },
   emergencyContact: { name: { type: String, trim: true, maxlength: 60 }, phone: { type: String, trim: true, maxlength: 20 } },
   preferences: {
     notifications: {

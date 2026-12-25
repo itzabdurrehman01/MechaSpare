@@ -6,6 +6,7 @@ import { useAdminStore } from '../../stores/adminStore';
 import { useToast } from '../../contexts/ToastContext';
 import api from '../../services/apiService';
 import { resolveAssetUrl } from '../../services/sparePartsService';
+import { SelfieQueue } from '../../components/Admin/SelfieReview';
 import DocReview from '../../components/Admin/DocReview';
 import PricePlate from '../../components/Cards/PricePlate';
 import { Empty, Failed, Pager, ReasonForm, Skeleton, Tabs, day } from '../../components/Admin/AdminBits';
@@ -18,7 +19,7 @@ const NONE = {
   rejected: ['No rejected mechanics', 'Mechanics you turn down are listed here.'],
 };
 
-const MISSING = { details: 'Their details', cnic_front: 'Photo of the CNIC front', cnic_back: 'Photo of the CNIC back', license: 'Photo of the licence', work_demo: 'Work demo' };
+const MISSING = { details: 'Their details', cnic_front: 'Photo of the CNIC front', cnic_back: 'Photo of the CNIC back', license: 'Photo of the licence', work_demo: 'Work demo', selfie: 'Selfie' };
 // 0301…, 301… and +92301… all become 92301…, the form WhatsApp links need.
 const whatsappLink = (phone, text) => `https://wa.me/92${phone.replace(/\D/g, '').slice(-10)}?text=${encodeURIComponent(text)}`;
 
@@ -150,6 +151,7 @@ const AdminMechanicsPage = () => {
 
   return (
     <>
+      <SelfieQueue />
       <div className="adm-bar"><Tabs label="Mechanics" value={status} onChange={(s) => { setStatus(s); setPage(1); }} options={TABS} /></div>
       {error ? <Failed message={error} onRetry={load} /> : !data ? <Skeleton /> : data.mechanics.length === 0 ? <Empty icon={UserCheck} title={NONE[status][0]}>{NONE[status][1]}</Empty> : (
         <ul className="adm-grid">{data.mechanics.map((m) => (status === 'unfinished' ? <UnfinishedCard key={m._id} a={m} /> : <MechanicCard key={m._id} m={m} status={status} onDecided={decided} />))}</ul>

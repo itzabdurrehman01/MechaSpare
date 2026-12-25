@@ -8,6 +8,7 @@ import { useToast } from '../../contexts/ToastContext';
 import PricePlate from '../Cards/PricePlate';
 import { useAdminStore } from '../../stores/adminStore';
 import { Empty, PhotoRow, Skeleton, Tabs, pkr } from './AdminBits';
+import { PROBLEMS } from '../../config/requests';
 import { BackupPanel, TwoStepPanel } from './AdminSafety';
 import { ContactPanel, TransferAccountsPanel } from './AdminShopDetails';
 
@@ -34,6 +35,7 @@ export const AnalyticsPanel = () => {
             <div><span>Jobs requested</span><strong>{data.totals.requests}</strong></div>
             <div><span>Jobs finished</span><strong>{data.completionRate}%</strong></div>
             <div><span>Wait for first offer</span><strong>{data.avgMinutesToFirstOffer == null ? 'No data' : `${data.avgMinutesToFirstOffer} min`}</strong></div>
+            <div><span>Time to agree a mechanic</span><strong>{data.avgMinutesToMatch == null ? 'No data' : `${data.avgMinutesToMatch} min`}</strong></div>
             <div><span>Parts orders</span><strong>{data.totals.orders}</strong></div>
           </div>
           <div className="admin-charts">
@@ -77,6 +79,12 @@ export const AnalyticsPanel = () => {
                 <ol className="adm-bars">{data.cities.map((c) => <li key={c.city} style={{ '--w': c.count / Math.max(...data.cities.map((x) => x.count)) }}><strong>{c.city}</strong><span>{c.count}</span></li>)}</ol>
               )}
             </div>
+            <div>
+              <h3>Why jobs are cancelled</h3>
+              {!data.cancelReasons?.length ? <p className="admin-tool__muted">No cancellations in this period.</p> : (
+                <ol>{data.cancelReasons.map((r) => <li key={`${r.by}${r.reason}`}><strong>{r.reason}</strong><span>{r.count} by {r.by === 'mechanic' ? 'mechanics' : r.by === 'customer' ? 'drivers' : 'the system or an admin'}</span></li>)}</ol>
+              )}
+            </div>
           </div>
         </>
       )}
@@ -85,7 +93,7 @@ export const AnalyticsPanel = () => {
 };
 
 // ---------- Disputes ----------
-const REASON = { not_fixed: 'Not fixed', overcharged: 'Overcharged', no_show: 'No-show', damage: 'Damage', behaviour: 'Behaviour', wrong_part: 'Wrong part', not_delivered: 'Not delivered', other: 'Other' };
+const REASON = { not_fixed: 'Not fixed', overcharged: 'Overcharged', no_show: 'No-show', damage: 'Damage', behaviour: 'Behaviour', safety: 'Felt unsafe', wrong_part: 'Wrong part', not_delivered: 'Not delivered', other: 'Other' };
 
 const DisputeRow = ({ d, onDone }) => {
   const { showToast } = useToast();
@@ -117,17 +125,19 @@ const DisputeRow = ({ d, onDone }) => {
       {open && (
         <div className="dispute__body">
           <p className="dispute__details">“{d.details}”</p>
+          {d.reportedBy === 'mechanic' && <p className="admin-tool__muted">Reported by the mechanic about the customer.</p>}
+          {d.froze && <p className="adm-warn">Both accounts are on hold until you decide this. Ban one from the Accounts page if you need to.</p>}
           <p className="admin-tool__muted">{[d.customer?.email, d.customer?.phone].filter(Boolean).join(', ')}. Payment: {d.about?.paid || 'unknown'}{d.about?.method ? ` (${d.about.method})` : ''}</p>
           {d.about?.extras?.length > 0 && <p className="admin-tool__muted">Extra costs: {d.about.extras.map((x) => `${x.label}, ${pkr(x.amount)} (${{ approved: 'approved', declined: 'refused', pending: 'not answered' }[x.status]})`).join('; ')}</p>}
           {[['problem', 'Problem'], ['before', 'Before'], ['after', 'After']].map(([k, label]) => d.about?.photos?.[k]?.length > 0 && <PhotoRow key={k} label={label} photos={d.about.photos[k]} />)}
-          <label className="adm-field"><span>What did you decide? The customer sees this.</span><textarea rows={2} value={resolution} onChange={(e) => setResolution(e.target.value)} maxLength={1000} /></label>
-          <div className="dispute__refund">
+          <label className="adm-field"><span>What did you decide? {d.reportedBy === 'mechanic' ? 'The mechanic' : 'The customer'} sees this.</span><textarea rows={2} value={resolution} onChange={(e) => setResolution(e.target.value)} maxLength={1000} /></label>
+          {d.reportedBy !== 'mechanic' && <div className="dispute__refund">
             <label>Refund PKR <input type="number" min={1} max={d.about?.amount || undefined} value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="0" /></label>
             <select value={method} onChange={(e) => setMethod(e.target.value)} aria-label="Refund to">
               <option value="original">to the original payment</option>
               <option value="credit">as MechaSpare credit</option>
             </select>
-          </div>
+          </div>}
           <div className="dispute__actions">
             <button type="button" className="adm-btn adm-btn--main" disabled={busy || resolution.trim().length < 5} onClick={() => decide('resolved')}>Resolve{amount ? ` and refund ${pkr(amount)}` : ''}</button>
             <button type="button" className="adm-btn" disabled={busy || resolution.trim().length < 5} onClick={() => decide('rejected')}>Reject</button>
@@ -203,10 +213,46 @@ const PausedAccounts = () => {
     <section className="admin-tool adm-paused">
       <h2>Paused accounts</h2>
       <ul>{list.map((u) => (
-        <li key={u._id}><span><strong>{u.name}</strong><small>{u.role === 'mechanic' ? 'Mechanic' : 'Driver'}, {u.phone}, {u.reason === 'fake' ? 'reported for a fake request' : 'cancelled late several times'}, until {new Date(u.until).toLocaleString('en-PK', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}</small></span>
+        <li key={u._id}><span><strong>{u.name}</strong><small>{u.role === 'mechanic' ? 'Mechanic' : 'Driver'}, {u.phone}, {{ fake: 'reported for a fake request', review: 'on hold for a safety report', rating: 'rating too low, look at their account' }[u.reason] || 'cancelled late several times'}, until {new Date(u.until).toLocaleString('en-PK', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}</small></span>
           <button type="button" className="adm-btn" onClick={() => end(u)}>End pause</button></li>
       ))}</ul>
     </section>
+  );
+};
+
+// Fees customers owe for cancelling late, and jobs a mechanic cancelled at the car.
+const Cancellations = ({ onChange }) => {
+  const { showToast } = useToast();
+  const [data, setData] = useState({ fees: [], reviews: [] });
+  const load = () => api.get('/admin/cancellations').then((r) => setData(r.data)).catch(() => {});
+  useEffect(() => { load(); }, []);
+  const send = async (j, body) => {
+    try { const { data: r } = await api.put(`/admin/cancellations/${j._id}`, body); showToast(r.message, 'success'); } catch (e) { showToast(errMsg(e, 'Could not save this'), 'error'); }
+    load(); onChange();
+  };
+  return (
+    <>
+      {data.reviews.map((j) => (
+        <section key={j._id} className="adm-alert">
+          <h2>{j.mechanic?.name || 'A mechanic'} cancelled at the car</h2>
+          <p>They wrote: “{j.reason}”</p>
+          <Who label="Mechanic" p={j.mechanic} />
+          <Who label="Customer" p={j.customer} />
+          <span>{j.issue}, {when(j.at)}</span>
+          <div className="adm-alert__actions"><button type="button" className="adm-btn adm-btn--main" onClick={() => send(j, { fair: true })}>Good reason</button><button type="button" className="adm-btn" onClick={() => send(j, { fair: false })}>Count it against them</button></div>
+        </section>
+      ))}
+      {data.fees.length > 0 && (
+        <section className="admin-tool adm-paused">
+          <h2>Cancellation fees to collect</h2>
+          <p className="admin-tool__muted">Added to the customer’s next job.</p>
+          <ul>{data.fees.map((j) => (
+            <li key={j._id}><span><strong>{j.customer?.name || 'Deleted account'}, {pkr(j.fee.amount)}</strong><small>{j.issue}, {when(j.at)}. {j.reason}</small></span>
+              {j.fee.status === 'due' && <button type="button" className="adm-btn" onClick={() => send(j, { waive: true })}>Don’t charge it</button>}</li>
+          ))}</ul>
+        </section>
+      )}
+    </>
   );
 };
 
@@ -221,13 +267,14 @@ export const DisputesPanel = () => {
     <>
       <EmergencyAlerts onChange={refreshCounts} />
       <FakeReports onChange={() => { refreshCounts(); setSettled((n) => n + 1); }} />
+      <Cancellations onChange={refreshCounts} />
       <PausedAccounts key={settled} />
       <div className="adm-bar"><Tabs label="Problems" value={status} onChange={setStatus} options={[['open', 'To settle'], ['resolved', 'Resolved'], ['rejected', 'Rejected']]} /></div>
       {list === null ? <Skeleton /> : list.length === 0 ? (
         <Empty icon={Scale} title={status === 'open' ? 'No problems to settle' : 'Nothing here'}>{status === 'open' ? 'When a customer reports a bad job or order, you decide it here.' : 'Choose another tab to see more.'}</Empty>
       ) : (
         <ul className="disputes">{list.map((d) => (status === 'open'
-          ? <DisputeRow key={d._id} d={d} onDone={() => { load(); refreshCounts(); }} />
+          ? <DisputeRow key={d._id} d={d} onDone={() => { load(); refreshCounts(); setSettled((n) => n + 1); }} />
           : <li key={d._id} className="dispute"><div className="dispute__summary"><span className="dispute__reason">{REASON[d.reason]}</span><strong>{d.about?.title}</strong><span>{d.resolution}{d.refund?.amount ? ` Refunded ${pkr(d.refund.amount)}${d.refund.method === 'credit' ? ' as credit' : ''}.` : ''}</span></div></li>))}
         </ul>
       )}
@@ -297,6 +344,20 @@ const FIELDS = [
   ['minCustomerOffer', 'Lowest price a driver can offer', 'PKR', ''],
   ['cancelLimit', 'Late cancellations before a pause', 'Times', 'In 30 days, for drivers and mechanics. Use 0 for no pauses.'],
   ['guaranteeDays', 'Repair guarantee', 'Days', 'Free repair if the same problem comes back. Use 0 for no guarantee.'],
+  ['requestMinutes', 'How long a request stays open', 'Minutes', ''],
+  ['offerSeconds', 'How long one offer counts', 'Seconds', ''],
+  ['ringSeconds', 'Wait before asking further away', 'Seconds', 'Mechanics within 3 km are asked first, then 6 km, then 10 km.'],
+  ['nightPercent', 'Added at night', '%', 'From 10 pm to 6 am.'],
+  ['demandPercent', 'Most added when mechanics are short', '%', ''],
+  ['vehicleMotorcycle', 'Motorcycle', '% of a car', ''],
+  ['vehicleRickshaw', 'Rickshaw', '% of a car', ''],
+  ['vehicleSuv', 'SUV or jeep', '% of a car', ''],
+  ['vehicleVan', 'Van', '% of a car', ''],
+  ['vehicleTruck', 'Truck', '% of a car', ''],
+  ['travelFee', 'Customer cancels while the mechanic is on the way', 'PKR', 'Added to their next job.'],
+  ['visitFee', 'Customer cancels at the car, or refuses a needed extra cost', 'PKR', ''],
+  ['walletMinimum', 'Lowest wallet balance for sending offers', 'PKR', 'Use a minus number to let mechanics owe some money.'],
+  ['selfieDays', 'Selfie check', 'Days', 'How often mechanics take a new selfie. Use 0 for only once.'],
   ['priceJumpStart', 'Battery jump start', 'PKR', ''],
   ['priceTyreChange', 'Tyre change', 'PKR', ''],
   ['priceOilChange', 'Oil change', 'PKR', ''],
@@ -309,7 +370,7 @@ const FIELDS = [
   ['returnDays', 'Time to return a part', 'Days', 'After it’s delivered. Use 0 for no returns.'],
   ['referralReward', 'Reward for each person', 'PKR', 'Credit for both people when an invited driver finishes their first booking.'],
 ];
-const SETTING_GROUPS = [['Mechanic jobs', ['commissionPercent', 'minCustomerOffer', 'cancelLimit', 'guaranteeDays']], ['Set prices (0 hides the job)', ['priceJumpStart', 'priceTyreChange', 'priceOilChange', 'priceCheckup', 'priceFitting']], ['Suggested tow price', ['towBase', 'towPerKm']], ['Parts delivery and returns', ['shippingFee', 'freeShippingOver', 'returnDays']], ['Invite a friend', ['referralReward']]];
+const SETTING_GROUPS = [['Mechanic jobs', ['commissionPercent', 'minCustomerOffer', 'cancelLimit', 'guaranteeDays', 'walletMinimum', 'selfieDays']], ['Requests and offers', ['requestMinutes', 'offerSeconds', 'ringSeconds']], ['Suggested price', ['nightPercent', 'demandPercent', 'vehicleMotorcycle', 'vehicleRickshaw', 'vehicleSuv', 'vehicleVan', 'vehicleTruck']], ['Cancellation fees', ['travelFee', 'visitFee']], ['Set prices (0 hides the job)', ['priceJumpStart', 'priceTyreChange', 'priceOilChange', 'priceCheckup', 'priceFitting']], ['Suggested tow price', ['towBase', 'towPerKm']], ['Parts delivery and returns', ['shippingFee', 'freeShippingOver', 'returnDays']], ['Invite a friend', ['referralReward']]];
 export const SettingsPanel = () => {
   const { showToast } = useToast();
   const [values, setValues] = useState(null);
@@ -320,13 +381,13 @@ export const SettingsPanel = () => {
     setBusy(true);
     try {
       const payload = Object.fromEntries(FIELDS.map(([k]) => [k, Number(values[k])]));
-      const { data } = await api.put('/admin/settings', payload);
+      const { data } = await api.put('/admin/settings', { ...payload, jobsOff: values.jobsOff || [] });
       setValues(data.settings);
       showToast('Settings saved', 'success');
     } catch (err) { showToast(errMsg(err, 'Could not save settings'), 'error'); } finally { setBusy(false); }
   };
   // Keep whatever is typed but not saved in the prices above.
-  const setSaved = (settings) => setValues((v) => ({ ...settings, ...Object.fromEntries(FIELDS.map(([k]) => [k, v[k]])) }));
+  const setSaved = (settings) => setValues((v) => ({ ...settings, ...Object.fromEntries(FIELDS.map(([k]) => [k, v[k]])), jobsOff: v.jobsOff }));
   if (values === null) return <Skeleton />;
   if (!values) return <Empty icon={SlidersHorizontal} title="Couldn’t load settings">Refresh the page to try again.</Empty>;
   return (
@@ -338,11 +399,20 @@ export const SettingsPanel = () => {
           {FIELDS.filter(([k]) => keys.includes(k)).map(([k, label, unit, hint]) => (
             <label key={k} className="adm-setting">
               <span>{label}{hint && <small>{hint}</small>}</span>
-              <span className="adm-unit" data-unit={unit}><input type="number" min={0} required value={values[k] ?? ''} onChange={(e) => setValues({ ...values, [k]: e.target.value })} /></span>
+              <span className="adm-unit" data-unit={unit}><input type="number" min={k === 'walletMinimum' ? undefined : 0} required value={values[k] ?? ''} onChange={(e) => setValues({ ...values, [k]: e.target.value })} /></span>
             </label>
           ))}
         </section>
       ))}
+      <section className="admin-tool">
+        <h2>Kinds of help you offer</h2>
+        <fieldset className="adm-jobs-on" aria-label="Kinds of help you offer">
+          {PROBLEMS.filter((p) => p.id !== 'other').map((p) => {
+            const off = (values.jobsOff || []).includes(p.id);
+            return <label key={p.id}><input type="checkbox" checked={!off} onChange={() => setValues({ ...values, jobsOff: off ? values.jobsOff.filter((x) => x !== p.id) : [...(values.jobsOff || []), p.id] })} /> {p.label}</label>;
+          })}
+        </fieldset>
+      </section>
       <div className="adm-actions"><button type="submit" className="adm-btn adm-btn--main" disabled={busy}>{busy ? 'Saving…' : 'Save settings'}</button></div>
     </form>
     <div className="adm-settings"><ContactPanel settings={values} onSaved={setSaved} /><TransferAccountsPanel settings={values} onSaved={setSaved} /><TwoStepPanel /><BackupPanel /></div>

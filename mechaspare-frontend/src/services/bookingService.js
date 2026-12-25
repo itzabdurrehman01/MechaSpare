@@ -3,7 +3,8 @@
 
 import api from './apiService';
 
-const msg = (error, fallback) => new Error(error.response?.data?.message || error.message || fallback);
+// `data` is the server's whole answer, for screens that can do more than show the message.
+const msg = (error, fallback) => Object.assign(new Error(error.response?.data?.errors?.[0]?.msg || error.response?.data?.message || error.message || fallback), { data: error.response?.data });
 const call = async (fn, fallback) => {
   try { return (await fn()).data; } catch (e) { throw msg(e, fallback); }
 };
@@ -25,7 +26,10 @@ export const bookingService = {
   counterOffer: (id, offerId, amount) => call(() => api.put(`/services/${id}/offers/${offerId}/counter`, { amount }), 'Could not send your price'),
   declineOffer: (id, offerId) => call(() => api.post(`/services/${id}/offers/${offerId}/decline`), 'Could not decline this offer'),
   setAutoAccept: (id, on) => call(() => api.put(`/services/${id}/auto-accept`, { on }), 'Could not change this'),
-  again: (id) => call(() => api.post(`/services/${id}/again`), 'Could not send your request'),
+  again: (id, amount) => call(() => api.post(`/services/${id}/again`, amount ? { amount } : {}), 'Could not send your request'),
+  // { location, landmark, problem, issue, serviceType, amount }: only what changed
+  changeDetails: (id, changes) => call(() => api.put(`/services/${id}/details`, changes), 'Could not change your request'),
+  fees: () => call(() => api.get('/services/fees'), 'Could not load your fees'),
   cancel: (id, reason) => call(() => api.put(`/services/${id}/cancel`, { reason }), 'Could not cancel'),
   getStatus: (id) => call(() => api.get(`/services/${id}/status`), 'Could not load this job').then((d) => d.serviceRequest),
 
@@ -34,6 +38,7 @@ export const bookingService = {
   // When a job doesn't go to plan (routes/jobRules.js)
   answerExtra: (id, extraId, approve) => call(() => api.post(`/job-rules/jobs/${id}/extras/${extraId}/answer`, { approve }), 'Could not send your answer'),
   askExtra: (id, extra) => call(() => api.post(`/job-rules/jobs/${id}/extras`, extra), 'Could not send the extra cost'),
+  visitOnly: (id) => call(() => api.post(`/job-rules/jobs/${id}/visit-only`), 'Could not close the job'),
   takeBackExtra: (id, extraId) => call(() => api.delete(`/job-rules/jobs/${id}/extras/${extraId}`), 'Could not take it back'),
   askGuarantee: (id, body) => call(() => api.post(`/job-rules/jobs/${id}/guarantee`, body), 'Could not ask for a free repair'),
   guarantees: () => call(() => api.get('/job-rules/guarantees'), 'Could not load free repairs').then((d) => d.guarantees),
@@ -43,6 +48,9 @@ export const bookingService = {
   sendAlert: (body) => call(() => api.post('/safety/alerts', body), 'Could not reach our team. Call 1122 or 15.'),
   emergencyContact: () => call(() => api.get('/safety/contact'), 'Could not load this').then((d) => d.contact),
   saveEmergencyContact: (contact) => call(() => api.put('/safety/contact', contact), 'Could not save this').then((d) => d.contact),
+  trustedContacts: () => call(() => api.get('/safety/contacts'), 'Could not load this').then((d) => d.contacts),
+  saveTrustedContacts: (contacts) => call(() => api.put('/safety/contacts', { contacts }), 'Could not save this').then((d) => d.contacts),
+  shareJob: (id) => call(() => api.post(`/share/job/${id}`), 'Could not create a share link').then((d) => `${window.location.origin}${d.path}`),
   pause: () => call(() => api.get('/job-rules/pause'), 'Could not check your account'),
 
   // Mechanic
@@ -50,7 +58,8 @@ export const bookingService = {
   availableJobs: (maxDistance = 25) => call(() => api.get('/mechanics/available-jobs', { params: { maxDistance } }), 'Could not load requests').then((d) => d.jobs || []),
   skipJob: (jobId) => call(() => api.post(`/mechanics/jobs/${jobId}/skip`), 'Could not skip this request'),
   markSeen: (jobId) => call(() => api.post(`/mechanics/jobs/${jobId}/seen`), 'Could not reach the server'),
-  makeOffer: (jobId, amount) => call(() => api.post(`/mechanics/jobs/${jobId}/bid`, { amount }), 'Could not send your offer'),
+  makeOffer: (jobId, amount, eta) => call(() => api.post(`/mechanics/jobs/${jobId}/bid`, { amount, eta }), 'Could not send your offer'),
+  agreeChange: (jobId, at) => call(() => api.post(`/mechanics/jobs/${jobId}/agree-change`, { at }), 'Could not send your answer'),
   activeJob: () => call(() => api.get('/mechanics/active-job'), 'Could not load your job').then((d) => d.job),
   updateLocation: (lat, lng) => call(() => api.put('/mechanics/location', { lat, lng }), 'Could not update location'),
   setStatus: (jobId, status, extra = {}) => call(() => api.put(`/mechanics/jobs/${jobId}/status`, { status, ...extra }), 'Could not update the job'),

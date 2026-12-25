@@ -1,11 +1,13 @@
 // src/components/Mechanic/MechanicProfileModal.js
 // A mechanic's work and reviews, for a customer deciding who to choose.
 import React, { useEffect, useState } from 'react';
-import { CheckCircle2, Loader2, Star, Wrench } from 'lucide-react';
+import { BadgeCheck, CheckCircle2, Loader2, Percent, Star, Store, Wrench } from 'lucide-react';
 import Modal from '../UI/Modal';
 import api from '../../services/apiService';
 import { resolveAssetUrl } from '../../services/sparePartsService';
+import { vehicleTypeLabel } from '../../config/requests';
 import { useT } from '../../i18n';
+import '../Booking/RequestExtras.scss';
 import './MechanicProfileModal.scss';
 
 const MechanicProfileModal = ({ mechanicId, onClose }) => {
@@ -26,12 +28,18 @@ const MechanicProfileModal = ({ mechanicId, onClose }) => {
     <Modal isOpen={!!mechanicId} onClose={onClose} title={m?.name || t('Your mechanic')}>
       {error ? <p role="alert">{t(error)}</p> : !m ? <p className="mprofile__loading"><Loader2 className="spin" size={22} /> {t('Loading…')}</p> : (
         <div className="mprofile">
+          {m.avatar && <img className="mprofile__face" src={resolveAssetUrl(m.avatar)} alt="" />}
           <ul className="mprofile__facts">
-            <li><Star size={17} /> {m.rating.count ? `${m.rating.average} (${m.rating.count})` : t('No reviews yet')}</li>
+            <li className="verified"><BadgeCheck size={17} aria-hidden="true" /> {t('CNIC, licence and face checked')}</li>
+            <li><Star size={17} /> {m.isNew ? t('New') : m.rating.count ? `${m.rating.average} (${m.rating.count})` : t('No reviews yet')}</li>
             <li><CheckCircle2 size={17} /> {t('{n} jobs done', { n: m.completedJobs })}</li>
+            {m.completedJobs >= 5 && m.completion != null && <li><Percent size={17} /> {t('Finishes {n}% of jobs', { n: m.completion })}</li>}
             <li><Wrench size={17} /> {t('{n} years of experience', { n: m.experience })}</li>
+            {m.workshop && <li><Store size={17} /> {m.workshop}</li>}
           </ul>
           {m.specialties.length > 0 && <p className="mprofile__skills">{m.specialties.join(', ')}</p>}
+          {m.vehicleTypes?.length > 0 && <p className="mprofile__skills">{t('Works on')}: {m.vehicleTypes.map((v) => t(vehicleTypeLabel(v))).join(`${t(',')} `)}</p>}
+          {m.tags?.length > 0 && <ul className="mprofile__tags">{m.tags.map((x) => <li key={x.tag}>{t(x.tag)} <b>{x.count}</b></li>)}</ul>}
 
           <h3>{t('Past work')}</h3>
           {m.portfolio.length === 0 ? <p className="mprofile__none">{t('No photos yet.')}</p> : (

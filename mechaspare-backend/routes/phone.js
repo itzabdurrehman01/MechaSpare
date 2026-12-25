@@ -38,6 +38,10 @@ router.post('/send-code', verifyToken, codeLimiter, asyncHandler(async (req, res
   if (user.phoneVerified) return res.json({ message: 'Your phone number is already confirmed.', alreadyVerified: true });
 
   const phone = sms.toE164(user.phone);
+  // One person, one account: a number can only be confirmed once.
+  if (await User.exists({ _id: { $ne: user._id }, isActive: true, phoneVerified: true, phone: { $regex: `${phone.slice(-10)}$` } })) {
+    return res.status(409).json({ message: 'This number is already confirmed on another account. Log in to that one, or use another number.' });
+  }
   const last = await PhoneCode.findOne({ user: user._id }).sort({ createdAt: -1 });
   if (last && Date.now() - last.createdAt.getTime() < RESEND_AFTER_MS) {
     const wait = Math.ceil((RESEND_AFTER_MS - (Date.now() - last.createdAt.getTime())) / 1000);

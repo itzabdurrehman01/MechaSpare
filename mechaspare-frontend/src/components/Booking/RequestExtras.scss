@@ -1,0 +1,47 @@
+// Voice notes, where the work happens, changing a request and the price signal.
+.voice-note { display: grid; gap: 0.4rem; }
+.voice-note__row { display: flex; align-items: center; gap: 0.6rem; min-height: 46px; font-variant-numeric: tabular-nums; font-weight: 600; }
+.voice-note__play { flex: 1; min-width: 0; max-width: 100%; height: 42px; }
+.voice-note__start, .voice-note__stop {
+  display: inline-flex; align-items: center; justify-content: center; gap: 0.45rem; min-height: 46px; padding: 0 1rem; border: 1px solid var(--border-medium); border-radius: var(--radius-md); background: var(--bg-surface); color: var(--text-primary); font: inherit; font-weight: 600; cursor: pointer;
+  &:hover:not(:disabled) { border-color: var(--text-primary); }
+}
+.voice-note__stop { margin-inline-start: auto; border-color: var(--safety); background: var(--safety); color: var(--safety-ink); }
+.voice-note__icon { display: grid; place-items: center; width: 44px; height: 44px; flex-shrink: 0; border: 0; border-radius: 50%; background: none; color: var(--text-secondary); cursor: pointer; &:hover { background: var(--bg-secondary); color: var(--text-primary); } }
+.voice-note__dot { width: 12px; height: 12px; border-radius: 50%; background: var(--status-error); animation: voice-dot 1.2s ease-in-out infinite; }
+.voice-note__error { margin: 0; color: var(--status-error); font-size: 0.9rem; }
+@keyframes voice-dot { 50% { opacity: 0.35; } }
+@media (prefers-reduced-motion: reduce) { .voice-note__dot { animation: none; } }
+
+.places { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0; padding: 0; border: 0; legend { padding: 0; margin-bottom: 0.6rem; font-weight: 700; font-size: 0.95rem; } }
+.book__landmark { width: 100%; }
+
+.signal { display: flex; align-items: flex-start; gap: 0.6rem; margin: 0; padding: 0.7rem 0.85rem; border-radius: var(--radius-md); font-size: 0.92rem; line-height: 1.45; color: var(--text-primary);
+  &::before { content: ''; flex-shrink: 0; width: 12px; height: 12px; margin-top: 0.28rem; border-radius: 50%; }
+  &.is-good { background: var(--status-success-bg); &::before { background: var(--status-success); } }
+  &.is-low { background: var(--status-warning-bg); &::before { background: #e07b00; } }
+}
+.why-higher { font-size: 0.92rem; line-height: 1.5;
+  summary { min-height: 44px; display: flex; align-items: center; color: var(--primary); font-weight: 600; cursor: pointer; &:focus-visible { outline: 2px solid var(--signal); outline-offset: 2px; } }
+  ul { margin: 0; padding-inline-start: 1.2rem; color: var(--text-secondary); }
+}
+
+.edit-request { display: grid; gap: 0.9rem; > p { margin: 0; line-height: 1.5; } }
+.edit-request__map { position: relative; height: 230px; overflow: hidden; border-radius: var(--radius-md); .live-map { height: 100%; } .book__locate { right: 10px; bottom: 10px; } }
+.edit-request__place { display: flex; gap: 0.5rem; svg { flex-shrink: 0; margin-top: 0.2rem; } }
+.edit-request__field { display: grid; gap: 0.35rem; > span { font-weight: 600; } input { min-height: 46px; padding: 0 0.8rem; border: 1px solid var(--border-medium); border-radius: var(--radius-md); background: var(--input-bg); color: var(--text-primary); font: inherit; } }
+.edit-request__problems { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0; padding: 0; border: 0; legend { padding: 0; margin-bottom: 0.45rem; font-weight: 600; } }
+.edit-request__save { border: 0; background: var(--safety); color: var(--safety-ink); }
+.edit-request .chip, .tag-pick .chip {
+  min-height: 42px; padding: 0 0.95rem; border: 1px solid var(--border-medium); border-radius: 999px; background: var(--bg-surface); color: var(--text-primary); font: inherit; font-size: 0.92rem; font-weight: 600; cursor: pointer;
+  &.is-on { border-color: var(--safety); background: var(--safety); color: var(--safety-ink); }
+  &:focus-visible { outline: 3px solid var(--signal); outline-offset: 2px; }
+}
+.tag-pick { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.45rem; margin: 0 0 0.9rem; padding: 0; border: 0; }
+
+.ended { display: grid; gap: 0.7rem; padding: 1rem; border: 2px solid var(--safety); border-radius: var(--radius-lg); h2 { margin: 0; font-size: 1.1rem; } p { margin: 0; line-height: 1.5; color: var(--text-secondary); } }
+.asks-one { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.8rem; margin: 0; padding: 0.8rem 0.95rem; border-radius: var(--radius-md); background: var(--bg-surface-secondary); line-height: 1.45; button { min-height: 44px; margin-inline-start: auto; padding: 0; border: 0; background: none; color: var(--primary); font: inherit; font-weight: 600; cursor: pointer; } }
+.verified { display: inline-flex; align-items: center; gap: 0.2rem; color: var(--status-success); font-weight: 600; white-space: nowrap; }
+.offer__avatar img { width: 100%; height: 100%; border-radius: inherit; object-fit: cover; }
+.cancel-job__edit { display: grid; gap: 0.6rem; padding: 0.9rem; border-radius: var(--radius-md); background: var(--bg-surface-secondary); p { margin: 0; } button { min-height: 46px; border: 0; border-radius: var(--radius-md); background: var(--safety); color: var(--safety-ink); font: inherit; font-weight: 700; cursor: pointer; } }
+.trip-mech .verified svg, .offer .verified svg, .mprofile .verified svg { fill: none; color: var(--status-success); }

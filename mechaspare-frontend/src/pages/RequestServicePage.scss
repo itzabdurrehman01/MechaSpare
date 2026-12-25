@@ -234,6 +234,7 @@
 .offer__see { padding: 0; border: 0; background: none; color: var(--primary); font: inherit; font-weight: 600; cursor: pointer; &:hover { text-decoration: underline; } }
 
 .book__notes,
+.book__landmark,
 .book__vehicle input,
 .book__vehicle select {
   width: 100%;
@@ -249,8 +250,10 @@
 
 .book__vehicle {
   display: grid;
-  grid-template-columns: 1fr 1.3fr 0.7fr;
+  grid-template-columns: repeat(6, 1fr);
   gap: 0.5rem;
+  > * { grid-column: span 2; min-width: 0; }
+  > :nth-child(-n + 2) { grid-column: span 3; } // the type and the fuel
 }
 
 .book__price {
@@ -544,3 +547,4 @@
 .counter__row { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 
 .book__seen { display: flex; align-items: center; gap: 0.5rem; margin: 0; font-weight: 600; svg { flex-shrink: 0; color: var(--status-success); } }
+.book__edit { display: inline-flex; align-items: center; gap: 0.4rem; justify-self: start; min-height: 44px; padding: 0; border: 0; background: none; color: var(--primary); font: inherit; font-weight: 600; cursor: pointer; &:hover { text-decoration: underline; } }

@@ -158,7 +158,7 @@ describe('Job rules', () => {
   test('a customer’s third late cancellation pauses booking for a day; an admin can end it', async () => {
     const lateJob = () => booked({ leftAt: new Date() }, 'on_the_way');
     const first = await lateJob();
-    expect((await seen(first._id)).cancelling).toEqual({ late: true, count: 0, limit: 3 });
+    expect((await seen(first._id)).cancelling).toEqual({ late: true, count: 0, limit: 3, fee: 200 });
     expect((await cancel(first._id)).body.warning).toMatch(/^That’s 1 late cancellation in 30 days/);
     expect((await cancel((await booked())._id)).body.warning).toBe(''); // in good time
     await cancel((await lateJob())._id);

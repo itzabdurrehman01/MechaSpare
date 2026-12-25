@@ -47,6 +47,10 @@ test('someone applies to be a mechanic and only gets in once an admin approves',
     await page.locator('.id-docs input[type="file"]').nth(i).setInputFiles(PHOTO);
     await expect(page.locator('.id-docs li').nth(i)).toContainText('Waiting for review');
   }
+  await expect(send).toBeDisabled(); // the selfie is still missing
+  await page.getByRole('button', { name: 'Take my selfie' }).click();
+  await page.getByLabel('Selfie', { exact: true }).setInputFiles(PHOTO);
+  await expect(page.getByText('We’re checking your selfie')).toBeVisible();
   await send.click();
   await expect(page.getByRole('heading', { name: 'We’re checking your application' })).toBeVisible();
 
@@ -58,6 +62,10 @@ test('someone applies to be a mechanic and only gets in once an admin approves',
     await card.getByRole('button', { name: `Approve ${doc}` }).click();
     await expect(card.getByRole('button', { name: `Approve ${doc}` })).toHaveCount(0);
   }
+  await card.getByRole('button', { name: 'Approve', exact: true }).click();
+  await expect(admin.getByText(/Compare their selfie with the CNIC/)).toBeVisible();
+  await card.getByRole('button', { name: 'Same person' }).click();
+  await expect(card.getByRole('button', { name: 'Same person' })).toHaveCount(0);
   await card.getByRole('button', { name: 'Approve', exact: true }).click();
   await expect(card).toHaveCount(0);
 

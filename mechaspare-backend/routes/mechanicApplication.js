@@ -9,11 +9,12 @@ const { requirePhoneVerified } = require('../middleware/requirePhone');
 const { validate, asyncHandler } = require('../middleware/errorHandler');
 const Mechanic = require('../models/Mechanic');
 const { REQUIRED, view } = require('./mechanicDocs');
+const { docsRequired: selfieNeeded } = require('../utils/selfie');
 const { notifyAdmins } = require('../utils/notifyAdmins');
 
 const router = express.Router();
 const SPECIALTIES = Mechanic.schema.path('specialties').options.type[0].enum;
-const FIELDS = '+cnicNumber licenseNumber specialties experience minPrice workSummary idDocuments verificationStatus rejectionReason submittedAt';
+const FIELDS = '+cnicNumber licenseNumber specialties experience minPrice workSummary idDocuments verificationStatus rejectionReason submittedAt +selfies';
 
 const show = (m) => ({
   status: m ? m.verificationStatus : 'none',
@@ -28,7 +29,8 @@ const show = (m) => ({
     minPrice: m.minPrice,
     workSummary: m.workSummary || ''
   } : null,
-  documents: view(m?.idDocuments)
+  documents: view(m?.idDocuments),
+  selfie: m?.selfies?.length ? { status: m.selfies.at(-1).status, note: m.selfies.at(-1).note } : { status: 'none' }
 });
 
 const mine = (req) => Mechanic.findOne({ user: req.user._id }).select(FIELDS);
@@ -80,6 +82,7 @@ router.post('/submit', verifyToken, authorize('customer'), requirePhoneVerified,
   if (!m.workSummary) return res.status(400).json({ message: 'Describe a repair you’ve done, then save your details.' });
   const ready = REQUIRED.every((t) => m.idDocuments.some((d) => d.type === t && d.status !== 'rejected'));
   if (!ready) return res.status(400).json({ message: 'Upload clear copies of your CNIC (front and back), your licence and your work demo first.' });
+  if (selfieNeeded() && (!m.selfies.length || m.selfies.at(-1).status === 'rejected')) return res.status(400).json({ message: 'Take your selfie first, so we can compare it with your CNIC.' });
   m.verificationStatus = 'pending';
   m.rejectionReason = undefined;
   m.submittedAt = new Date();

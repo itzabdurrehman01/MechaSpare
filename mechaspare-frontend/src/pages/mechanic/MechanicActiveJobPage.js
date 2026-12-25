@@ -6,7 +6,7 @@
 
 import React, { useMemo, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
-import { MessageCircle, Navigation, MapPin, Car, Wrench, Loader2, CheckCircle2, Flag } from 'lucide-react';
+import { MessageCircle, Navigation, MapPin, Car, Wrench, Loader2, CheckCircle2, Flag, Share2, TriangleAlert } from 'lucide-react';
 import LiveMap from '../../components/Map/LiveMap';
 import NavigationMap from '../../components/Map/NavigationMap';
 import JobChat from '../../components/Booking/JobChat';
@@ -25,6 +25,11 @@ import JobCall from '../../components/Booking/JobCall';
 import CancelJob from '../../components/Booking/CancelJob';
 import { AskExtra, NobodyHere } from '../../components/Booking/JobRules';
 import Emergency from '../../components/Booking/Emergency';
+import TagPicker, { fitting } from '../../components/Booking/TagPicker';
+import { VoicePlayer } from '../../components/Booking/VoiceNote';
+import ReportProblem from '../../components/UI/ReportProblem';
+import { FOR_CUSTOMER } from '../../config/ratingTags';
+import { CHANGED, fuelLabel, placeLabel, vehicleTypeLabel } from '../../config/requests';
 import { shareWithScreenOff, stopSharing } from '../../native';
 import { useT } from '../../i18n';
 import { issueText } from '../../i18n/issue';
@@ -34,11 +39,12 @@ const RateCustomer = ({ jobId, firstName, already }) => {
   const t = useT();
   const [stars, setStars] = React.useState(0);
   const [comment, setComment] = React.useState('');
+  const [tags, setTags] = React.useState([]);
   const [done, setDone] = React.useState(!!already);
   const [err, setErr] = React.useState('');
   if (done) return <p className="mjob__rated">{t('Thanks for rating {name}.', { name: firstName })}</p>;
   const send = async () => {
-    try { await api.post(`/mechanics/jobs/${jobId}/rate-customer`, { rating: stars, comment: comment.trim() || undefined }); setDone(true); }
+    try { await api.post(`/mechanics/jobs/${jobId}/rate-customer`, { rating: stars, comment: comment.trim() || undefined, tags: fitting(FOR_CUSTOMER, stars, tags) }); setDone(true); }
     catch (e) { setErr(e.message || 'Could not save your rating'); }
   };
   return (
@@ -49,6 +55,7 @@ const RateCustomer = ({ jobId, firstName, already }) => {
           <button key={n} type="button" role="radio" aria-checked={stars === n} aria-label={t(n > 1 ? '{n} stars' : '{n} star', { n })} className={n <= stars ? 'is-on' : ''} onClick={() => setStars(n)}>★</button>
         ))}
       </div>
+      <TagPicker lists={FOR_CUSTOMER} stars={stars} value={tags} onChange={setTags} />
       <input maxLength={300} placeholder={t('Anything other mechanics should know? (optional)')} value={comment} onChange={(e) => setComment(e.target.value)} />
       <button type="button" className="book__raise-btn" disabled={!stars} onClick={send}>{t('Send rating')}</button>
       {err && <p className="mjob__err" role="alert">{t(err)}</p>}
@@ -92,6 +99,8 @@ const NEXT = {
   arrived: { status: 'in_progress', label: 'Start work' },
   in_progress: { status: 'completed', label: 'Mark job done' },
 };
+// The customer drives to them, so there's no trip.
+const AT_WORKSHOP = { assigned: { status: 'arrived', label: 'The customer is here' }, accepted: { status: 'arrived', label: 'The customer is here' } };
 const TITLES = {
   assigned: 'New job booked',
   accepted: 'Job booked',
@@ -131,7 +140,10 @@ const MechanicActiveJobPage = () => {
     : { minSeconds: 30, minMetres: 80, fallback: savedPos });
 
   const target = job?.location?.coordinates;
-  const driving = ['accepted', 'assigned', 'on_the_way'].includes(status);
+  const atWorkshop = job?.place === 'workshop';
+  const nextStep = (atWorkshop && AT_WORKSHOP[status]) || NEXT[status];
+  const driving = !atWorkshop && ['accepted', 'assigned', 'on_the_way'].includes(status);
+  const changed = ['accepted', 'assigned'].includes(status) && job?.change?.at ? job.change : null; // the customer changed the job
 
   // In the Android app, sharing goes on while the screen is off or another app is open.
   const shareNow = status === 'on_the_way' && hasGps;
@@ -157,7 +169,7 @@ const MechanicActiveJobPage = () => {
   const others = useMemo(() => markers.filter((m) => m.id !== 'me'), [markers]);
 
   const advance = async () => {
-    const next = NEXT[status];
+    const next = nextStep;
     if (!next) return;
     if (next.status === 'completed' && !window.confirm(agreed > 0 ? t('Mark the job done? {name} will be asked to pay {price}.', { name: firstName, price: pkr(agreed) }) : t('Mark the free repair done?'))) return;
     setBusy(true);
@@ -170,6 +182,21 @@ const MechanicActiveJobPage = () => {
     } finally {
       setBusy(false);
     }
+  };
+
+  const agree = async () => {
+    setBusy(true);
+    try { await bookingService.agreeChange(jobId, changed.at); } catch (e) { showToast(e.message, 'error'); }
+    await refresh();
+    setBusy(false);
+  };
+
+  const share = async () => {
+    try {
+      const url = await bookingService.shareJob(jobId);
+      if (navigator.share) await navigator.share({ title: t('My MechaSpare job'), text: t('Follow my job on the map:'), url }).catch(() => {});
+      else { await navigator.clipboard.writeText(url); showToast('Link copied. Anyone with it can follow this job until an hour after it ends.', 'success'); }
+    } catch (e) { showToast(e.message, 'error'); }
   };
 
   const cancel = async (reason) => {
@@ -186,19 +213,26 @@ const MechanicActiveJobPage = () => {
   if (error && !job) return <div className="mjob mjob--center"><p>{t(error)}</p><Link to="/mechanic/jobs">{t('Back to requests')}</Link></div>;
   if (!job) return <div className="mjob mjob--center"><Loader2 className="spin" size={28} /> {t('Loading job…')}</div>;
 
-  const next = NEXT[status];
+  const next = nextStep;
   const directions = (to) => `https://www.google.com/maps/dir/?api=1&destination=${to[0]},${to[1]}&travelmode=driving`;
   const towTo = job.tow?.destination;
   const isPaid = job.payment?.status === 'paid';
   // On the way it comes first, so it's right under the map.
   const nextButton = next && (
-    <button type="button" className="book__cta mjob__next" onClick={advance} disabled={busy || (status === 'arrived' && code.length !== 4)}>
+    <button type="button" className="book__cta mjob__next" onClick={advance} disabled={busy || !!changed || (status === 'arrived' && code.length !== 4)}>
       {busy ? <Loader2 className="spin" size={20} /> : t(next.label)}
     </button>
   );
 
   return (
     <div className="mjob">
+      {changed && (
+        <section className="rule rule--stack is-now mjob__changed" role="alert">
+          <h2><TriangleAlert size={19} aria-hidden="true" /> {t('The customer changed the job')}</h2>
+          <p>{t('Changed: {what}. Look at the details below. If you can’t do it, cancel the job; it won’t count against you.', { what: (changed.what || []).map((w) => t(CHANGED[w])).join(`${t(',')} `) })}</p>
+          <button type="button" className="rule__yes" onClick={agree} disabled={busy}>{t('I agree to the change')}</button>
+        </section>
+      )}
       <div className={`mjob__map ${driving || towing ? 'is-driving' : ''}`}>
         {driving || towing
           ? <NavigationMap key={towing ? 'tow' : 'go'} position={position} target={towing ? job.tow.destination.coordinates : target} live={hasGps} markers={others} dropOff={towing} />
@@ -206,7 +240,7 @@ const MechanicActiveJobPage = () => {
       </div>
 
       <section className="mjob__panel">
-        <h1>{t(TITLES[status] || 'Job')}</h1>
+        <h1>{t(atWorkshop && ['accepted', 'assigned'].includes(status) ? 'The customer is coming to you' : TITLES[status] || 'Job')}</h1>
         {driving && nextButton}
         {denied && live && <p className="mjob__warn">{t('Location is blocked, so the map can’t guide you and the customer can’t see you moving. Allow location access for MechaSpare.')}</p>}
 
@@ -230,10 +264,19 @@ const MechanicActiveJobPage = () => {
         <dl className="trip-facts">
           <div><dt>{job.notes?.startsWith('Parts:') || job.extras?.some((e) => e.status === 'approved') ? t('Total with extra costs') : t('Agreed price')}</dt><dd className="trip-facts__price">{job.guaranteeOf && !agreed ? t('Free repair') : pkr(agreed)}</dd></div>
           <div><dt><Wrench size={14} /> {t('Problem')}</dt><dd>{issueText(t, job.issue)}</dd></div>
-          <div><dt><Car size={14} /> {t('Car')}</dt><dd>{job.vehicle.make} {job.vehicle.model} {job.vehicle.year}</dd></div>
+          <div><dt><Car size={14} /> {t('Car')}</dt><dd>{job.vehicle.make} {job.vehicle.model} {job.vehicle.year} ({[t(vehicleTypeLabel(job.vehicle.type || 'car')), job.vehicle.fuel && t(fuelLabel(job.vehicle.fuel))].filter(Boolean).join(`${t(',')} `)})</dd></div>
           <div><dt><MapPin size={14} /> {t('Location')}</dt><dd>{job.location.address || t('Pinned location')}</dd></div>
+          {job.landmark && <div><dt>{t('Landmark')}</dt><dd>{job.landmark}</dd></div>}
+          {job.place && job.place !== 'roadside' && <div><dt>{t('Where')}</dt><dd>{t(placeLabel(job.place))}</dd></div>}
           {towTo && <div><dt><Flag size={14} /> {t('Take the car to')}</dt><dd>{towTo.address || t('Pinned location')}</dd></div>}
         </dl>
+
+        <VoicePlayer url={job.voiceNote} />
+        {live && job.images?.length > 0 && (
+          <div className="photo-strip">
+            {job.images.map((u) => <a key={u} href={resolveAssetUrl(u)} target="_blank" rel="noreferrer"><img src={resolveAssetUrl(u)} alt={t('Problem')} /></a>)}
+          </div>
+        )}
 
         {driving && (
           <a className="mjob__nav" href={directions(target)} target="_blank" rel="noreferrer"><Navigation size={18} /> {t('Open directions in Google Maps')}</a>
@@ -269,7 +312,8 @@ const MechanicActiveJobPage = () => {
         {['completed', 'cancelled'].includes(status) && <Link to="/mechanic/jobs" className="book__raise-btn mjob__back">{t('Back to requests')}</Link>}
 
         {status === 'arrived' && !job.guaranteeOf && <NobodyHere job={job} name={firstName} onDone={refresh} />}
-        {live && <div className="mjob__sos"><Emergency job={job} /></div>}
+        {live && <div className="trip-safety mjob__sos"><button type="button" onClick={share}><Share2 size={16} aria-hidden="true" /> {t('Share my job')}</button><Emergency job={job} /></div>}
+        {['arrived', 'in_progress', 'completed'].includes(status) && <ReportProblem kind="mechanic" refId={jobId} label={t('Report a problem')} />}
         {['assigned', 'accepted', 'on_the_way', 'arrived'].includes(status) && (
           <button type="button" className="trip-cancel" onClick={() => setCancelOpen(true)}>{t('Cancel job')}</button>
         )}

@@ -13,6 +13,10 @@ const router = express.Router();
 const KINDS = {
   'request-photo': { folder: 'requests', maxMb: 6, types: ['.jpg', '.png', '.webp'], roles: ['customer'], isPrivate: false },
   'voice-note': { folder: 'voice', maxMb: 3, types: ['.webm', '.ogg', '.m4a', '.mp3'], roles: ['customer', 'mechanic'], isPrivate: false },
+  // The person's own photo.
+  avatar: { folder: 'avatars', maxMb: 4, types: ['.jpg', '.png', '.webp'], roles: ['customer', 'mechanic'], isPrivate: false, tagged: true },
+  // A live selfie, compared with the CNIC by an admin. Kept with the ID documents.
+  selfie: { folder: 'documents', maxMb: 6, types: ['.jpg', '.png', '.webp'], roles: ['customer', 'mechanic'], isPrivate: true },
   // Before and after a repair, and the past work on a mechanic's profile.
   'job-photo': { folder: 'jobs', maxMb: 6, types: ['.jpg', '.png', '.webp'], roles: ['mechanic'], isPrivate: false, tagged: true },
   'work-photo': { folder: 'work', maxMb: 6, types: ['.jpg', '.png', '.webp'], roles: ['mechanic'], isPrivate: false, tagged: true },

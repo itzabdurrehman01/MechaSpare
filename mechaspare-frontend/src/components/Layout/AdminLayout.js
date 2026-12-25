@@ -4,7 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate, Link } from 'react-router-dom';
 import {
   LayoutDashboard, UserCheck, Radar, PackageCheck, Boxes, Scale, Inbox, TicketPercent,
-  SlidersHorizontal, LogOut, Banknote, Siren, Bug, Sun, Moon, Globe, RotateCcw, MoreHorizontal, X, MapPinned,
+  SlidersHorizontal, LogOut, Banknote, Siren, Bug, Sun, Moon, Globe, RotateCcw, MoreHorizontal, X, MapPinned, Map as MapIcon, Users,
 } from 'lucide-react';
 import useAuth from '../../hooks/useAuth';
 import { useAdminStore } from '../../stores/adminStore';
@@ -17,6 +17,7 @@ const GROUPS = [
   { title: 'Today', links: [
     { to: '/admin', icon: LayoutDashboard, label: 'Overview' },
     { to: '/admin/mechanics', icon: UserCheck, label: 'Mechanics', count: 'mechanics' },
+    { to: '/admin/live', icon: MapIcon, label: 'Live map' },
     { to: '/admin/jobs', icon: Radar, label: 'Jobs' },
     { to: '/admin/prices', icon: MapPinned, label: 'Area prices' },
     { to: '/admin/payouts', icon: Banknote, label: 'Payouts', count: 'payouts' },
@@ -29,6 +30,7 @@ const GROUPS = [
   ] },
   { title: 'Customers', links: [
     { to: '/admin/problems', icon: Scale, label: 'Problems', count: 'problems' },
+    { to: '/admin/people', icon: Users, label: 'Accounts' },
     { to: '/admin/support', icon: Inbox, label: 'Support', count: 'support' },
   ] },
   { title: 'Platform', links: [

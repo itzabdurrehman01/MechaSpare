@@ -194,5 +194,26 @@ module.exports = {
   'Reset your MechaSpare password': 'اپنا میکاسپیئر پاس ورڈ بدلیں',
   'Choose a new password': 'نیا پاس ورڈ چنیں',
   'Someone asked to reset the password for your MechaSpare account. Type this code where you asked for it, or use the button. Both work for 1 hour.': 'کسی نے آپ کے میکاسپیئر اکاؤنٹ کا پاس ورڈ بدلنے کی درخواست کی ہے۔ یہ کوڈ وہیں لکھیں جہاں آپ نے درخواست کی تھی، یا بٹن دبائیں۔ دونوں 1 گھنٹے تک کام کریں گے۔',
-  'Didn’t ask for this? Ignore this email and your password stays the same. Never give the code to anyone.': 'آپ نے یہ درخواست نہیں کی؟ اس ای میل کو نظر انداز کریں، آپ کا پاس ورڈ وہی رہے گا۔ یہ کوڈ کسی کو نہ دیں۔'
+  'Didn’t ask for this? Ignore this email and your password stays the same. Never give the code to anyone.': 'آپ نے یہ درخواست نہیں کی؟ اس ای میل کو نظر انداز کریں، آپ کا پاس ورڈ وہی رہے گا۔ یہ کوڈ کسی کو نہ دیں۔',
+  // ---------- Changes, holds, selfies, the wallet ----------
+  'A request near you changed': 'آپ کے قریب ایک درخواست بدل گئی',
+  'Certificate or proof of experience': 'سرٹیفکیٹ یا تجربے کا ثبوت',
+  'Job closed': 'کام بند ہو گیا',
+  'Look at the changes and agree before you set off.': 'روانہ ہونے سے پہلے تبدیلیاں دیکھیں اور رضامندی دیں۔',
+  'Our team is looking into a safety report about your job. We’ll contact you.': 'ہماری ٹیم آپ کے کام کے بارے میں حفاظت کی ایک رپورٹ دیکھ رہی ہے۔ ہم آپ سے رابطہ کریں گے۔',
+  'Read what customers said. Below {stars} stars, your account is put on hold.': 'پڑھیں کہ گاہکوں نے کیا کہا۔ {stars} ستاروں سے کم ہونے پر آپ کا اکاؤنٹ روک دیا جاتا ہے۔',
+  'Selfie check': 'سیلفی کی جانچ',
+  'Take your selfie again': 'اپنی سیلفی دوبارہ لیں',
+  'The customer changed the job': 'گاہک نے کام میں تبدیلی کی ہے',
+  'The customer now offers {price}': 'گاہک اب {price} دے رہا ہے',
+  'We couldn’t find your top-up': 'ہمیں آپ کی بھیجی ہوئی رقم نہیں ملی',
+  'You only pay for the visit: {price}.': 'آپ کو صرف آنے کی فیس دینی ہے: {price}۔',
+  'Your account is on hold': 'آپ کا اکاؤنٹ روک دیا گیا ہے',
+  'Your face doesn’t match your CNIC clearly': 'آپ کا چہرہ شناختی کارڈ سے واضح طور پر نہیں ملتا',
+  'Your mechanic agreed to the change': 'آپ کے مکینک نے تبدیلی مان لی',
+  'Your rating is below {stars}, so our team is looking at your account. We’ll contact you.': 'آپ کی ریٹنگ {stars} سے کم ہے، اس لیے ہماری ٹیم آپ کا اکاؤنٹ دیکھ رہی ہے۔ ہم آپ سے رابطہ کریں گے۔',
+  'Your rating is getting low': 'آپ کی ریٹنگ کم ہو رہی ہے',
+  'Your top-up arrived.': 'آپ کی بھیجی ہوئی رقم مل گئی۔',
+  '{name} is still coming.': '{name} اب بھی آ رہے ہیں۔',
+  '{price} added to your wallet': '{price} آپ کے والٹ میں شامل ہو گئے'
 };

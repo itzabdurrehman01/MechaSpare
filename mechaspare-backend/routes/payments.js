@@ -117,9 +117,13 @@ router.post('/confirm-payment', paymentValidation, validate, verifyToken, author
 
   // Update mechanic earnings
   if (serviceRequest.mechanic) {
+    const wallet = require('../utils/wallet');
+    // The customer paid the mechanic, not us, so our fee comes out of the mechanic's wallet.
+    await wallet.jobPaid(serviceRequest, { direct: true });
     const mechanic = serviceRequest.mechanic;
-    mechanic.earnings.pending = Math.max(0, mechanic.earnings.pending - amount);
-    mechanic.earnings.paid += amount + tip;
+    const earned = amount - wallet.feesIn(serviceRequest);
+    mechanic.earnings.pending = Math.max(0, mechanic.earnings.pending - earned);
+    mechanic.earnings.paid += earned + tip;
     mechanic.earnings.total += tip;
     await mechanic.save();
   }

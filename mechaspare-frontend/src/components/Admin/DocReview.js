@@ -5,6 +5,7 @@ import { BadgeCheck, Check, CircleX, Clock3, Eye, FileQuestion, X } from 'lucide
 import { docsService, DOC_LABELS } from '../../services/docsService';
 import { useToast } from '../../contexts/ToastContext';
 import { ReasonForm } from './AdminBits';
+import { SelfieCompare } from './SelfieReview';
 
 const STATE = {
   approved: [BadgeCheck, 'Approved'],
@@ -15,8 +16,10 @@ const STATE = {
 const DocReview = ({ mechanicId }) => {
   const { showToast } = useToast();
   const [docs, setDocs] = useState(null);
+  const [selfie, setSelfie] = useState(null);
   const [rejecting, setRejecting] = useState(null);
   const [busy, setBusy] = useState(false);
+  useEffect(() => { docsService.selfieOf(mechanicId).then(setSelfie).catch(() => {}); }, [mechanicId]);
   useEffect(() => { docsService.forMechanic(mechanicId).then((d) => setDocs(d.documents)).catch(() => setDocs(false)); }, [mechanicId]);
 
   const review = async (d, status, note) => {
@@ -35,6 +38,8 @@ const DocReview = ({ mechanicId }) => {
   if (docs === null) return <p className="adm-note">Loading documents…</p>;
   if (docs === false) return <p className="adm-note">Couldn’t load the documents. Refresh the page to try again.</p>;
   return (
+    <>
+    {selfie ? <SelfieCompare mechanicId={mechanicId} s={selfie} cnic={docs.find((d) => d.type === 'cnic_front')?.key} onDone={setSelfie} /> : <p className="adm-note">No selfie yet.</p>}
     <ul className="adm-docs">
       {docs.map((d) => {
         const [Icon, text] = !d.key ? STATE.missing : STATE[d.status] || [Clock3, 'To check'];
@@ -57,6 +62,7 @@ const DocReview = ({ mechanicId }) => {
         );
       })}
     </ul>
+    </>
   );
 };
 

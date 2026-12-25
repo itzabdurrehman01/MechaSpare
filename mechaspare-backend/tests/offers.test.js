@@ -55,9 +55,10 @@ describe('Offers and requests', () => {
   const accept = async (who) => call('post', `/services/${job._id}/offers/${(await ServiceRequest.findById(job._id)).bids.find((b) => String(b.mechanic) === String(mech[who]._id))._id}/accept`, 'customer');
   const now = () => ServiceRequest.findById(job._id);
 
-  test('an offer counts for 5 minutes; then it is gone for the customer and can be made again', async () => {
+  test('an offer counts for 30 seconds; then it is gone for the customer and can be made again', async () => {
     await bid('zain', 2500);
-    expect((await offerOf('zain')).secondsLeft).toBeGreaterThan(290);
+    const { secondsLeft } = await offerOf('zain');
+    expect(secondsLeft > 20 && secondsLeft <= 30).toBe(true);
     await ServiceRequest.updateOne({ _id: job._id }, { $set: { 'bids.0.expiresAt': new Date(Date.now() - 1000) } });
     expect(await offerOf('zain')).toBeUndefined();
     expect((await accept('zain')).status).toBe(404);
@@ -100,7 +101,7 @@ describe('Offers and requests', () => {
     expect(events('job-updated').map((e) => e.rooms[0])).toEqual([`mechanic-${mech.bilal._id}`]);
   });
 
-  test('a request nobody took in 2 hours closes, and the customer is told', async () => {
+  test('a request nobody took in time closes, and the customer is told', async () => {
     const told = jest.spyOn(push, 'toUser').mockImplementation(() => {});
     await ServiceRequest.collection.updateOne({ _id: job._id }, { $set: { createdAt: new Date(Date.now() - 121 * 60_000) } });
     const later = await make({ isScheduled: true, scheduleDate: new Date(Date.now() + 3600_000) });

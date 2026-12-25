@@ -30,12 +30,12 @@ test('offers, skipping, booking by itself, chat and sending again', async ({ bro
 
   // An offer shows how long it counts, on both sides, and can be taken back.
   await mechanic.locator('.req__counter > button').first().click();
-  await expect(mechanic.getByRole('timer')).toHaveText(/ ?4:\d\d$/);
-  await expect(customer.getByRole('timer')).toHaveText(/ ?4:\d\d$/);
+  await expect(mechanic.getByRole('timer')).toHaveText(/ ?0:[0-3]\d$/);
+  await expect(customer.locator('.offer').getByRole('timer')).toHaveText(/ ?0:[0-3]\d$/);
   await shot(customer, 'offers-1-customer');
   await shot(mechanic, 'offers-2-mechanic');
   await mechanic.getByRole('button', { name: 'Take back my offer' }).click();
-  await expect(customer.getByRole('timer')).toHaveCount(0);
+  await expect(customer.locator('.offer')).toHaveCount(0);
   await expect(mechanic.locator('.req')).toHaveCount(0);
   await mechanic.reload();
   await expect(mechanic.getByText('No requests right now')).toBeVisible();

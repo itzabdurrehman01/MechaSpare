@@ -43,3 +43,4 @@
   &.is-ok { background: var(--status-success-bg); > svg { color: var(--status-success); } }
   &.is-bad { background: var(--status-danger-bg); > svg { color: var(--status-danger); } }
 }
+.apply__selfie { margin-top: 1.25rem; padding-top: 1.25rem; border-top: 1px solid var(--border-light); }

@@ -31,9 +31,8 @@ test('the best of several offers is marked, and an unanswered request is sent fu
   await db.collection('servicerequests').updateOne({ _id: new ObjectId(id) }, { $set: { createdAt: new Date(Date.now() - 3 * 60_000) } });
   await signInAs(page, 'customer');
   await page.goto('/request-service');
-  // Nobody new within 50 km either, so it goes straight on to 100.
-  await expect(page.getByText(/asking mechanics up to 100 km away/)).toBeVisible();
-  await page.getByText(/asking mechanics up to 100 km away/).scrollIntoViewIfNeeded();
+  await expect(page.getByText(/asking mechanics up to \d+ km away/)).toBeVisible();
+  await page.getByText(/asking mechanics up to \d+ km away/).scrollIntoViewIfNeeded();
   await shot(page, 'match-wider');
   await api('POST', `/mechanics/jobs/${id}/bid`, one, { amount: 2500 });
   await expect(page.locator('.offer')).toHaveCount(1);

@@ -9,7 +9,8 @@ const STATUS_TRANSITIONS = {
   in_progress: ['completed']
 };
 
-const canTransition = (from, to) => (STATUS_TRANSITIONS[from] || []).includes(to);
+// At the mechanic's workshop it's the customer who travels, so 'arrived' comes straight after booking.
+const canTransition = (from, to, place) => (STATUS_TRANSITIONS[from] || []).includes(to) || (place === 'workshop' && ['assigned', 'accepted'].includes(from) && to === 'arrived');
 
 const sameId = (a, b) => a != null && b != null && String(a._id || a) === String(b._id || b);
 
@@ -33,11 +34,12 @@ const findMechanicIdForUser = async (user) => {
 // Returns an error message string, or null on success. Caller saves `service`.
 const applyStatusChange = async (service, status, { finalPrice, notes, code } = {}) => {
   if (service.status === status) return null; // idempotent re-send
-  if (!canTransition(service.status, status)) {
+  if (!canTransition(service.status, status, service.place)) {
     return `Invalid status transition from ${service.status} to ${status}`;
   }
 
   const rules = require('./jobRules'); // here, so the models load first
+  if (service.change?.at) return 'The customer changed this job. Look at the changes and agree to them first.';
   if (status === 'in_progress') {
     const wrong = await rules.checkStartCode(service._id, code);
     if (wrong) return wrong;
@@ -63,7 +65,10 @@ const applyStatusChange = async (service, status, { finalPrice, notes, code } = 
       service.duration = Math.round((service.completionTime - service.actualArrival) / 60000);
     }
 
+    const wallet = require('./wallet');
+    await wallet.addOldFees(service);
     const amount = Number(service.pricing.finalPrice) || 0;
+    const earned = amount - wallet.feesIn(service);
     const until = await rules.guaranteeUntil(service);
     if (until) service.guarantee = { until };
     if (service.guaranteeOf) {
@@ -72,7 +77,7 @@ const applyStatusChange = async (service, status, { finalPrice, notes, code } = 
     }
     await Mechanic.updateOne(
       { _id: service.mechanic._id || service.mechanic },
-      { $inc: { ...(service.guaranteeOf ? {} : { totalJobs: 1, completedJobs: 1 }), 'earnings.total': amount, 'earnings.pending': amount } }
+      { $inc: { ...(service.guaranteeOf ? {} : { totalJobs: 1, completedJobs: 1 }), 'earnings.total': earned, 'earnings.pending': earned } }
     );
   }
 

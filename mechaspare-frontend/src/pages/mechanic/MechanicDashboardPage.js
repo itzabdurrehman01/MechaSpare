@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Wallet, Wrench, Star, CheckCircle2, Radar, ChevronRight, MapPin, Navigation, AlertTriangle } from 'lucide-react';
+import { Wallet, Wrench, Star, CheckCircle2, Radar, ChevronRight, MapPin, Navigation, AlertTriangle, ThumbsUp, Percent } from 'lucide-react';
 import useAuth from '../../hooks/useAuth';
 import { mechanicService } from '../../services/mechanicService';
 import { bookingService, pkr } from '../../services/bookingService';
@@ -12,6 +12,7 @@ import { useMechanicStore } from '../../stores/mechanicStore';
 import { useT } from '../../i18n';
 import { issueText } from '../../i18n/issue';
 import { useToast } from '../../contexts/ToastContext';
+import { SelfieNotice } from '../../components/Mechanic/SelfieCheck';
 import CountUp from '../../components/Motion/CountUp';
 import PricePlate from '../../components/Cards/PricePlate';
 import './MechanicJobsPage.scss';
@@ -90,11 +91,15 @@ const MechanicDashboardPage = () => {
         </div>
       )}
 
+      {verification === 'approved' && <SelfieNotice className="mdash__notice mdash__notice--pending" />}
+
       <div className="stat-tiles">
         <div className="stat-card"><span className="icon-wrapper"><Wallet /></span><div><h4>{t('Earned today')}</h4><p><CountUp value={stats?.todayEarnings || 0} format={(n) => pkr(n)} /></p></div></div>
         <div className="stat-card"><span className="icon-wrapper"><Wrench /></span><div><h4>{t('Jobs today')}</h4><p><CountUp value={stats?.todayJobs || 0} /></p></div></div>
-        <div className="stat-card"><span className="icon-wrapper"><Star /></span><div><h4>{t('Rating')}</h4><p>{stats?.rating?.average ? stats.rating.average.toFixed(1) : t('New')}</p></div></div>
+        <div className="stat-card"><span className="icon-wrapper"><Star /></span><div><h4>{t('Rating')}</h4><p>{stats?.rating?.count >= 5 ? stats.rating.average.toFixed(1) : t('New')}</p></div></div>
         <div className="stat-card"><span className="icon-wrapper"><CheckCircle2 /></span><div><h4>{t('Jobs done')}</h4><p><CountUp value={stats?.completedJobs ?? 0} /></p></div></div>
+        {stats?.stats?.acceptance != null && <div className="stat-card"><span className="icon-wrapper"><ThumbsUp /></span><div><h4>{t('Requests you answered')}</h4><p>{stats.stats.acceptance}%</p></div></div>}
+        {stats?.stats?.completion != null && <div className="stat-card"><span className="icon-wrapper"><Percent /></span><div><h4>{t('Jobs you finished')}</h4><p>{stats.stats.completion}%</p></div></div>}
       </div>
 
       <div className="mdash__grid">

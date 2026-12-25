@@ -64,7 +64,7 @@ const collect = async (now) => {
   const [requests, known] = await Promise.all([
     ServiceRequest.find({ createdAt: { $gte: since }, fixedJob: null, fitOrder: null, $or: [{ status: 'completed' }, { 'bids.0': { $exists: true } }] })
       .sort({ createdAt: -1 }).limit(5000)
-      .select('customer mechanic status problem serviceType issue location.coordinates pricing.finalPrice extras bids.mechanic bids.price scheduleDate createdAt tow.km payment.status').lean(),
+      .select('customer mechanic status problem serviceType issue location.coordinates pricing.finalPrice extras bids.mechanic bids.price scheduleDate createdAt tow.km payment.status pricing.factor visitOnly').lean(),
     KnownPrice.find({ createdAt: { $gte: since } }).sort({ createdAt: -1 }).limit(2000).lean()
   ]);
   const samples = [];
@@ -82,12 +82,15 @@ const collect = async (now) => {
     if (!job || (job === 'tow' && !r.tow?.km)) continue;
     const at = r.location?.coordinates;
     const when = r.scheduleDate || r.createdAt;
-    const done = r.status === 'completed' && r.payment?.status !== 'refunded';
-    if (done) add('jobs', 1, job, (r.pricing?.finalPrice || 0) - extrasTotal(r), at, r.createdAt, r.tow?.km, [`m${r.mechanic}`, `c${r.customer}`], when);
+    const done = r.status === 'completed' && r.payment?.status !== 'refunded' && !r.visitOnly;
+    // Learn the usual price: without what the night, the demand and the vehicle added. The night is then already out of it.
+    const factor = r.pricing?.factor || 1;
+    const learnAt = r.pricing?.factor ? null : when;
+    if (done) add('jobs', 1, job, ((r.pricing?.finalPrice || 0) - extrasTotal(r)) / factor, at, r.createdAt, r.tow?.km, [`m${r.mechanic}`, `c${r.customer}`], learnAt);
     // Offers that weren't taken say what mechanics ask for, which is a weaker sign.
     for (const b of r.bids || []) {
       if (done && String(b.mechanic) === String(r.mechanic)) continue;
-      add('offers', 0.2, job, b.price, at, r.createdAt, r.tow?.km, [`m${b.mechanic}`, `c${r.customer}`], when);
+      add('offers', 0.2, job, b.price / factor, at, r.createdAt, r.tow?.km, [`m${b.mechanic}`, `c${r.customer}`], learnAt);
     }
   }
   for (const p of online.list()) add('online', p.weight, p.job, p.price, p.at, online.COLLECTED, p.km, []);
@@ -162,4 +165,4 @@ const outside = (range, price) => {
   return null;
 };
 
-module.exports = { JOBS, jobOf, towKm, train, current, clearCache, scheduleTraining, estimate, outside };
+module.exports = { JOBS, isNight, jobOf, towKm, train, current, clearCache, scheduleTraining, estimate, outside };

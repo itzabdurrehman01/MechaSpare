@@ -106,7 +106,8 @@ describe('Area prices', () => {
     const [seen] = (await call('get', '/mechanics/available-jobs', 'mechanic')).body.jobs;
     expect(seen.range.max).toBe(r.max);
     expect((await call('post', `/mechanics/jobs/${job._id}/bid`, 'mechanic', { amount: r.max + 100 })).status).toBe(400);
-    expect((await call('post', `/mechanics/jobs/${job._id}/bid`, 'mechanic', { amount: r.min })).status).toBe(200);
+    expect((await call('post', `/mechanics/jobs/${job._id}/bid`, 'mechanic', { amount: r.min })).body.message).toMatch(/can’t be lower/); // than what the customer already offers
+    expect((await call('post', `/mechanics/jobs/${job._id}/bid`, 'mechanic', { amount: r.max })).status).toBe(200);
   });
 
   test('older apps, which don’t say which problem, get the same limits; "something else" has none', async () => {

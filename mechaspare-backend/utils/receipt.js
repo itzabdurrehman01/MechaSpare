@@ -33,7 +33,7 @@ const jobReceipt = (job) => {
       ['Car', [job.vehicle?.make, job.vehicle?.model, job.vehicle?.year].filter(Boolean).join(' ')],
       ['Place', job.location?.address]
     ],
-    lines: [[job.issue, '', price - extrasTotal(job)], ...approvedExtras(job).map((e) => [e.label, '', e.amount])],
+    lines: [[job.visitOnly ? `Visit: ${job.issue}` : job.issue, '', price - extrasTotal(job)], ...approvedExtras(job).map((e) => [e.label, '', e.amount])],
     sums: tip ? [['Tip for the mechanic', tip]] : [],
     total: price + tip,
     status: job.guaranteeOf && !price ? 'Free under the repair guarantee.' : paid ? `Paid by ${method} on ${when(job.payment.paidAt || job.updatedAt)}.` : 'Not paid yet.',

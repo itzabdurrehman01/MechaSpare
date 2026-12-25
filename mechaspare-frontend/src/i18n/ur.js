@@ -2,12 +2,14 @@
 // Urdu for the main screens. Keys are the English text exactly as written in the code.
 import mechanic from './urMechanic';
 import customer from './urCustomer';
+import requests from './urRequests';
 import server from './urServer';
 
 const ur = {
   ...server,
   ...mechanic,
   ...customer,
+  ...requests,
 
   // Navigation
   'Mechanics': 'مکینک',

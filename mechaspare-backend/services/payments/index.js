@@ -79,10 +79,13 @@ const markTargetPaid = async (payment) => {
     const tip = payment.tip || 0;
     job.payment = { method: 'online', status: 'paid', transactionId: `${payment.provider}:${payment.providerRef || payment.reference}`, amount: payment.amount - tip, tip, paidAt: new Date() };
     await job.save();
+    const wallet = require('../../utils/wallet');
+    await wallet.jobPaid(job, { direct: false });
     const mechanic = job.mechanic;
     if (mechanic && mechanic.earnings) {
-      mechanic.earnings.pending = Math.max(0, (mechanic.earnings.pending || 0) - (payment.amount - tip));
-      mechanic.earnings.paid = (mechanic.earnings.paid || 0) + payment.amount;
+      const earned = payment.amount - tip - wallet.feesIn(job);
+      mechanic.earnings.pending = Math.max(0, (mechanic.earnings.pending || 0) - earned);
+      mechanic.earnings.paid = (mechanic.earnings.paid || 0) + earned + tip;
       mechanic.earnings.total = (mechanic.earnings.total || 0) + tip;
       await Mechanic.updateOne({ _id: mechanic._id }, { $set: { earnings: mechanic.earnings } });
     }

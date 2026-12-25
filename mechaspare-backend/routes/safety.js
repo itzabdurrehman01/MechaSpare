@@ -73,6 +73,31 @@ router.put('/alerts/:id/close', verifyToken, authorize('admin'), [param('id').is
   return res.json({ message: 'Marked as handled' });
 }));
 
+const CONTACTS_MAX = 5;
+const PHONE_OK = /^(\+92|0)3\d{9}$/;
+const tidy = (phone) => String(phone).replace(/[\s-]/g, '').replace(/^0/, '+92');
+/** Everyone to message in an emergency; accounts from before had one person. */
+const contactsOf = async (userId) => {
+  const u = await User.findById(userId).select('trustedContacts emergencyContact').lean();
+  if (u?.trustedContacts) return u.trustedContacts.map(({ name, phone }) => ({ name, phone }));
+  return u?.emergencyContact?.phone ? [{ name: u.emergencyContact.name || '', phone: u.emergencyContact.phone }] : [];
+};
+
+// @route   GET /api/safety/contacts   up to 5 people this account trusts
+router.get('/contacts', verifyToken, asyncHandler(async (req, res) => res.json({ contacts: await contactsOf(req.user._id), most: CONTACTS_MAX })));
+
+// @route   PUT /api/safety/contacts  { contacts: [{ name, phone }] }   the whole list
+router.put('/contacts', verifyToken, [
+  body('contacts').isArray({ max: CONTACTS_MAX }).withMessage(`You can save up to ${CONTACTS_MAX} people`),
+  body('contacts.*.name').isString().trim().isLength({ min: 1, max: 60 }).withMessage('Write their name'),
+  body('contacts.*.phone').isString().custom((v) => PHONE_OK.test(v.replace(/[\s-]/g, ''))).withMessage('Enter a mobile number such as 0300 1234567')
+], validate, asyncHandler(async (req, res) => {
+  const contacts = [...new Map(req.body.contacts.map((c) => [tidy(c.phone), { name: c.name, phone: tidy(c.phone) }])).values()];
+  // Older apps still read the single one.
+  await User.updateOne({ _id: req.user._id }, contacts.length ? { $set: { trustedContacts: contacts, emergencyContact: contacts[0] } } : { $set: { trustedContacts: [] }, $unset: { emergencyContact: 1 } });
+  res.json({ contacts, most: CONTACTS_MAX });
+}));
+
 // @route   GET /api/safety/contact   the person this account wants to message in an emergency
 router.get('/contact', verifyToken, asyncHandler(async (req, res) => {
   const { name = '', phone = '' } = (await User.findById(req.user._id).select('emergencyContact').lean())?.emergencyContact || {};
@@ -85,7 +110,9 @@ router.put('/contact', verifyToken, [
   body('phone').isString().trim().custom((v) => v === '' || /^(\+92|0)3\d{9}$/.test(v.replace(/[\s-]/g, ''))).withMessage('Enter a mobile number such as 0300 1234567')
 ], validate, asyncHandler(async (req, res) => {
   const phone = req.body.phone.replace(/[\s-]/g, '').replace(/^0/, '+92');
-  await User.updateOne({ _id: req.user._id }, phone ? { $set: { emergencyContact: { name: req.body.name, phone } } } : { $unset: { emergencyContact: 1 } });
+  await User.updateOne({ _id: req.user._id }, phone
+    ? { $set: { emergencyContact: { name: req.body.name, phone }, trustedContacts: [{ name: req.body.name, phone }, ...(await contactsOf(req.user._id)).slice(1).filter((c) => c.phone !== phone)] } }
+    : { $unset: { emergencyContact: 1 }, $set: { trustedContacts: (await contactsOf(req.user._id)).slice(1) } });
   res.json({ contact: phone ? { name: req.body.name, phone } : null });
 }));
 

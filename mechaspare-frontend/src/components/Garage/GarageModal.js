@@ -5,19 +5,21 @@ import Button from '../UI/Button';
 import InputField from '../UI/InputField';
 import { useGarageStore } from '../../stores/garageStore';
 import './GarageModal.scss';
+import '../../pages/RequestServicePage.scss';
+import VehicleKind from '../Booking/VehicleKind';
 import { useT } from '../../i18n';
 
 const GarageModal = ({ isOpen, onClose }) => {
   const t = useT();
   const { vehicles, addVehicle, removeVehicle, selectedVehicle, selectVehicle } = useGarageStore();
   const [isAdding, setIsAdding] = useState(false);
-  const [newVehicle, setNewVehicle] = useState({ make: '', model: '', year: '' });
+  const [newVehicle, setNewVehicle] = useState({ make: '', model: '', year: '', type: 'car', fuel: '' });
 
   const handleAdd = (e) => {
     e.preventDefault();
     if (newVehicle.make && newVehicle.model && newVehicle.year) {
       addVehicle(newVehicle);
-      setNewVehicle({ make: '', model: '', year: '' });
+      setNewVehicle({ make: '', model: '', year: '', type: 'car', fuel: '' });
       setIsAdding(false);
     }
   };
@@ -63,6 +65,7 @@ const GarageModal = ({ isOpen, onClose }) => {
 
         {isAdding && (
           <form onSubmit={handleAdd} className="add-vehicle-form">
+            <div className="book__vehicle"><VehicleKind value={newVehicle} onChange={setNewVehicle} /></div>
             <InputField 
                 label={t('Make')} 
                 name="make"

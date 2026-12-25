@@ -4,8 +4,7 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import { Navigate, useNavigate, useParams, Link } from 'react-router-dom';
-import { MessageCircle, Star, MapPin, Car, Loader2, CheckCircle2, Wrench, Heart, CalendarClock, Share2, Flag } from 'lucide-react';
-import api from '../services/apiService';
+import { BadgeCheck, MessageCircle, Star, MapPin, Car, Loader2, CheckCircle2, Wrench, Heart, CalendarClock, Share2, Flag, Navigation, Pencil } from 'lucide-react';
 import { customerService } from '../services/customerService';
 import ReportProblem from '../components/UI/ReportProblem';
 import ReceiptButton from '../components/UI/ReceiptButton';
@@ -14,6 +13,9 @@ import JobPhotos from '../components/Booking/JobPhotos';
 import JobCall from '../components/Booking/JobCall';
 import Emergency from '../components/Booking/Emergency';
 import CancelJob from '../components/Booking/CancelJob';
+import EditRequest, { canEdit } from '../components/Booking/EditRequest';
+import { VoicePlayer } from '../components/Booking/VoiceNote';
+import { CHANGED, PROBLEMS, placeLabel, vehicleTypeLabel } from '../config/requests';
 import { ExtraCosts, Guarantee, StartCode } from '../components/Booking/JobRules';
 import { useT } from '../i18n';
 import { resolveAssetUrl } from '../services/sparePartsService';
@@ -55,6 +57,7 @@ const TrackingPage = () => {
   const [profileOpen, setProfileOpen] = useState(false);
   const [cancelling, setCancelling] = useState(false);
   const [cancelOpen, setCancelOpen] = useState(false);
+  const [editOpen, setEditOpen] = useState(false);
   const [sending, setSending] = useState(false);
   const [isFav, setIsFav] = useState(null);
 
@@ -69,8 +72,7 @@ const TrackingPage = () => {
   }, [mechId, user]);
   const shareTrip = async () => {
     try {
-      const { data } = await api.post(`/share/job/${serviceId}`);
-      const url = `${window.location.origin}${data.path}`;
+      const url = await bookingService.shareJob(serviceId);
       if (navigator.share) {
         await navigator.share({ title: 'My MechaSpare trip', text: 'Follow my mechanic on the map:', url }).catch(() => {});
       } else {
@@ -78,7 +80,7 @@ const TrackingPage = () => {
         showToast('Link copied. Anyone with it can follow this job until an hour after it ends.', 'success');
       }
     } catch (e) {
-      showToast(e.response?.data?.message || 'Could not create a share link', 'error');
+      showToast(e.message, 'error');
     }
   };
 
@@ -96,15 +98,19 @@ const TrackingPage = () => {
   const isRated = !!job?.rating?.customerRating;
   const free = !!job?.guaranteeOf && !price; // a repair under the guarantee
 
+  // They drive to the mechanic, so the workshop is what matters.
+  const toWorkshop = job?.place === 'workshop';
+  const workshop = toWorkshop && mech?.workshop?.coordinates?.length === 2 ? mech.workshop : null;
   const markers = useMemo(() => {
     if (!job) return [];
+    if (workshop) return [{ id: 'me', type: 'customer', position: job.location.coordinates }, { id: 'shop', type: 'mechanic', position: workshop.coordinates, label: firstName }];
     const list = [{ id: 'me', type: 'customer', position: job.location.coordinates }];
     if (mechanicPos && !['completed', 'cancelled'].includes(status)) {
       list.push({ id: 'mech', type: 'mechanic', position: mechanicPos, label: firstName });
     }
     if (job.tow?.destination) list.push({ id: 'tow', type: 'job', position: job.tow.destination.coordinates, label: 'Drop-off' });
     return list;
-  }, [job, mechanicPos, status, firstName]);
+  }, [job, mechanicPos, status, firstName]); // eslint-disable-line react-hooks/exhaustive-deps
   const fit = useMemo(() => markers.map((m) => m.position), [markers]);
 
   // The mechanic pulled out: the same request goes out again, without filling it in twice.
@@ -112,6 +118,7 @@ const TrackingPage = () => {
     && Date.now() - new Date(job.cancellation.at) < 24 * 3600_000 && user?.role === 'customer';
   const eta = route?.durationMin;
   const headline = (() => {
+    if (toWorkshop && ['assigned', 'accepted'].includes(status)) return t('Drive to {name}’s workshop', { name: firstName });
     switch (status) {
       case 'assigned':
       case 'accepted': return t('{name} accepted your request', { name: firstName });
@@ -125,6 +132,7 @@ const TrackingPage = () => {
     }
   })();
   const subline = (() => {
+    if (toWorkshop && status === 'accepted') return mech?.workshop?.address || t('Call {name} for the address.', { name: firstName });
     switch (status) {
       case 'accepted': return t('They’re getting ready to leave. You’ll see them move on the map.');
       case 'on_the_way': return route ? t('{km} km away by road.', { km: route.distanceKm }) : t('Live location appears once they start driving.');
@@ -161,8 +169,8 @@ const TrackingPage = () => {
     }
   };
 
-  const submitRating = async (rating, comment) => {
-    await mechanicService.rateService(serviceId, rating, comment);
+  const submitRating = async (rating, comment, tags) => {
+    await mechanicService.rateService(serviceId, rating, comment, tags);
     showToast('Thanks for your rating!', 'success');
     setRateOpen(false);
     refresh();
@@ -203,7 +211,7 @@ const TrackingPage = () => {
 
           {status !== 'cancelled' && (
             <ol className="trip-steps" aria-label={t('Job progress')}>
-              {STEPS.map((s, i) => (
+              {STEPS.filter((s) => !(toWorkshop && s.status === 'on_the_way')).map((s) => ({ ...s, i: stepIndex(s.status) })).map(({ i, ...s }) => (
                 <li key={s.status} className={i < current ? 'is-done' : i === current ? 'is-now' : ''}>
                   <span className="trip-steps__dot" />
                   <span className="trip-steps__label">{t(s.label)}</span>
@@ -212,13 +220,21 @@ const TrackingPage = () => {
             </ol>
           )}
 
+          {job.change?.at && canEdit(job) && (
+            <p className="asks-one" role="status">{t('Waiting for {name} to agree to your change.', { name: firstName })} {(job.change.what || []).map((w) => t(CHANGED[w])).join(t(',') + ' ')}</p>
+          )}
+          {workshop && ['assigned', 'accepted'].includes(status) && (
+            <a className="book__cta trip-directions" href={`https://www.google.com/maps/dir/?api=1&destination=${workshop.coordinates.join(',')}&travelmode=driving`} target="_blank" rel="noreferrer"><Navigation size={19} aria-hidden="true" /> {t('Directions to the workshop')}</a>
+          )}
+
           {mech && (
             <div className="trip-mech">
-              <span className="offer__avatar">{initials(mechName)}</span>
+              <span className="offer__avatar">{mech.user?.avatar ? <img src={resolveAssetUrl(mech.user.avatar)} alt="" /> : initials(mechName)}</span>
               <div className="trip-mech__who">
                 <strong>{mechName}</strong>
                 <span className="offer__meta">
-                  <span><Star size={13} /> {mech.rating?.average ? mech.rating.average.toFixed(1) : t('New')}</span>
+                  <span className="verified"><BadgeCheck size={15} aria-hidden="true" /> {t('Verified')}</span>
+                  <span><Star size={13} /> {mech.rating?.count >= 5 ? mech.rating.average.toFixed(1) : t('New')}</span>
                   {mech.specialties?.length > 0 && <span>{mech.specialties.slice(0, 2).join(', ')}</span>}
                 </span>
                 <button type="button" className="offer__see" onClick={() => setProfileOpen(true)}>{t('See their work')}</button>
@@ -235,14 +251,17 @@ const TrackingPage = () => {
             </div>
           )}
 
-          {user?.role === 'customer' && <StartCode code={job.startCode} name={firstName} arrived={status === 'arrived'} />}
+          {user?.role === 'customer' && <StartCode workshop={toWorkshop} code={job.startCode} name={firstName} arrived={status === 'arrived'} />}
           {user?.role === 'customer' && <ExtraCosts job={job} name={firstName} onDone={refresh} />}
 
           <dl className="trip-facts">
             <div><dt>{job.notes?.startsWith('Parts:') || job.extras?.some((e) => e.status === 'approved') ? t('Total with extra costs') : t('Agreed price')}</dt><dd className="trip-facts__price">{free ? t('Free') : pkr(price)}</dd></div>
             <div><dt><Wrench size={14} /> {t('Problem')}</dt><dd>{job.issue}</dd></div>
-            <div><dt><Car size={14} /> {t('Car')}</dt><dd>{job.vehicle.make} {job.vehicle.model} {job.vehicle.year}</dd></div>
+            <div><dt><Car size={14} /> {t('Car')}</dt><dd>{job.vehicle.make} {job.vehicle.model} {job.vehicle.year}{job.vehicle.type && job.vehicle.type !== 'car' ? ` (${t(vehicleTypeLabel(job.vehicle.type))})` : ''}</dd></div>
             <div><dt><MapPin size={14} /> {t('Location')}</dt><dd>{job.location.address || t('Pinned location')}</dd></div>
+            {job.landmark && <div><dt>{t('Landmark')}</dt><dd>{job.landmark}</dd></div>}
+            {job.place && job.place !== 'roadside' && <div><dt>{t('Where')}</dt><dd>{t(placeLabel(job.place))}</dd></div>}
+            {job.visitOnly && <div><dt>{t('Paid for')}</dt><dd>{t('The visit only')}</dd></div>}
             {job.tow?.destination && <div><dt><Flag size={14} /> {t('Take the car to')}</dt><dd>{job.tow.destination.address || t('Pinned location')}</dd></div>}
             {job.payment?.tip > 0 && <div><dt>{t('Tip')}</dt><dd>{pkr(job.payment.tip)}</dd></div>}
             {job.isScheduled && <div><dt><CalendarClock size={14} />{' '}{t('Booked for')}</dt><dd>{new Date(job.scheduleDate).toLocaleString('en-PK', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}</dd></div>}
@@ -253,6 +272,7 @@ const TrackingPage = () => {
             </div>
           )}
 
+          <VoicePlayer url={job.voiceNote} />
           <JobPhotos photos={job.photos} />
 
           {status === 'completed' && !isPaid && (
@@ -271,6 +291,15 @@ const TrackingPage = () => {
             <button type="button" className={`trip-fav ${isFav ? 'is-on' : ''}`} onClick={toggleFav} aria-pressed={isFav}>
               <Heart size={17} fill={isFav ? 'currentColor' : 'none'} /> {isFav ? t('{firstName} is a favourite', { firstName }) : t('Add {firstName} to favourites', { firstName })}
             </button>
+          )}
+          {status === 'completed' && mechId && user?.role === 'customer' && !job.fitOrder && (
+            <Link
+              to="/request-service"
+              state={{ askFirst: { _id: mechId, name: firstName }, problem: PROBLEMS.some((p) => p.id === job.problem) ? job.problem : undefined, vehicle: job.vehicle }}
+              className="book__raise-btn trip-after__btn is-secondary"
+            >
+              {t('Book {name} again', { name: firstName })}
+            </Link>
           )}
           {status === 'completed' && user?.role === 'customer' && <Guarantee job={job} name={firstName} onDone={refresh} />}
           {canSendAgain && (
@@ -293,6 +322,7 @@ const TrackingPage = () => {
           {!['completed', 'cancelled'].includes(status) && user?.role === 'customer' && (
             <div className="trip-safety">
               <button type="button" onClick={shareTrip}><Share2 size={16} /> {t('Share trip')}</button>
+              {canEdit(job) && <button type="button" onClick={() => setEditOpen(true)}><Pencil size={16} /> {t('Change the place or problem')}</button>}
               {status !== 'pending' && <Emergency job={job} customer />}
             </div>
           )}
@@ -315,7 +345,8 @@ const TrackingPage = () => {
         onUnread={setUnread}
       />
 
-      <CancelJob job={job} name={firstName} open={cancelOpen} onClose={() => setCancelOpen(false)} onCancel={cancel} />
+      <CancelJob job={job} name={firstName} open={cancelOpen} onClose={() => setCancelOpen(false)} onCancel={cancel} onEdit={canEdit(job) && user?.role === 'customer' ? () => setEditOpen(true) : undefined} />
+      <EditRequest job={job} open={editOpen} onClose={() => setEditOpen(false)} onSaved={refresh} />
       <MechanicProfileModal mechanicId={profileOpen ? mechId : null} onClose={() => setProfileOpen(false)} />
       <PaymentModal
         isOpen={payOpen}

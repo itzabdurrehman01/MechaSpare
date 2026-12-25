@@ -62,6 +62,7 @@ export const FavoriteMechanicsSettings = () => {
                 <strong>{m.name}</strong>
                 <span><Star size={12} />{' '}{[m.rating || t('New'), t('{n} jobs', { n: m.completedJobs }), ...(m.specialties || []).slice(0, 2).map((s) => t(s))].join(', ')}</span>
               </div>
+              <Link className="settings__again" to="/request-service" state={{ askFirst: { _id: m._id, name: m.name.split(' ')[0] } }}>{t('Book')}</Link>
               <button type="button" onClick={() => remove(m)} aria-label={t('Remove {name}', { name: m.name })}><Trash2 size={17} /></button>
             </li>
           ))}

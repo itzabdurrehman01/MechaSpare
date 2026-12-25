@@ -23,3 +23,7 @@
 .transaction-amount.credit { color: var(--status-success); }
 .balance-note { margin: 0.8rem 0 0; color: rgba(238, 242, 245, 0.78); font-size: 0.9rem; line-height: 1.5; }
 .balance-widget .btn__text { display: inline-flex; align-items: center; gap: 0.5rem; }
+.wallet { display: grid; gap: 0.8rem; justify-items: start; > p { margin: 0; line-height: 1.5; } .transaction-list, .wallet__form { width: 100%; } }
+.wallet__balance { font-family: var(--font-display); font-size: clamp(1.8rem, 4vw, 2.4rem); font-weight: 800; &.is-low { color: var(--status-error); } }
+.wallet__stop { padding: 0.8rem 1rem; border-radius: var(--radius-md); background: var(--status-warning-bg); }
+.wallet__buttons { display: flex; flex-wrap: wrap; gap: 0.6rem; }

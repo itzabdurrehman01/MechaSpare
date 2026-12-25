@@ -5,6 +5,10 @@ import { CheckCircle, AlertCircle } from 'lucide-react';
 import { mechanicService } from '../../services/mechanicService';
 import { useToast } from '../../contexts/ToastContext';
 import LoadingSpinner from '../../components/UI/LoadingSpinner';
+import SelfieCheck from '../../components/Mechanic/SelfieCheck';
+import WorkDetails from '../../components/Mechanic/WorkDetails';
+import ProfilePhoto from '../../components/Settings/ProfilePhoto';
+import TrustedContacts from '../../components/Settings/TrustedContacts';
 import WorkingHours from '../../components/Mechanic/WorkingHours';
 import { useT } from '../../i18n';
 import SpecialtyPicker from '../../components/Mechanic/SpecialtyPicker';
@@ -42,7 +46,9 @@ const MechanicProfilePage = () => {
                     hourlyRate: data.hourlyRate || 0,
                     minPrice: data.minPrice || 0,
                     verificationStatus: data.verificationStatus || 'pending',
-                    availability: data.availability
+                    availability: data.availability,
+                    vehicleTypes: data.vehicleTypes,
+                    workshop: data.workshop
                 });
             } catch (error) {
                 console.error("Error fetching profile:", error);
@@ -84,6 +90,7 @@ const MechanicProfilePage = () => {
             <div className="form-grid">
                 <div className="widget">
                     <h3>{t('Public Profile Information')}</h3>
+                    <ProfilePhoto />
                     <form onSubmit={handleSubmit}>
                         <InputField 
                             label={t('Your Name')} 
@@ -124,6 +131,16 @@ const MechanicProfilePage = () => {
                 </div>
                 
                 <div className="widget">
+                    <h3>{t('Selfie check')}</h3>
+                    <SelfieCheck />
+                </div>
+
+                <div className="widget">
+                    <h3>{t('Vehicles and workshop')}</h3>
+                    <WorkDetails vehicleTypes={profile.vehicleTypes} workshop={profile.workshop} />
+                </div>
+
+                <div className="widget">
                     <h3>{t('Working hours')}</h3>
                     <WorkingHours initial={profile.availability} />
                 </div>
@@ -131,6 +148,11 @@ const MechanicProfilePage = () => {
                 <div className="widget">
                     <h3>{t('Photos of your work')}</h3>
                     <PortfolioManager initial={profile.portfolio} />
+                </div>
+
+                <div className="widget">
+                    <h3>{t('Trusted contacts')}</h3>
+                    <TrustedContacts />
                 </div>
 
                 <div className="widget">

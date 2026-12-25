@@ -28,6 +28,10 @@ describe('Mechanic applications', () => {
   const submit = (token) => request(app).post('/api/mechanic-application/submit').set(as(token));
   const addDoc = (who, type) => request(app).put(`/api/mechanic-docs/mine/${type}`).set(as(who.token)).send({ key: `private/documents/${who.user.id}-${type}.jpg` });
   const decide = (status, reason) => request(app).put(`/api/admin/mechanics/${applicationId}/verify`).set(as(admin)).send({ status, reason });
+  const takeSelfie = async (who) => {
+    await request(app).post('/api/mechanic-docs/selfie/prompt').set(as(who.token));
+    expect((await request(app).post('/api/mechanic-docs/selfie').set(as(who.token)).send({ key: `private/documents/${who.user.id}-selfie.jpg` })).status).toBe(201);
+  };
   const roleOf = async (who) => (await User.findById(who.user.id)).role;
 
   beforeAll(async () => {
@@ -95,6 +99,8 @@ describe('Mechanic applications', () => {
   test('sending it needs every document and the work demo, and still gives no mechanic access', async () => {
     for (const type of DOCS) expect((await addDoc(person, type)).status).toBe(200);
     const mail = jest.spyOn(mailer, 'sendQuietly').mockResolvedValue(true);
+    expect((await submit(person.token)).body.message).toMatch(/selfie/);
+    await takeSelfie(person);
     const sent = await submit(person.token);
     expect(sent.body.status).toBe('pending');
     expect((await request(app).get('/api/admin/mechanics/unfinished').set(as(admin))).body.applications.some((a) => a._id === person.user.id)).toBe(false);
@@ -151,6 +157,10 @@ describe('Mechanic applications', () => {
     const { documents } = (await request(app).get(`/api/mechanic-docs/review/${applicationId}`).set(as(admin))).body;
     for (const d of documents.filter((x) => x.key)) await request(app).put(`/api/mechanic-docs/review/${applicationId}/${d._id}`).set(as(admin)).send({ status: 'approved' });
     expect((await addDoc(person, 'license')).status).toBe(409); // no swapping after it was checked
+
+    expect((await decide('approved')).body.message).toMatch(/selfie/);
+    const { selfie } = (await request(app).get(`/api/mechanic-docs/selfies/${applicationId}`).set(as(admin))).body;
+    expect((await request(app).put(`/api/mechanic-docs/selfies/${applicationId}/${selfie._id}`).set(as(admin)).send({ status: 'approved' })).body.selfie.status).toBe('approved');
 
     // Not while they're waiting for help themselves.
     const open = await ServiceRequest.collection.insertOne({ customer: new mongoose.Types.ObjectId(person.user.id), status: 'pending' });

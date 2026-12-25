@@ -311,7 +311,7 @@ app.use('/api/area-prices', require('./routes/areaPrices'));
 app.get('/api/settings/public', async (req, res, next) => {
   try {
     const s = await require('./models/Settings').current();
-    res.json({ shippingFee: s.shippingFee, freeShippingOver: s.freeShippingOver, referralReward: s.referralReward, minCustomerOffer: s.minCustomerOffer, returnDays: s.returnDays,
+    res.json({ shippingFee: s.shippingFee, freeShippingOver: s.freeShippingOver, referralReward: s.referralReward, minCustomerOffer: s.minCustomerOffer, returnDays: s.returnDays, jobsOff: s.jobsOff || [], travelFee: s.travelFee, visitFee: s.visitFee, offerSeconds: s.offerSeconds,
       ...(await require('./utils/fixedJobs').priceList()),
       contact: { phone: s.supportPhone || '', whatsapp: s.supportWhatsapp || '', email: s.supportEmail || '', hours: s.supportHours || '' } });
   } catch (err) { next(err); }
@@ -330,6 +330,7 @@ app.get('/api/app/latest', async (req, res) => { res.json({ android: await requi
 app.use('/api/disputes', disputeRoutes);
 app.use('/api/returns', require('./routes/returns'));
 app.use('/api/payouts', require('./routes/payouts'));
+app.use('/api/wallet', require('./routes/wallet'));
 app.use('/api/receipts', require('./routes/receipts'));
 app.use('/api/errors', require('./routes/errors'));
 app.use('/api/calls', callRoutes);

@@ -18,6 +18,8 @@ const mechanicSchema = new mongoose.Schema({
     type: String,
     enum: ['Engine', 'Brakes', 'Electrical', 'Transmission', 'Suspension', 'AC', 'General', 'Towing'] // Towing = has a tow truck
   }],
+  vehicleTypes: { type: [String], enum: ['car', 'suv', 'van', 'truck', 'motorcycle', 'rickshaw'], default: undefined }, // none = all
+  workshop: { address: { type: String, trim: true, maxlength: 200 }, coordinates: { type: [Number], default: undefined } }, // [lat, lng]
   experience: {
     type: Number,
     required: [true, 'Years of experience is required'],
@@ -62,11 +64,26 @@ const mechanicSchema = new mongoose.Schema({
     user: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
     rating: { type: Number, required: true, min: 1, max: 5 },
     comment: String,
+    tags: { type: [String], default: undefined },
     createdAt: { type: Date, default: Date.now }
   }],
+  letDowns: { type: [Date], default: undefined }, // cancelled while a customer was waiting for them to arrive
+  ratingWarnedAt: Date,
+  // A live photo of the person, compared with their CNIC by an admin (utils/selfie.js). Newest last.
+  selfies: { select: false, type: [{
+    key: { type: String, required: true },
+    prompt: String, // what they were asked to do in it, so an old photo can't be used
+    status: { type: String, enum: ['pending', 'approved', 'rejected'], default: 'pending' },
+    note: String,
+    takenAt: { type: Date, default: Date.now },
+    reviewedAt: Date
+  }] },
+  selfiePrompt: { text: { type: String, select: false }, at: { type: Date, select: false } },
+  selfieGraceUntil: Date, // mechanics from before selfies existed have until then
+  bookingLock: Date, // held for a moment while a job is given to them
   // ID checks: uploaded privately, reviewed by an admin (routes/mechanicDocs.js).
   idDocuments: [{
-    type: { type: String, enum: ['cnic_front', 'cnic_back', 'license', 'work_demo', 'workshop'], required: true },
+    type: { type: String, enum: ['cnic_front', 'cnic_back', 'license', 'work_demo', 'workshop', 'experience'], required: true },
     key: { type: String, required: true }, // private storage key
     status: { type: String, enum: ['pending', 'approved', 'rejected'], default: 'pending' },
     note: String, // admin's reason when rejected
@@ -137,13 +154,16 @@ mechanicSchema.index({ 'availability.isAvailable': 1 });
 // One application per person.
 mechanicSchema.index({ cnicNumber: 1 }, { unique: true, partialFilterExpression: { cnicNumber: { $type: 'string' } } });
 
-// Method to update rating
+const RATED_JOBS = 100; // older ratings stop counting
+const LET_DOWN = 0.1; // stars lost for each time in the last 30 days, up to half a star
+
 mechanicSchema.methods.updateRating = function() {
-  if (this.reviews.length > 0) {
-    const totalRating = this.reviews.reduce((sum, review) => sum + review.rating, 0);
-    this.rating.average = totalRating / this.reviews.length;
-    this.rating.count = this.reviews.length;
-  }
+  if (!this.reviews.length) return;
+  const last = this.reviews.slice(-RATED_JOBS);
+  const recent = (this.letDowns || []).filter((d) => Date.now() - d < 30 * 86400_000).length;
+  const average = last.reduce((sum, review) => sum + review.rating, 0) / last.length;
+  this.rating.average = Math.max(1, average - Math.min(0.5, recent * LET_DOWN));
+  this.rating.count = this.reviews.length;
 };
 
 module.exports = mongoose.model('Mechanic', mechanicSchema);

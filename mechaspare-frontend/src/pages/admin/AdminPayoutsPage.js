@@ -68,6 +68,32 @@ const PayoutCard = ({ p, onDone }) => {
   );
 };
 
+// Mechanics who sent money to their wallet by transfer.
+const TopUps = ({ onChange }) => {
+  const { showToast } = useToast();
+  const [list, setList] = useState([]);
+  const [rejecting, setRejecting] = useState('');
+  const [busy, setBusy] = useState(false);
+  const load = useCallback(() => api.get('/wallet/topups').then((r) => setList(r.data.topups)).catch(() => {}), []);
+  useEffect(() => { load(); }, [load]);
+  const settle = async (x, received, note) => {
+    if (received && !window.confirm(`Did ${pkr(x.amount)} with ID ${x.reference} arrive in your account? It’s added to the mechanic’s wallet.`)) return;
+    setBusy(true);
+    try { await api.put(`/wallet/topups/${x._id}`, { received, note }); showToast(received ? 'Added to their wallet' : 'The mechanic has been told', 'success'); setRejecting(''); } catch (e) { showToast(e.message, 'error'); }
+    setBusy(false);
+    load(); onChange();
+  };
+  return list.map((x) => (
+    <section key={x._id} className="adm-alert">
+      <h2>{x.mechanic?.user?.name || 'A mechanic'} says they paid in {pkr(x.amount)}</h2>
+      <span>Transaction ID {x.reference}, {day(x.createdAt)}{x.account ? `, ${x.account}` : ''}</span>
+      {rejecting === x._id ? <ReasonForm label="Why? The mechanic sees this." initial="We couldn’t find this transfer. Check the ID and send it again." confirm="It didn’t arrive" busy={busy} onConfirm={(note) => settle(x, false, note)} onCancel={() => setRejecting('')} /> : (
+        <div className="adm-alert__actions"><button type="button" className="adm-btn adm-btn--main" disabled={busy} onClick={() => settle(x, true)}>It arrived</button><button type="button" className="adm-btn" onClick={() => setRejecting(x._id)}>Not found</button></div>
+      )}
+    </section>
+  ));
+};
+
 const AdminPayoutsPage = () => {
   const [status, setStatus] = useState('requested');
   const [list, setList] = useState(null);
@@ -84,6 +110,7 @@ const AdminPayoutsPage = () => {
 
   return (
     <>
+      <TopUps onChange={refreshCounts} />
       <div className="adm-bar"><Tabs label="Payouts" value={status} onChange={setStatus} options={TABS} /></div>
       <ExportBox what="earnings" title="All finished jobs, with your fee" />
       {error ? <Failed message={error} onRetry={load} /> : list === null ? <Skeleton /> : list.length === 0 ? (

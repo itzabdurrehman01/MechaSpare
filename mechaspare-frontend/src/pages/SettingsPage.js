@@ -2,7 +2,11 @@
 
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { User, Lock, Car, Palette, LifeBuoy, Trash2, Sun, Moon, Plus, Bell, MapPin, Heart, Gift } from 'lucide-react';
+import { User, Lock, Car, Palette, LifeBuoy, Trash2, Sun, Moon, Plus, Bell, MapPin, Heart, Gift, ShieldAlert } from 'lucide-react';
+import ProfilePhoto from '../components/Settings/ProfilePhoto';
+import TrustedContacts from '../components/Settings/TrustedContacts';
+import VehicleKind from '../components/Booking/VehicleKind';
+import { fuelLabel, vehicleTypeLabel } from '../config/requests';
 import { SavedPlacesSettings, FavoriteMechanicsSettings } from '../components/Settings/PlacesAndFavorites';
 import InviteFriends from '../components/Settings/InviteFriends';
 import { useT, useLanguageStore, LANGUAGES } from '../i18n';
@@ -23,6 +27,7 @@ const SECTIONS = [
   { id: 'vehicles', label: 'Saved cars', icon: Car },
   { id: 'places', label: 'Saved places', icon: MapPin },
   { id: 'favorites', label: 'Favourite mechanics', icon: Heart },
+  { id: 'contacts', label: 'Trusted contacts', icon: ShieldAlert },
   { id: 'invite', label: 'Invite friends', icon: Gift },
   { id: 'security', label: 'Password', icon: Lock },
   { id: 'notifications', label: 'Notifications', icon: Bell },
@@ -55,6 +60,7 @@ const Profile = () => {
     <>
     <form onSubmit={save}>
       <h2>{t('Your details')}</h2>
+      <ProfilePhoto />
       <div className="form-group"><label htmlFor="s-name">{t('Full name')}</label><input id="s-name" autoComplete="name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required /></div>
       <div className="form-group"><label htmlFor="s-email">{t('Email')}</label><input id="s-email" value={user?.email || ''} disabled /><small className="settings__hint">{t('Contact support to change your email.')}</small></div>
       <div className="form-group"><label htmlFor="s-phone">{t('Mobile number')}</label><input id="s-phone" type="tel" autoComplete="tel" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} required /><small className="settings__hint">{t('If you change it, we’ll ask you to confirm the new number.')}</small></div>
@@ -68,12 +74,12 @@ const Profile = () => {
 const Vehicles = () => {
   const t = useT();
   const { vehicles, addVehicle, removeVehicle } = useGarageStore();
-  const [form, setForm] = useState({ make: 'Suzuki', model: '', year: '', plate: '' });
+  const [form, setForm] = useState({ make: 'Suzuki', model: '', year: '', plate: '', type: 'car', fuel: '' });
   const add = (e) => {
     e.preventDefault();
     if (!form.model.trim() || !/^\d{4}$/.test(form.year)) return;
     addVehicle({ ...form, model: form.model.trim(), plate: form.plate.trim().toUpperCase() });
-    setForm({ make: form.make, model: '', year: '', plate: '' });
+    setForm({ ...form, model: '', year: '', plate: '' });
   };
   return (
     <div>
@@ -84,13 +90,14 @@ const Vehicles = () => {
           {vehicles.map((v) => (
             <li key={v.id}>
               <Car size={20} />
-              <div><strong>{v.make} {v.model}</strong><span>{v.year}{v.plate ? `, ${v.plate}` : ''}</span></div>
+              <div><strong>{v.make} {v.model}</strong><span>{[v.year, v.type && v.type !== 'car' && t(vehicleTypeLabel(v.type)), v.fuel && t(fuelLabel(v.fuel)), v.plate].filter(Boolean).join(`${t(',')} `)}</span></div>
               <button type="button" onClick={() => removeVehicle(v.id)} aria-label={t('Remove {make} {model}', { make: v.make, model: v.model })}><Trash2 size={17} /></button>
             </li>
           ))}
         </ul>
       )}
       <form className="settings__car-form" onSubmit={add}>
+        <VehicleKind value={form} onChange={setForm} />
         <select aria-label={t('Make')} value={form.make} onChange={(e) => setForm({ ...form, make: e.target.value })}>{MAKES.map((m) => <option key={m} value={m}>{t(m)}</option>)}</select>
         <input aria-label={t('Model')} placeholder={t('Model')} value={form.model} onChange={(e) => setForm({ ...form, model: e.target.value })} required />
         <input aria-label={t('Year')} placeholder={t('Year')} inputMode="numeric" maxLength={4} value={form.year} onChange={(e) => setForm({ ...form, year: e.target.value.replace(/\D/g, '') })} required />
@@ -208,7 +215,7 @@ const CloseAccount = () => {
 const SettingsPage = () => {
   const t = useT();
   const [section, setSection] = useState('profile');
-  const body = { profile: <Profile />, vehicles: <Vehicles />, places: <SavedPlacesSettings />, favorites: <FavoriteMechanicsSettings />, invite: <InviteFriends />, security: <Security />, notifications: <NotificationsCard />, appearance: <Appearance />, support: <SupportMessages />, account: <CloseAccount /> }[section];
+  const body = { profile: <Profile />, vehicles: <Vehicles />, places: <SavedPlacesSettings />, favorites: <FavoriteMechanicsSettings />, contacts: <><h2>{t('Trusted contacts')}</h2><TrustedContacts /></>, invite: <InviteFriends />, security: <Security />, notifications: <NotificationsCard />, appearance: <Appearance />, support: <SupportMessages />, account: <CloseAccount /> }[section];
   return (
     <div className="settings">
       <header className="page-head">

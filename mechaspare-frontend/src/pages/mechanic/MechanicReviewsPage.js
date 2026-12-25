@@ -57,7 +57,8 @@ const MechanicReviewsPage = () => {
                                     <strong>{review.customerName}</strong>
                                     <StarRating rating={review.rating} />
                                 </div>
-                                <p>"{review.comment}"</p>
+                                {review.comment && <p>"{review.comment}"</p>}
+                                {review.tags?.length > 0 && <p>{review.tags.map((x) => t(x)).join(`${t(',')} `)}</p>}
                                 <small style={{ color: '#888', display: 'block', marginTop: '5px' }}>
                                     {new Date(review.date).toLocaleDateString()}
                                 </small>

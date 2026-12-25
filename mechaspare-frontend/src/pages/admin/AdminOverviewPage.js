@@ -7,12 +7,12 @@ import { useAdminStore } from '../../stores/adminStore';
 import { AnalyticsPanel } from '../../components/Admin/AdminTools';
 
 const TASKS = [
-  { key: 'mechanics', to: '/admin/mechanics', icon: UserCheck, one: 'mechanic to approve', many: 'mechanics to approve', clear: 'No mechanics waiting', tone: 'yellow' },
+  { key: 'mechanics', to: '/admin/mechanics', icon: UserCheck, one: 'mechanic to check', many: 'mechanics to check', clear: 'No mechanics waiting', tone: 'yellow' },
   { key: 'orders', to: '/admin/orders', icon: PackageCheck, one: 'order to send', many: 'orders to send', clear: 'No orders to send', tone: 'blue' },
   { key: 'returns', to: '/admin/returns', icon: RotateCcw, one: 'return to handle', many: 'returns to handle', clear: 'No returns waiting', tone: 'purple' },
   { key: 'problems', to: '/admin/problems', icon: Scale, one: 'problem to settle', many: 'problems to settle', clear: 'No problems reported', tone: 'red' },
   { key: 'support', to: '/admin/support', icon: Inbox, one: 'new message', many: 'new messages', clear: 'Inbox is empty', tone: 'purple' },
-  { key: 'payouts', to: '/admin/payouts', icon: Banknote, one: 'mechanic to pay', many: 'mechanics to pay', clear: 'No payouts waiting', tone: 'yellow' },
+  { key: 'payouts', to: '/admin/payouts', icon: Banknote, one: 'payout or top-up to check', many: 'payouts and top-ups to check', clear: 'No payouts or top-ups waiting', tone: 'yellow' },
   { key: 'lowStock', to: '/admin/parts?show=low', icon: Boxes, one: 'part running low', many: 'parts running low', clear: 'Stock looks fine', tone: 'green' },
   { key: 'errors', to: '/admin/errors', icon: Bug, one: 'error to look at', many: 'errors to look at', clear: 'Nothing is broken', tone: 'red' },
   { key: 'backup', to: '/admin/settings', icon: HardDriveDownload, one: 'backup to download', many: 'backups to download', clear: 'Backup is recent', tone: 'blue' },

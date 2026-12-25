@@ -7,6 +7,7 @@ import { Check, KeyRound, Loader2, PauseCircle, ReceiptText, ShieldCheck, UserX,
 import PhotoPicker from './PhotoPicker';
 import { bookingService, pkr } from '../../services/bookingService';
 import { resolveAssetUrl } from '../../services/sparePartsService';
+import { usePrices } from '../../stores/siteStore';
 import { useToast } from '../../contexts/ToastContext';
 import { useT } from '../../i18n';
 import './JobRules.scss';
@@ -18,14 +19,15 @@ const dayOnly = (d) => new Date(d).toLocaleDateString('en-PK', { weekday: 'long'
 export const cancelQuestion = (t, job, { name, mechanic = false } = {}) => {
   const c = job.cancelling;
   const ask = mechanic ? t('Cancel this job? The customer will be told and can book someone else.') : t('Cancel this job? {name} will be told straight away.', { name });
-  if (!c?.late) return ask;
+  const fee = c?.fee > 0 && (mechanic ? '' : job.status === 'arrived' ? t('{name} is already there, so the visit costs {price}. It’s added to your next bill.', { name, price: pkr(c.fee) }) : t('{name} is already driving to you, so the trip costs {price}. It’s added to your next bill.', { name, price: pkr(c.fee) }));
+  if (!c?.late) return fee ? `${ask}\n\n${fee}` : ask;
   const after = mechanic ? t('This is a late cancellation: number {n} of {limit} in 30 days. At {limit} you can’t take jobs for a day.', { n: c.count + 1, limit: c.limit })
     : t('This is a late cancellation: number {n} of {limit} in 30 days. At {limit} you can’t book for a day.', { n: c.count + 1, limit: c.limit });
-  return `${ask}\n\n${after}`;
+  return [ask, fee, after].filter(Boolean).join('\n\n');
 };
 
 /** Customer: the code that lets the mechanic start. */
-export const StartCode = ({ code, name, arrived }) => {
+export const StartCode = ({ code, name, arrived, workshop }) => {
   const t = useT();
   if (!code) return null;
   return (
@@ -33,7 +35,7 @@ export const StartCode = ({ code, name, arrived }) => {
       <KeyRound size={20} aria-hidden="true" />
       <div>
         <h2>{t('Start code')}</h2>
-        <p>{arrived ? t('Check it’s {name}, then read them this code so they can start.', { name }) : t('Give this to {name} only when they’re at your car.', { name })}</p>
+        <p>{arrived ? t('Check it’s {name}, then read them this code so they can start.', { name }) : workshop ? t('Give this to {name} when you’re at their workshop.', { name }) : t('Give this to {name} only when they’re at your car.', { name })}</p>
       </div>
       <strong aria-label={code.split('').join(' ')} dir="ltr">{code}</strong>
     </section>
@@ -50,7 +52,7 @@ const ExtraList = ({ extras, mechanic, onTakeBack, busy }) => {
       {extras.map((e) => (
         <li key={e._id} className={`is-${e.status}`}>
           {e.photo && <a href={resolveAssetUrl(e.photo)} target="_blank" rel="noreferrer"><img src={resolveAssetUrl(e.photo)} alt={e.label} loading="lazy" /></a>}
-          <span><strong>{t(e.label)}</strong><small>{t((mechanic ? ANSWERS_MECHANIC : ANSWERS)[e.status])}</small></span>
+          <span><strong>{t(e.label)}</strong><small>{e.kind === 'part' ? `${t('Part')}. ` : e.kind === 'labour' ? `${t('Labour')}. ` : ''}{t((mechanic ? ANSWERS_MECHANIC : ANSWERS)[e.status])}</small></span>
           <b>{pkr(e.amount)}</b>
           {onTakeBack && e.status === 'pending' && <button type="button" disabled={busy} onClick={() => onTakeBack(e)}>{t('Take back')}</button>}
         </li>
@@ -100,19 +102,22 @@ export const AskExtra = ({ job, name, onDone }) => {
   const t = useT();
   const { showToast } = useToast();
   const [open, setOpen] = useState(false);
-  const [form, setForm] = useState({ label: '', amount: '', photo: [] });
+  const NEW = { kind: 'part', label: '', amount: '', photo: [] };
+  const [form, setForm] = useState(NEW);
   const [busy, setBusy] = useState(false);
   const extras = job.extras || [];
   const waiting = extras.some((e) => e.status === 'pending');
+  const refused = extras.at(-1)?.status === 'declined';
+  const visitFee = usePrices()?.visitFee;
   const run = async (fn, message) => {
     setBusy(true);
     try { await fn(); showToast(message, 'success'); await onDone(); return true; } catch (e) { showToast(e.message, 'error'); await onDone(); return false; } finally { setBusy(false); }
   };
   const send = async (e) => {
     e.preventDefault();
-    if (await run(() => bookingService.askExtra(job._id, { label: form.label.trim(), amount: Number(form.amount), photo: form.photo[0] }), `Sent to ${name}. Wait for their answer before doing this work.`)) {
+    if (await run(() => bookingService.askExtra(job._id, { kind: form.kind, label: form.label.trim(), amount: Number(form.amount), photo: form.photo[0] }), `Sent to ${name}. Wait for their answer before doing this work.`)) {
       setOpen(false);
-      setForm({ label: '', amount: '', photo: [] });
+      setForm(NEW);
     }
   };
   return (
@@ -125,8 +130,19 @@ export const AskExtra = ({ job, name, onDone }) => {
           <button type="button" className="rule__no" onClick={() => setOpen(true)}>{t('Ask for an extra cost')}</button>
         </>
       )}
+      {!open && refused && !job.guaranteeOf && (
+        <>
+          <p>{visitFee ? t('Can’t fix it without that? End the job here and {name} pays {price} for the visit.', { name, price: pkr(visitFee) }) : t('Can’t fix it without that? End the job here and {name} pays for the visit.', { name })}</p>
+          <button type="button" className="rule__link" disabled={busy} onClick={() => window.confirm(t('End this job? The customer only pays for the visit.')) && run(() => bookingService.visitOnly(job._id), 'Job closed. The customer pays for the visit.')}>{t('End the job with the visit fee')}</button>
+        </>
+      )}
       {open && !waiting && (
         <form onSubmit={send} className="rule__form">
+          <fieldset>
+            <legend>{t('Is it a part or labour?')}</legend>
+            <label><input type="radio" name="kind" checked={form.kind === 'part'} onChange={() => setForm({ ...form, kind: 'part' })} /> <span>{t('A part')}</span></label>
+            <label><input type="radio" name="kind" checked={form.kind === 'labour'} onChange={() => setForm({ ...form, kind: 'labour' })} /> <span>{t('Labour')}</span></label>
+          </fieldset>
           <label><span>{t('What is it for?')}</span><input value={form.label} minLength={3} maxLength={100} required placeholder={t('New front brake pads')} onChange={(e) => setForm({ ...form, label: e.target.value })} /></label>
           <label><span>{t('Cost in PKR')}</span><input inputMode="numeric" value={form.amount} required placeholder="1500" onChange={(e) => setForm({ ...form, amount: e.target.value.replace(/\D/g, '').slice(0, 6) })} /></label>
           <div className="extra-photo"><span>{t('Photo of the part or fault')}</span><PhotoPicker kind="job-photo" alt={t('Extra cost')} addLabel={t('Add photo')} value={form.photo} max={1} onChange={(photo) => setForm({ ...form, photo })} /></div>
@@ -278,12 +294,13 @@ export const PauseNotice = ({ mechanic = false, onPause }) => {
   const [reason, setReason] = useState('');
   useEffect(() => { bookingService.pause().then((d) => { setUntil(d.until); setReason(d.reason); if (onPause) onPause(d.until); }).catch(() => {}); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   if (!until) return null;
+  const held = ['review', 'rating'].includes(reason); // until an admin has looked
   return (
     <section className="rule is-paused" role="status">
       <PauseCircle size={20} aria-hidden="true" />
       <div>
-        <h2>{mechanic ? t('You can’t take jobs until {time}', { time: dayTime(until) }) : t('You can’t book until {time}', { time: dayTime(until) })}</h2>
-        <p>{reason === 'fake' ? t('Mechanics reported that nobody was at the car.') : t('This follows several late cancellations.')} <Link to={mechanic ? '/mechanic/support' : '/support'}>{t('Contact us if it’s a mistake')}</Link></p>
+        <h2>{held ? t('Your account is on hold') : mechanic ? t('You can’t take jobs until {time}', { time: dayTime(until) }) : t('You can’t book until {time}', { time: dayTime(until) })}</h2>
+        <p>{reason === 'review' ? t('Our team is looking into a safety report about one of your jobs. We’ll contact you.') : reason === 'rating' ? t('Your rating is too low, so our team is looking at your account. We’ll contact you.') : reason === 'fake' ? t('Mechanics reported that nobody was at the car.') : t('This follows several late cancellations.')} <Link to={mechanic ? '/mechanic/support' : '/support'}>{t('Contact us if it’s a mistake')}</Link></p>
       </div>
     </section>
   );

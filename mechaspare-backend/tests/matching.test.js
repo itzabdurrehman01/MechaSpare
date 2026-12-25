@@ -75,16 +75,19 @@ describe('Matching and safety', () => {
     expect([await found(north(24), 25), await found(north(26), 25), await found(east(24), 25), await found(east(26), 25), await found(east(99), 100), await found(north(-99), 100)]).toEqual([1, 0, 1, 0, 1, 1]);
   });
 
-  test('an unanswered request widens after two minutes; one with an offer doesn’t', async () => {
+  test('an unanswered request widens after 30 seconds: 3, 6, 10 km; one with an offer doesn’t', async () => {
     const job = (await ask()).body.serviceRequest;
-    expect(await offers(job._id)).toMatchObject({ searchKm: 25, widened: false });
+    expect(await offers(job._id)).toMatchObject({ searchKm: 3, widened: false });
     await ServiceRequest.collection.updateOne({ _id: new mongoose.Types.ObjectId(job._id) }, { $set: { createdAt: new Date(Date.now() - 3 * MINUTE) } });
     await call('post', `/mechanics/jobs/${job._id}/bid`, 'zain', { amount: 1500 });
-    expect(await offers(job._id)).toMatchObject({ searchKm: 25 });
+    expect(await offers(job._id)).toMatchObject({ searchKm: 3 });
     await ServiceRequest.updateOne({ _id: job._id }, { $set: { bids: [] } });
     // Several checks at once take only one step each time round.
+    await place('zain', 5); await place('bilal', 8);
     await Promise.all([widenWaiting(), widenWaiting(), offers(job._id)]);
-    expect((await ServiceRequest.findById(job._id)).searchKm).toBeGreaterThanOrEqual(50);
+    expect([(await ServiceRequest.findById(job._id)).searchKm, (await feed('zain')).length, (await feed('bilal')).length]).toEqual([6, 1, 0]);
+    await ServiceRequest.updateOne({ _id: job._id }, { $set: { searchWidenedAt: new Date(Date.now() - 31_000) } });
+    expect(await offers(job._id)).toMatchObject({ searchKm: 10, widened: true, near: 2 });
     await place('bilal', 200);
     expect(await feed('bilal')).toEqual([]);
   });

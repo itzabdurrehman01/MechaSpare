@@ -1,0 +1,4 @@
+.work-details { display: grid; gap: 1.1rem; justify-items: start; > * { max-width: 100%; } }
+.work-details__shop { display: grid; gap: 0.6rem; width: 100%; p { margin: 0; color: var(--text-secondary); line-height: 1.5; } }
+.work-details__at { display: flex; align-items: center; gap: 0.6rem; span { flex: 1; color: var(--text-primary); } svg { flex-shrink: 0; } }
+.work-details__at button, .work-details__here { display: inline-flex; align-items: center; gap: 0.4rem; justify-self: start; min-height: 44px; padding: 0; border: 0; background: none; color: var(--primary); font: inherit; font-weight: 600; cursor: pointer; }

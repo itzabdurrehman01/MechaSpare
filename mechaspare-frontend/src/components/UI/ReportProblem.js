@@ -9,7 +9,8 @@ import './ReportProblem.scss';
 import { useT } from '../../i18n';
 
 const REASONS = {
-  service: [['not_fixed', 'The problem wasn’t fixed'], ['overcharged', 'I was charged more than agreed'], ['no_show', 'The mechanic didn’t come'], ['damage', 'Something was damaged'], ['behaviour', 'The mechanic behaved badly'], ['other', 'Something else']],
+  service: [['not_fixed', 'The problem wasn’t fixed'], ['overcharged', 'I was charged more than agreed'], ['no_show', 'The mechanic didn’t come'], ['damage', 'Something was damaged'], ['behaviour', 'The mechanic behaved badly'], ['safety', 'I felt unsafe'], ['other', 'Something else']],
+  mechanic: [['safety', 'I felt unsafe'], ['behaviour', 'The customer behaved badly'], ['overcharged', 'The customer didn’t pay what we agreed'], ['other', 'Something else']],
   order: [['not_delivered', 'It didn’t arrive'], ['wrong_part', 'Wrong or damaged part'], ['overcharged', 'I was charged wrongly'], ['other', 'Something else']],
 };
 
@@ -26,7 +27,7 @@ const ReportProblem = ({ kind, refId, label = 'Report a problem', className = ''
     setBusy(true);
     setError('');
     try {
-      await api.post('/disputes', { kind, ref: refId, reason, details: details.trim() });
+      await api.post('/disputes', { kind: kind === 'mechanic' ? 'service' : kind, ref: refId, reason, details: details.trim() });
       setOpen(false);
       setDetails('');
       showToast('Thanks. Our team will look into it and reply here and by notification.', 'success');
@@ -50,6 +51,7 @@ const ReportProblem = ({ kind, refId, label = 'Report a problem', className = ''
               </label>
             ))}
           </fieldset>
+          {reason === 'safety' && <p role="status">{t('If you’re in danger, call 15 or 1122 now. Both accounts are put on hold until our team has looked at this, and we’ll contact you.')}</p>}
           <label className="report__details">
             <span>{t('Tell us what happened')}</span>
             <textarea rows={4} maxLength={2000} value={details} onChange={(e) => setDetails(e.target.value)} placeholder={t('What happened, and what would put it right?')} />

@@ -9,6 +9,7 @@ import { bookingService } from '../../services/bookingService';
 import { customerService } from '../../services/customerService';
 import { resolveAssetUrl } from '../../services/sparePartsService';
 import { emit, useRealtime } from '../../services/realtime';
+import useVoiceRecorder, { canRecord, clock } from '../../hooks/useVoiceRecorder';
 import { useT } from '../../i18n';
 import './JobChat.scss';
 
@@ -19,56 +20,6 @@ const QUICK = {
 
 // Ready to type on a computer; on a phone it would push the keyboard up over the messages.
 const HAS_KEYBOARD = typeof window !== 'undefined' && !!window.matchMedia?.('(pointer: fine)').matches;
-
-const MAX_SECONDS = 120;
-const canRecord = () => typeof window !== 'undefined' && !!(navigator.mediaDevices?.getUserMedia && window.MediaRecorder);
-
-// Tap to record, tap again to send. Uses whatever audio format the browser records.
-const useVoiceRecorder = (onDone) => {
-  const [state, setState] = useState('idle'); // idle | recording | sending
-  const [seconds, setSeconds] = useState(0);
-  const rec = useRef(null);
-  const timer = useRef(null);
-  const cancelled = useRef(false);
-
-  const stopTracks = () => rec.current?.stream?.getTracks().forEach((t) => t.stop());
-  const start = async () => {
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const type = ['audio/webm;codecs=opus', 'audio/ogg;codecs=opus', 'audio/mp4'].find((t) => window.MediaRecorder.isTypeSupported?.(t));
-      const mr = new window.MediaRecorder(stream, type ? { mimeType: type } : undefined);
-      const chunks = [];
-      const startedAt = Date.now();
-      cancelled.current = false;
-      mr.ondataavailable = (e) => e.data.size && chunks.push(e.data);
-      mr.onstop = async () => {
-        clearInterval(timer.current);
-        stopTracks();
-        const duration = Math.max(1, Math.round((Date.now() - startedAt) / 1000));
-        if (cancelled.current || !chunks.length) { setState('idle'); return; }
-        setState('sending');
-        const blob = new Blob(chunks, { type: mr.mimeType || 'audio/webm' });
-        const ext = /mp4/.test(blob.type) ? 'm4a' : /ogg/.test(blob.type) ? 'ogg' : 'webm';
-        try { await onDone(new File([blob], `voice.${ext}`, { type: blob.type }), Math.min(duration, MAX_SECONDS)); } finally { setState('idle'); }
-      };
-      rec.current = mr;
-      mr.start();
-      setSeconds(0);
-      setState('recording');
-      timer.current = setInterval(() => setSeconds((n) => {
-        if (n + 1 >= MAX_SECONDS) mr.state === 'recording' && mr.stop();
-        return n + 1;
-      }), 1000);
-    } catch (e) {
-      setState('idle');
-      throw new Error('Allow the microphone to send voice messages.');
-    }
-  };
-  const stop = () => rec.current?.state === 'recording' && rec.current.stop();
-  const cancel = () => { cancelled.current = true; stop(); };
-  useEffect(() => () => { clearInterval(timer.current); stopTracks(); }, []);
-  return { state, seconds, start, stop, cancel };
-};
 
 const JobChat = ({ serviceId, selfId, role, otherName, open, onClose, onUnread }) => {
   const t = useT();
@@ -153,7 +104,7 @@ const JobChat = ({ serviceId, selfId, role, otherName, open, onClose, onUnread }
             <div className="job-chat__recording" role="status">
               <button type="button" onClick={voice.cancel} aria-label={t('Delete recording')}><Trash2 size={18} /></button>
               <span className="job-chat__rec-dot" />
-              <span>{`${Math.floor(voice.seconds / 60)}:${String(voice.seconds % 60).padStart(2, '0')}`}</span>
+              <span>{clock(voice.seconds)}</span>
               <button type="button" className="job-chat__rec-send" onClick={voice.stop} aria-label={t('Stop and send')}><Square size={16} /> {t('Send')}</button>
             </div>
           ) : (

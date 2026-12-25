@@ -9,30 +9,63 @@ const ServiceRequest = require('../models/ServiceRequest');
 const Order = require('../models/Order');
 const { refund } = require('../utils/refunds');
 
+const Mechanic = require('../models/Mechanic');
+const User = require('../models/User');
+const rules = require('../utils/jobRules');
+const { withdrawOffers } = require('../utils/offers');
+const { notifyAdmins } = require('../utils/notifyAdmins');
 const { say } = require('../utils/messages');
+
+/** A report about someone's safety: neither account can be used for new jobs until an admin has looked. */
+const freezeBoth = async (dispute, job, io) => {
+  const mechanic = await Mechanic.findById(job.mechanic).select('user');
+  if (!mechanic) return;
+  const people = [job.customer, mechanic.user];
+  await Promise.all(people.map((p) => rules.pause(p, rules.UNTIL_REVIEWED(), 'review')));
+  await Dispute.updateOne({ _id: dispute._id }, { $set: { froze: true } });
+  await withdrawOffers(io, mechanic._id);
+  const push = require('../services/pushService');
+  people.forEach((p) => push.toUser(p, { title: say('Your account is on hold'), body: say('Our team is looking into a safety report about your job. We’ll contact you.'), url: '/support', tag: 'pause' }));
+  notifyAdmins({ title: 'Safety report', body: `${job.issue}: both accounts are on hold until you decide.`, url: '/admin/problems', tag: `dispute-${dispute._id}`, button: 'Decide' }).catch(() => {});
+};
+const unfreeze = async (dispute) => {
+  const job = await ServiceRequest.findById(dispute.ref).select('customer mechanic').lean();
+  const mechanic = await Mechanic.findById(job?.mechanic).select('user').lean();
+  for (const person of [job?.customer, mechanic?.user].filter(Boolean)) {
+    // Still part of another safety report?
+    const jobs = await ServiceRequest.find({ $or: [{ customer: person }, ...(mechanic && String(person) === String(mechanic.user) ? [{ mechanic: job.mechanic }] : [])] }).distinct('_id');
+    if (await Dispute.exists({ _id: { $ne: dispute._id }, status: 'open', froze: true, ref: { $in: jobs } })) continue;
+    await User.updateOne({ _id: person, 'bookingPause.reason': 'review' }, { $set: { 'bookingPause.until': null } });
+  }
+};
 
 const router = express.Router();
 
 // @route   POST /api/disputes  { kind, ref, reason, details }
-router.post('/', verifyToken, authorize('customer'), [
+router.post('/', verifyToken, authorize('customer', 'mechanic'), [
   body('kind').isIn(['service', 'order']),
   body('ref').isMongoId(),
-  body('reason').isIn(['not_fixed', 'overcharged', 'no_show', 'damage', 'behaviour', 'wrong_part', 'not_delivered', 'other']),
+  body('reason').isIn(['not_fixed', 'overcharged', 'no_show', 'damage', 'behaviour', 'wrong_part', 'not_delivered', 'safety', 'other']),
   body('details').trim().isLength({ min: 10, max: 2000 }).withMessage('Tell us what happened (at least 10 characters)')
 ], validate, asyncHandler(async (req, res) => {
   const { kind, ref, reason, details } = req.body;
+  const byMechanic = req.user.role === 'mechanic';
+  const me = byMechanic ? { mechanic: (await Mechanic.findOne({ user: req.user._id }).select('_id'))?._id } : { customer: req.user._id };
+  if (byMechanic && (kind !== 'service' || !me.mechanic)) return res.status(404).json({ message: 'We couldn’t find that job or order on your account' });
   const owns = kind === 'service'
-    ? await ServiceRequest.exists({ _id: ref, customer: req.user._id, status: { $in: ['completed', 'cancelled', 'in_progress', 'arrived'] } })
+    ? await ServiceRequest.findOne({ _id: ref, ...me, status: { $in: ['completed', 'cancelled', 'in_progress', 'arrived', 'on_the_way'] } })
     : await Order.exists({ _id: ref, user: req.user._id });
   if (!owns) return res.status(404).json({ message: 'We couldn’t find that job or order on your account' });
-  if (await Dispute.exists({ kind, ref, status: 'open' })) return res.status(400).json({ message: 'You already reported this. We’ll be in touch.' });
-  const dispute = await Dispute.create({ customer: req.user._id, kind, ref, reason, details });
+  const reportedBy = byMechanic ? 'mechanic' : 'customer';
+  if (await Dispute.exists({ kind, ref, status: 'open', reportedBy: byMechanic ? 'mechanic' : { $ne: 'mechanic' } })) return res.status(400).json({ message: 'You already reported this. We’ll be in touch.' });
+  const dispute = await Dispute.create({ customer: byMechanic ? owns.customer : req.user._id, reportedBy, kind, ref, reason, details });
+  if (kind === 'service' && reason === 'safety' && owns.mechanic) await freezeBoth(dispute, owns, req.app.get('io'));
   res.status(201).json({ dispute });
 }));
 
 // @route   GET /api/disputes/mine
 router.get('/mine', verifyToken, asyncHandler(async (req, res) => {
-  const disputes = await Dispute.find({ customer: req.user._id }).sort({ createdAt: -1 }).lean();
+  const disputes = await Dispute.find({ customer: req.user._id, reportedBy: { $ne: 'mechanic' } }).sort({ createdAt: -1 }).lean();
   res.json({ disputes });
 }));
 
@@ -81,6 +114,12 @@ router.put('/:id/resolve', verifyToken, authorize('admin'), [
   dispute.resolvedBy = req.user._id;
   dispute.resolvedAt = new Date();
   await dispute.save();
+  if (dispute.froze) await unfreeze(dispute);
+  if (dispute.reportedBy === 'mechanic') {
+    const job = await ServiceRequest.findById(dispute.ref).select('mechanic').lean();
+    require('../services/pushService').toMechanic(job?.mechanic, { title: say('Update on your report'), body: req.body.resolution, url: '/mechanic/jobs', tag: `dispute-${dispute._id}` });
+    return res.json({ dispute, refundNote });
+  }
 
   require('../services/pushService').toUser(dispute.customer, {
     title: req.body.status === 'resolved' ? say('Your report was resolved') : say('Update on your report'),

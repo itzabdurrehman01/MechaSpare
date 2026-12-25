@@ -66,7 +66,7 @@ const LiveRequests = () => {
   useRealtime('offer-accepted', ({ serviceRequestId, price }) => {
     setWaiting([]);
     beep();
-    showToast(t('The job is yours for {price}. Head to the customer.', { price: pkr(price) }), 'success');
+    showToast(t('The job is yours for {price}.', { price: pkr(price) }), 'success');
     navigate(`/mechanic/job/${serviceRequestId}`);
   });
 
@@ -75,10 +75,10 @@ const LiveRequests = () => {
     bookingService.skipJob(target._id).catch(() => {});
   };
 
-  const offer = async (target, amount) => {
+  const offer = async (target, amount, eta) => {
     setBusy(true);
     try {
-      const res = await bookingService.makeOffer(target._id, amount);
+      const res = await bookingService.makeOffer(target._id, amount, eta);
       drop(target._id);
       if (res.booked) navigate(`/mechanic/job/${target._id}`);
       else showToast(res.message || 'Offer sent', 'success');

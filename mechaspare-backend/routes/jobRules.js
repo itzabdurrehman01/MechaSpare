@@ -12,7 +12,8 @@ const { say, sayIssue, firstName } = require('../utils/messages');
 const storage = require('../services/storage');
 const rules = require('../utils/jobRules');
 const { hasActiveJob } = require('../utils/jobDispatch');
-const { distanceKm } = require('../utils/serviceLifecycle');
+const { distanceKm, applyStatusChange } = require('../utils/serviceLifecycle');
+const Settings = require('../models/Settings');
 const { notifyAdmins } = require('../utils/notifyAdmins');
 
 const router = express.Router();
@@ -34,13 +35,14 @@ router.post('/jobs/:id/extras', verifyToken, authorize('mechanic'), [
   id,
   body('label').isString().trim().isLength({ min: 3, max: 100 }).withMessage('Say what the extra cost is for'),
   body('amount').isInt({ min: 50, max: 500000 }).withMessage('The cost must be between PKR 50 and 500,000'),
+  body('kind').optional().isIn(['labour', 'part']),
   body('photo').custom((v, { req }) => typeof v === 'string' && storage.isOurPublicUrl(v, 'jobs', req.user._id)).withMessage('Add a photo so the customer can see why')
 ], validate, asyncHandler(async (req, res) => {
   const mechanic = await myMechanic(req);
   const mine = { _id: req.params.id, mechanic: mechanic?._id };
   const job = await ServiceRequest.findOneAndUpdate(
     { ...mine, status: { $in: AT_THE_CAR }, 'payment.status': { $ne: 'paid' }, [`extras.${EXTRAS_MAX - 1}`]: { $exists: false }, 'extras.status': { $ne: 'pending' } },
-    { $push: { extras: { label: req.body.label, amount: Number(req.body.amount), photo: req.body.photo } } }, { returnDocument: 'after' }
+    { $push: { extras: { label: req.body.label, amount: Number(req.body.amount), photo: req.body.photo, kind: req.body.kind || 'labour' } } }, { returnDocument: 'after' }
   );
   if (!job) {
     const found = mechanic && await ServiceRequest.findOne(mine);
@@ -90,6 +92,30 @@ router.post('/jobs/:id/extras/:extraId/answer', verifyToken, authorize('customer
     url: `/mechanic/job/${job._id}`, tag: `extra-${job._id}`
   });
   return res.json({ extras: job.extras, finalPrice: job.pricing.finalPrice });
+}));
+
+// @route   POST /api/job-rules/jobs/:id/visit-only   mechanic: the customer refused a cost the repair needs,
+// so the job ends here and only the visit is paid (plus extra costs they did agree to)
+router.post('/jobs/:id/visit-only', verifyToken, authorize('mechanic'), [id], validate, asyncHandler(async (req, res) => {
+  const mechanic = await myMechanic(req);
+  const job = mechanic && await ServiceRequest.findOne({ _id: req.params.id, mechanic: mechanic._id });
+  if (!job) return res.status(404).json({ message: 'Job not found' });
+  if (!AT_THE_CAR.includes(job.status) || job.guaranteeOf || job.extras.at(-1)?.status !== 'declined') return res.status(400).json({ message: 'You can do this after the customer refuses an extra cost' });
+  const { visitFee } = await Settings.current();
+  const agreed = rules.extrasTotal(job);
+  const next = Math.min(visitFee, job.pricing.finalPrice - agreed) + agreed;
+  // From 'arrived' too: the customer can refuse before any work starts.
+  const mine = await ServiceRequest.findOneAndUpdate(
+    { _id: job._id, status: job.status, visitOnly: { $ne: true }, 'payment.status': { $ne: 'paid' }, 'pricing.finalPrice': job.pricing.finalPrice },
+    { $set: { visitOnly: true, status: 'in_progress', 'pricing.finalPrice': next } }, { returnDocument: 'after' }
+  );
+  if (!mine) return res.status(409).json({ message: 'This job has already changed' });
+  const error = await applyStatusChange(mine, 'completed');
+  if (error) return res.status(400).json({ message: error });
+  await mine.save();
+  tellBoth(req, mine);
+  push.toUser(mine.customer, { title: say('Job closed'), body: say('You only pay for the visit: {price}.', { price: pkr(mine.pricing.finalPrice) }), url: `/track/${mine._id}`, tag: `job-${mine._id}` });
+  return res.json({ job: mine });
 }));
 
 // ---- Repair guarantee ----

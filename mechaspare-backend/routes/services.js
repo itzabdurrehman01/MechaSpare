@@ -32,16 +32,33 @@ const {
   hasActiveJob,
   isOver,
   closeOver,
+  whyNot,
+  endsAt,
+  askFirstOver,
+  openToAll,
+  findNearbyMechanics,
+  RINGS_KM,
   ACTIVE_STATUSES
 } = require('../utils/jobDispatch');
 
 const { FIXED_JOBS, priceList } = require('../utils/fixedJobs');
 const areaPrices = require('../services/areaPrices');
 const ChatMessage = require('../models/ChatMessage');
-const { offerEnds, isLive, secondsLeft, withdrawOffers } = require('../utils/offers');
+const { suggest } = require('../services/suggestedPrice');
+const wallet = require('../utils/wallet');
+const Settings = require('../models/Settings');
+const { FOR_MECHANIC } = require('../utils/ratingTags');
+const { offerEnds, requestEnds, cancelOffers, isLive, secondsLeft, book } = require('../utils/offers');
 const rules = require('../utils/jobRules');
 
 const router = express.Router();
+
+const VEHICLE_TYPES = ServiceRequest.schema.path('vehicle.type').enumValues;
+const FUELS = ServiceRequest.schema.path('vehicle.fuel').enumValues;
+const PLACES = ServiceRequest.schema.path('place').enumValues;
+const ourFile = (folder) => (v) => require('../services/storage').isOurPublicUrl(v, folder);
+const ASK_FIRST_FOR = 2 * 60_000; // how long the mechanic someone books again has to answer
+const ASK_FIRST_FOR_BOOKING = 60 * 60_000;
 
 // Service request validation
 const serviceRequestValidation = [
@@ -81,6 +98,12 @@ const serviceRequestValidation = [
     }),
   body('images').optional().isArray({ max: 4 }).withMessage('Add up to 4 photos'),
   body('images.*').custom((v) => require('../services/storage').isOurPublicUrl(v, 'requests')).withMessage('Upload photos through MechaSpare'),
+  body('vehicle.type').optional().isIn(VEHICLE_TYPES).withMessage('Choose the type of vehicle'),
+  body('vehicle.fuel').optional({ values: 'falsy' }).isIn(FUELS).withMessage('Choose the fuel'),
+  body('landmark').optional().isString().trim().isLength({ max: 120 }).withMessage('Keep the landmark under 120 characters'),
+  body('voiceNote').optional({ values: 'falsy' }).custom(ourFile('voice')).withMessage('Record the voice note through MechaSpare'),
+  body('place').optional().isIn(PLACES).withMessage('Choose where the work should be done'),
+  body('askFirst').optional({ values: 'falsy' }).isMongoId(),
   body('fitOrder').optional().isMongoId(),
   body('problem').optional().isString().isLength({ max: 20 }),
   body('fixedJob').optional().isIn(Object.keys(FIXED_JOBS)).withMessage('That job isn’t on the price list'),
@@ -90,11 +113,13 @@ const serviceRequestValidation = [
   body('tow.destination.address').optional().isString().trim().isLength({ max: 200 })
 ];
 
+const keep = (range) => (range ? { range: { min: range.min, fair: range.fair, max: range.max }, factor: range.factor } : {});
+
 // @route   POST /api/services/request
 // @desc    Create a new service request
 // @access  Private (Customer only)
 router.post('/request', serviceRequestValidation, validate, verifyToken, authorize('customer'), requirePhoneVerified, asyncHandler(async (req, res) => {
-  const { vehicle, issue, details, location, pricing, scheduleDate, images, isEmergency, fitOrder, fixedJob } = req.body;
+  const { vehicle, issue, details, location, pricing, scheduleDate, images, isEmergency, fitOrder, fixedJob, landmark, voiceNote } = req.body;
   const serviceType = fixedJob ? FIXED_JOBS[fixedJob].serviceType : req.body.serviceType;
   const paused = await rules.pauseOf(req.user._id);
   if (paused) return res.status(403).json({ message: rules.pauseMessage(paused.until, 'customer', paused.reason), pausedUntil: paused.until });
@@ -110,7 +135,7 @@ router.post('/request', serviceRequestValidation, validate, verifyToken, authori
     // The customer must have seen the price they're agreeing to.
     if (customerOffer !== listed.price) return res.status(409).json({ message: `The price is now ${pkr(listed.price)}. Check it and book again.`, price: listed.price });
   }
-  const { minCustomerOffer, limitPrices } = await require('../models/Settings').current();
+  const { minCustomerOffer, limitPrices, jobsOff } = await Settings.current();
   if (!fixedJob && customerOffer < minCustomerOffer) {
     return res.status(400).json({ message: `The lowest offer is PKR ${minCustomerOffer.toLocaleString('en-US')}` });
   }
@@ -118,8 +143,11 @@ router.post('/request', serviceRequestValidation, validate, verifyToken, authori
   const towTo = serviceType === 'tow' ? req.body.tow.destination.coordinates.map(Number) : null;
   const km = towTo ? areaPrices.towKm(from, towTo, req.body.tow.km) : undefined;
   const problem = areaPrices.jobOf({ ...req.body, serviceType });
+  if (jobsOff?.includes(problem || req.body.problem)) return res.status(400).json({ message: 'We don’t offer this kind of help right now' });
+  const vehicleType = vehicle.type || 'car';
+  const place = serviceType === 'tow' ? 'roadside' : req.body.place || 'roadside';
   // The range is kept with the request, so it doesn't change under anyone while they agree a price.
-  const range = limitPrices ? await areaPrices.estimate({ job: problem, at: from, when: scheduleDate || Date.now(), km }) : null;
+  const range = limitPrices ? await suggest({ job: problem, at: from, when: scheduleDate, km, vehicle: vehicleType, customer: req.user._id }) : null;
   const refused = areaPrices.outside(range, customerOffer);
   if (refused) return res.status(400).json({ message: refused, range });
 
@@ -132,10 +160,15 @@ router.post('/request', serviceRequestValidation, validate, verifyToken, authori
       model: vehicle.model,
       year: vehicle.year,
       color: vehicle.color,
-      plateNumber: vehicle.plateNumber
+      plateNumber: vehicle.plateNumber,
+      type: vehicleType,
+      fuel: vehicle.fuel || undefined
     },
     issue,
     details,
+    landmark: landmark || undefined,
+    voiceNote: voiceNote || undefined,
+    place,
     location: {
       type: 'Point',
       coordinates: from,
@@ -145,7 +178,7 @@ router.post('/request', serviceRequestValidation, validate, verifyToken, authori
       province: location.province
     },
     autoAccept: !fixedJob && req.body.autoAccept === true,
-    pricing: { customerOffer, range: range ? { min: range.min, fair: range.fair, max: range.max } : undefined },
+    pricing: { customerOffer, ...keep(range) },
     problem: problem || (fixedJob ? undefined : req.body.problem),
     scheduleDate: scheduleDate ? new Date(scheduleDate) : undefined,
     isScheduled: !!scheduleDate,
@@ -179,6 +212,19 @@ router.post('/request', serviceRequestValidation, validate, verifyToken, authori
     serviceData.pricing.finalPrice = agreedPrice;
   }
 
+  serviceData.expiresAt = await requestEnds(serviceData);
+
+  // Booking someone again: they see it first, everybody else after a while.
+  if (req.body.askFirst && !serviceData.mechanic) {
+    const again = await Mechanic.findOne({ _id: req.body.askFirst, verificationStatus: 'approved', isActive: true, 'availability.isAvailable': true }).populate('user', 'name location');
+    const at = again?.user?.location?.coordinates;
+    const ring = Array.isArray(at) ? RINGS_KM.find((r) => r >= distanceKm(at, from)) : null;
+    if (!again || !ring || await rules.pauseOf(again.user._id) || await hasActiveJob(again._id)) return res.status(409).json({ message: 'This mechanic can’t come right now. Send your request to all mechanics nearby instead.', askEveryone: true });
+    if (whyNot(again, serviceData)) return res.status(409).json({ message: 'This mechanic doesn’t do this kind of job. Send your request to all mechanics nearby instead.', askEveryone: true });
+    serviceData.askFirst = { mechanic: again._id, until: new Date(Date.now() + (scheduleDate ? ASK_FIRST_FOR_BOOKING : ASK_FIRST_FOR)), opened: false };
+    serviceData.searchKm = Math.max(ring, radiusOf(serviceData));
+  }
+
   const serviceRequest = new ServiceRequest(serviceData);
   await serviceRequest.save();
   if (linkedOrder) {
@@ -194,7 +240,7 @@ router.post('/request', serviceRequestValidation, validate, verifyToken, authori
   let notifiedMechanics = 0;
   if (!serviceRequest.mechanic) {
     notifiedMechanics = await broadcastJob(req.app.get('io'), serviceRequest);
-    if (!notifiedMechanics) {
+    if (!notifiedMechanics && !serviceRequest.askFirst?.mechanic) {
       const wider = await widenSearch(req.app.get('io'), serviceRequest);
       notifiedMechanics = wider.notified;
       serviceRequest.searchKm = wider.searchKm;
@@ -314,6 +360,7 @@ router.put('/:serviceId/accept-offer', verifyToken, authorize('customer'), async
 
   serviceRequest.pricing.finalPrice = serviceRequest.pricing.mechanicPrice;
   serviceRequest.status = 'accepted';
+  serviceRequest.acceptedAt = new Date();
   
   await serviceRequest.save();
 
@@ -389,9 +436,10 @@ router.post('/:serviceId/assign-mechanic', [
 router.get('/:serviceId/status', verifyToken, asyncHandler(async (req, res) => {
   const serviceRequest = await ServiceRequest.findById(req.params.serviceId)
     .populate('customer', `name${PHONE}`)
-    .populate({ path: 'mechanic', select: 'user rating specialties', populate: { path: 'user', select: `name${PHONE} location` } })
+    .populate({ path: 'mechanic', select: 'user rating specialties completedJobs workshop vehicle', populate: { path: 'user', select: `name${PHONE} avatar location` } })
     .populate({
       path: 'bids.mechanic',
+      select: '-idDocuments -reviews -bankDetails -earnings',
       populate: {
         path: 'user',
         select: `name${PHONE} avatar location`
@@ -439,7 +487,7 @@ router.get('/:serviceId/messages', verifyToken, asyncHandler(async (req, res) =>
 
 const populateOffers = (query) => query.populate({
   path: 'bids.mechanic',
-  select: 'user rating completedJobs experience specialties vehicle',
+  select: 'user rating completedJobs experience specialties vehicle workshop',
   populate: { path: 'user', select: 'name avatar location' }
 });
 
@@ -458,6 +506,15 @@ router.get('/active', verifyToken, authorize('customer'), asyncHandler(async (re
   res.json({ serviceRequest });
 }));
 
+/** Nobody took it: a price more likely to work, or null when it's already the highest. */
+const higherOffer = (job) => {
+  if (job.fixedJob) return null;
+  const { customerOffer, range } = job.pricing;
+  const next = Math.ceil(Math.max(customerOffer * 1.15, range?.fair || 0) / 50) * 50;
+  const price = range?.max ? Math.min(next, range.max) : next;
+  return price > customerOffer ? price : null;
+};
+
 // @route   GET /api/services/:serviceId/offers
 // @desc    Offers mechanics have made on an open request
 // @access  Private (Customer who owns it)
@@ -470,15 +527,26 @@ router.get('/:serviceId/offers', verifyToken, authorize('customer'), asyncHandle
   // Favourite mechanics first, then cheapest, then closest.
   if (isOver(job)) {
     await closeOver(req.app.get('io'), job);
-    return res.json({ status: 'cancelled', expired: true, offers: [] });
+    return res.json({ status: 'cancelled', expired: true, offers: [], higherOffer: higherOffer(job) });
   }
-  if (shouldWiden(job)) job.searchKm = (await widenSearch(req.app.get('io'), job)).searchKm;
+  const io = req.app.get('io');
+  const settings = await Settings.current();
+  if (askFirstOver(job)) {
+    const opened = await openToAll(io, job);
+    if (opened) { job.askFirst = opened.askFirst; job.searchKm = opened.searchKm; job.expiresAt = opened.expiresAt; }
+  } else if (shouldWiden(job, Date.now(), settings.ringSeconds * 1000)) job.searchKm = (await widenSearch(io, job)).searchKm;
   const offers = markBest(job.bids
     .filter((b) => isLive(b) && b.mechanic)
     .map((b) => ({ ...formatOffer(b, job), isFavorite: favs.has(String(b.mechanic._id || b.mechanic)) }))
     .sort((a, b) => (b.isFavorite - a.isFavorite) || a.price - b.price || (a.eta ?? 99) - (b.eta ?? 99)));
 
-  res.json({ status: job.status, expired: job.cancellation?.by === 'system', autoAccept: !!job.autoAccept, customerOffer: job.pricing.customerOffer, offers, seen: job.seenBy?.length || 0, searchKm: radiusOf(job), widened: !!job.searchKm });
+  const open = job.status === 'pending';
+  const asking = open && job.askFirst?.mechanic && !job.askFirst.opened && job.askFirst.until > Date.now()
+    ? { name: (await Mechanic.findById(job.askFirst.mechanic).select('user').populate('user', 'name').lean())?.user?.name || '', secondsLeft: Math.round((job.askFirst.until - Date.now()) / 1000) } : null;
+  const near = open ? (await findNearbyMechanics(job.location.coordinates, radiusOf(job), { free: true })).filter((m) => !whyNot(m, job)).length : 0;
+  const expired = job.cancellation?.by === 'system';
+  res.json({ near, asking, secondsLeft: open && !job.isScheduled ? Math.max(0, Math.round((endsAt(job) - Date.now()) / 1000)) : null, higherOffer: expired ? higherOffer(job) : undefined,
+    status: job.status, expired, autoAccept: !!job.autoAccept, customerOffer: job.pricing.customerOffer, offers, seen: job.seenBy?.length || 0, searchKm: radiusOf(job), widened: !!job.searchKm });
 }));
 
 // @route   PUT /api/services/:serviceId/offer
@@ -498,14 +566,96 @@ router.put('/:serviceId/offer', [
   const refused = areaPrices.outside(job.pricing.range, Math.round(Number(req.body.amount)));
   if (refused) return res.status(400).json({ message: refused });
 
-  job.pricing.customerOffer = Math.round(Number(req.body.amount));
-  await job.save();
+  // Offers made at the old price no longer count, and everyone gets the request again.
+  const changed = await cancelOffers(job._id, { 'pricing.customerOffer': Math.round(Number(req.body.amount)), ...(job.isScheduled ? {} : { expiresAt: await requestEnds(job) }) });
+  if (!changed) return res.status(404).json({ message: 'Open request not found' });
 
   const io = req.app.get('io');
-  const notified = await broadcastJob(io, job, 'job-updated');
-  if (io) io.to(`service-${job._id}`).emit('offer-changed', { serviceRequestId: job._id, customerOffer: job.pricing.customerOffer });
+  const notified = await broadcastJob(io, changed, 'job-updated', { clear: true, news: say('The customer now offers {price}', { price: pkr(changed.pricing.customerOffer) }) });
+  if (io) io.to(`service-${job._id}`).emit('offer-changed', { serviceRequestId: job._id, customerOffer: changed.pricing.customerOffer });
 
-  res.json({ message: 'Offer updated', customerOffer: job.pricing.customerOffer, notifiedMechanics: notified });
+  res.json({ message: 'Offer updated', customerOffer: changed.pricing.customerOffer, notifiedMechanics: notified });
+}));
+
+// @route   PUT /api/services/:serviceId/details  { location?, landmark?, problem?, issue?, serviceType?, details?, amount? }
+// @desc    Customer corrects the place or the problem, instead of cancelling. Offers have to be made
+//          again; a mechanic who is already booked has to agree to the change before setting off.
+// @access  Private (Customer who owns it)
+router.put('/:serviceId/details', [
+  body('location.coordinates').if(body('location').exists()).isArray({ min: 2, max: 2 }),
+  body('location.coordinates.0').if(body('location').exists()).isFloat({ min: -90, max: 90 }),
+  body('location.coordinates.1').if(body('location').exists()).isFloat({ min: -180, max: 180 }),
+  body('location.address').optional().isString().trim().isLength({ max: 200 }),
+  body('landmark').optional().isString().trim().isLength({ max: 120 }).withMessage('Keep the landmark under 120 characters'),
+  body('problem').optional().isString().isLength({ max: 20 }),
+  body('issue').if(body('problem').exists()).trim().isLength({ min: 10, max: 500 }).withMessage('Issue description must be between 10 and 500 characters'),
+  body('serviceType').optional().isIn(['emergency', 'maintenance', 'repair', 'diagnostic']),
+  body('details').optional().isString().trim().isLength({ max: 1000 }),
+  body('amount').optional().isFloat({ min: 100, max: 500000 }).withMessage('Offer must be between PKR 100 and 500,000')
+], validate, verifyToken, authorize('customer'), asyncHandler(async (req, res) => {
+  const job = await ServiceRequest.findOne({ _id: req.params.serviceId, customer: req.user._id });
+  if (!job) return res.status(404).json({ message: 'Service request not found' });
+  if (!['pending', 'accepted', 'assigned'].includes(job.status)) return res.status(409).json({ message: 'Your mechanic has already set off, so this can’t be changed. Message or call them instead.' });
+  const { location, landmark, problem, details } = req.body;
+  if (problem && (job.serviceType === 'tow' || job.fixedJob || job.guaranteeOf)) return res.status(400).json({ message: 'The problem can’t be changed for this kind of request' });
+  const { limitPrices, minCustomerOffer, jobsOff } = await Settings.current();
+  if (problem && jobsOff?.includes(problem)) return res.status(400).json({ message: 'We don’t offer this kind of help right now' });
+
+  const set = {};
+  const what = [];
+  if (location) {
+    set['location.coordinates'] = location.coordinates.map(Number);
+    set['location.address'] = location.address;
+    set['location.city'] = location.address?.includes(',') ? location.address.split(',').pop().trim().slice(0, 60) : undefined;
+    what.push('place');
+  }
+  if (landmark !== undefined && landmark !== (job.landmark || '')) { set.landmark = landmark; if (!location) what.push('landmark'); }
+  if (problem && problem !== job.problem) {
+    Object.assign(set, { problem, issue: req.body.issue, serviceType: req.body.serviceType || job.serviceType });
+    what.push('problem');
+  }
+  if (details !== undefined) set.details = details;
+  if (!Object.keys(set).length) return res.json({ message: 'Nothing changed', serviceRequest: job });
+  const at = set['location.coordinates'] || job.location.coordinates;
+  if (location && job.serviceType === 'tow') set['tow.km'] = areaPrices.towKm(at, job.tow.destination.coordinates);
+  const io = req.app.get('io');
+
+  if (job.status === 'pending') {
+    let range = null;
+    const amount = req.body.amount !== undefined ? Math.round(Number(req.body.amount)) : job.pricing.customerOffer;
+    if (!job.fixedJob) {
+      const kind = areaPrices.jobOf({ serviceType: set.serviceType || job.serviceType, problem: set.problem || job.problem });
+      range = limitPrices ? await suggest({ job: kind, at, when: job.isScheduled ? job.scheduleDate : undefined, km: set['tow.km'] ?? job.tow?.km, vehicle: job.vehicle.type, customer: req.user._id }) : null;
+      const refused = amount < minCustomerOffer ? `The lowest offer is PKR ${minCustomerOffer.toLocaleString('en-US')}` : areaPrices.outside(range, amount);
+      if (refused) return res.status(409).json({ message: refused, range });
+      Object.assign(set, { 'pricing.customerOffer': amount, 'pricing.range': range ? { min: range.min, fair: range.fair, max: range.max } : null, 'pricing.factor': range?.factor });
+    }
+    if (!job.isScheduled) set.expiresAt = await requestEnds(job);
+    // Those near the old place are told it's gone; the search starts again at the new one.
+    if (location) { await broadcastJob(io, job, 'job-removed'); set.searchKm = null; set.searchWidenedAt = null; }
+    Object.keys(set).forEach((k) => set[k] === undefined && delete set[k]);
+    const changed = await cancelOffers(job._id, set);
+    if (!changed) return res.status(409).json({ message: 'This request has just changed. Look at it again first.' });
+    let notified = await broadcastJob(io, changed, location ? 'new-job' : 'job-updated', { clear: true, news: location ? undefined : say('A request near you changed') });
+    if (!notified) notified = (await widenSearch(io, changed)).notified;
+    return res.json({ message: 'Your request was updated', serviceRequest: await ServiceRequest.findById(job._id), notifiedMechanics: notified });
+  }
+
+  Object.keys(set).forEach((k) => set[k] === undefined && delete set[k]);
+  const saved = await ServiceRequest.findOneAndUpdate(
+    { _id: job._id, status: job.status }, { $set: { ...set, ...(what.length ? { change: { at: new Date(), what } } : {}) } }, { returnDocument: 'after' }
+  );
+  if (!saved) return res.status(409).json({ message: 'This request has just changed. Look at it again first.' });
+  if (io) io.to(`mechanic-${job.mechanic}`).emit('service-status-updated', { serviceRequestId: job._id, status: job.status, timestamp: new Date() });
+  if (what.length) push.toMechanic(job.mechanic, { title: say('The customer changed the job'), body: say('Look at the changes and agree before you set off.'), url: `/mechanic/job/${job._id}`, tag: `job-${job._id}` });
+  return res.json({ message: 'Your mechanic was told about the change', serviceRequest: saved });
+}));
+
+// @route   GET /api/services/fees
+// @desc    What the customer owes from cancelled jobs; it's added to their next bill
+router.get('/fees', verifyToken, authorize('customer'), asyncHandler(async (req, res) => {
+  const owed = await wallet.owedBy(req.user._id);
+  res.json({ total: owed.reduce((sum, j) => sum + j.cancellation.fee.amount, 0), fees: owed.map((j) => ({ _id: j._id, issue: j.issue, at: j.cancellation.at, ...j.toObject().cancellation.fee })) });
 }));
 
 // @route   PUT /api/services/:serviceId/auto-accept
@@ -534,11 +684,16 @@ router.post('/:serviceId/again', verifyToken, authorize('customer'), requirePhon
     const listed = (await priceList()).fixedJobs.find((j) => j.id === old.fixedJob);
     if (listed?.price !== old.pricing.customerOffer) return res.status(400).json({ message: 'Make a new request for this one' });
   }
-  const { serviceType, vehicle, issue, details, problem, location, images, fixedJob, tow, isEmergency, autoAccept, pricing } = old.toObject();
+  const { serviceType, vehicle, issue, details, problem, location, images, fixedJob, tow, isEmergency, autoAccept, pricing, landmark, voiceNote, place } = old.toObject();
+  // They can raise the price at the same time.
+  const amount = !fixedJob && req.body?.amount !== undefined ? Math.round(Number(req.body.amount)) : pricing.customerOffer;
+  if (!(amount >= 100)) return res.status(400).json({ message: 'Offer must be between PKR 100 and 500,000' });
+  const refused = amount === pricing.customerOffer ? null : areaPrices.outside(pricing.range, amount);
+  if (refused) return res.status(400).json({ message: refused });
   const later = old.isScheduled && old.scheduleDate > Date.now() + 25 * 60_000;
   const job = await ServiceRequest.create({
-    customer: req.user._id, serviceType, vehicle, issue, details, problem, location, images, fixedJob, tow: tow?.destination?.coordinates ? tow : undefined, isEmergency, autoAccept,
-    pricing: { customerOffer: pricing.customerOffer, range: pricing.range }, isScheduled: later, scheduleDate: later ? old.scheduleDate : undefined,
+    customer: req.user._id, serviceType, vehicle, issue, details, problem, location, images, fixedJob, tow: tow?.destination?.coordinates ? tow : undefined, isEmergency, autoAccept, landmark, voiceNote, place,
+    pricing: { customerOffer: amount, range: pricing.range, factor: pricing.factor }, expiresAt: await requestEnds({ isScheduled: later }), isScheduled: later, scheduleDate: later ? old.scheduleDate : undefined,
     skippedBy: old.mechanic ? [old.mechanic] : undefined // not the one who just cancelled
   });
   const io = req.app.get('io');
@@ -566,20 +721,11 @@ router.post('/:serviceId/offers/:offerId/accept', verifyToken, authorize('custom
   }
 
   // The mechanic committed to this price by making the offer, so the job is accepted straight away.
-  job.mechanic = mechanic._id;
-  job.status = 'accepted';
-  job.pricing.mechanicPrice = bid.price;
-  job.pricing.finalPrice = bid.price;
-  job.bids.forEach((b) => { b.status = String(b._id) === String(bid._id) ? 'accepted' : 'rejected'; });
-  await job.save();
-
+  // One step: every other offer closes, and a mechanic can't be given two jobs.
   const io = req.app.get('io');
-  await withdrawOffers(io, mechanic._id, job._id); // they're busy now
-  if (io) {
-    io.to(`mechanic-${mechanic._id}`).emit('offer-accepted', { serviceRequestId: job._id, price: bid.price });
-    notifyBidders(io, job, 'job-taken', {}, mechanic._id);
-    io.to(`service-${job._id}`).emit('service-status-updated', { serviceRequestId: job._id, status: 'accepted', timestamp: new Date() });
-  }
+  const taken = await book(io, job, mechanic._id, bid.price, { bids: { $elemMatch: { _id: bid._id, status: 'pending', price: bid.price } } });
+  if (!taken) return res.status(409).json({ message: 'This offer just changed. Pick again.' });
+  if (io) notifyBidders(io, taken, 'job-taken', {}, mechanic._id);
   push.toMechanic(mechanic._id, {
     title: say('You got the job: {price}', { price: pkr(bid.price) }),
     body: say('{issue} at {place}. Head over when you’re ready.', { issue: sayIssue(job.issue, 'A customer'), place: job.location?.address || say('the pinned location') }),
@@ -587,7 +733,7 @@ router.post('/:serviceId/offers/:offerId/accept', verifyToken, authorize('custom
     tag: `job-${job._id}`
   });
 
-  res.json({ message: 'Mechanic booked', serviceRequest: job });
+  res.json({ message: 'Mechanic booked', serviceRequest: taken });
 }));
 
 // @route   PUT /api/services/:serviceId/offers/:offerId/counter
@@ -608,22 +754,23 @@ router.put('/:serviceId/offers/:offerId/counter', [
   const refused = areaPrices.outside(job.pricing.range, amount);
   if (refused) return res.status(400).json({ message: refused });
 
+  const ends = await offerEnds(job);
   // Only if the mechanic hasn't changed their price in the meantime.
   const saved = await ServiceRequest.updateOne(
     { _id: job._id, status: 'pending', bids: { $elemMatch: { _id: bid._id, status: 'pending', price: bid.price } } },
-    { $set: { 'bids.$.counter': amount, 'bids.$.expiresAt': offerEnds(job) } } // time for the mechanic to answer
+    { $set: { 'bids.$.counter': amount, 'bids.$.expiresAt': ends } } // time for the mechanic to answer
   );
   if (!saved.matchedCount) return res.status(409).json({ message: 'This offer just changed. Look at the new price first.' });
 
   const io = req.app.get('io');
-  if (io) io.to(`mechanic-${bid.mechanic}`).emit('customer-counter', { serviceRequestId: job._id, price: amount, myBid: bid.price, secondsLeft: secondsLeft({ expiresAt: offerEnds(job) }) });
+  if (io) io.to(`mechanic-${bid.mechanic}`).emit('customer-counter', { serviceRequestId: job._id, price: amount, myBid: bid.price, secondsLeft: secondsLeft({ expiresAt: ends }) });
   push.toMechanic(bid.mechanic, {
     title: say('The customer offers you {price}', { price: pkr(amount) }),
     body: say('You asked for {price}. Take it to get the job, or send another price.', { price: pkr(bid.price) }),
     url: '/mechanic/jobs',
     tag: `new-job-${job._id}`
   });
-  return res.json({ message: 'Your price was sent to the mechanic', counter: amount, secondsLeft: secondsLeft({ expiresAt: offerEnds(job) }) });
+  return res.json({ message: 'Your price was sent to the mechanic', counter: amount, secondsLeft: secondsLeft({ expiresAt: ends }) });
 }));
 
 // @route   POST /api/services/:serviceId/offers/:offerId/decline
@@ -675,11 +822,27 @@ router.put('/:serviceId/cancel', [
 
   const by = access.isCustomer ? 'customer' : access.isAssignedMechanic ? 'mechanic' : 'admin';
   const late = rules.isLateCancel(serviceRequest, by);
-  serviceRequest.status = 'cancelled';
-  serviceRequest.cancellation = { by, at: new Date(), late };
-  serviceRequest.cancellationReason = req.body.reason || 'No reason provided';
-  await serviceRequest.save();
-  const warning = late ? await rules.afterLateCancel(req.user._id, by, mechanicId) : '';
+  const letDown = late && by === 'mechanic' && ['on_the_way', 'arrived'].includes(serviceRequest.status);
+  const atCar = by === 'mechanic' && serviceRequest.status === 'arrived';
+  if (atCar && !req.body.reason) return res.status(400).json({ message: 'Say why you’re cancelling. Our team looks at every job cancelled at the car.' });
+  const fee = await rules.cancelFee(serviceRequest, by);
+  const was = serviceRequest.status;
+  const cancelled = await ServiceRequest.updateOne({ _id: serviceRequest._id, status: was }, { $set: {
+    status: 'cancelled', cancellationReason: req.body.reason || 'No reason provided',
+    cancellation: { by, at: new Date(), late, ...(fee ? { fee: { ...fee, status: 'due' } } : {}), ...(atCar ? { review: 'open' } : {}) }
+  }, $unset: { change: 1 } });
+  if (!cancelled.modifiedCount) return res.status(409).json({ message: 'This job has already changed' });
+  Object.assign(serviceRequest, await ServiceRequest.findById(serviceRequest._id).select('status cancellation cancellationReason').then((j) => ({ status: j.status, cancellation: j.cancellation, cancellationReason: j.cancellationReason })));
+  if (letDown) {
+    const me = await Mechanic.findById(mechanicId);
+    me.letDowns = [...(me.letDowns || []).filter((d) => Date.now() - d < 30 * 86400_000), new Date()];
+    me.updateRating();
+    await me.save();
+  }
+  if (atCar) {
+    require('../utils/notifyAdmins').notifyAdmins({ title: 'A mechanic cancelled at the car', body: `${req.user.name}: ${req.body.reason}. ${serviceRequest.issue}`, url: '/admin/problems', tag: `cancel-${serviceRequest._id}`, button: 'Decide' }).catch(() => {});
+  }
+  const warning = [late ? await rules.afterLateCancel(req.user._id, by, mechanicId) : '', fee ? `PKR ${fee.amount.toLocaleString('en-US')} for the mechanic’s trip will be added to your next bill.` : ''].filter(Boolean).join(' ');
   // The free repair still has to happen.
   if (serviceRequest.guaranteeOf) await ServiceRequest.updateOne({ _id: serviceRequest.guaranteeOf }, { $set: { 'guarantee.claim.status': 'open' }, $unset: { 'guarantee.claim.visit': 1 } });
 
@@ -774,9 +937,12 @@ router.post('/:serviceId/rate', [
     .optional()
     .trim()
     .isLength({ max: 500 })
-    .withMessage('Comment cannot exceed 500 characters')
+    .withMessage('Comment cannot exceed 500 characters'),
+  body('tags').optional().isArray({ max: 5 }).withMessage('Pick up to 5'),
+  body('tags.*').isIn(FOR_MECHANIC)
 ], validate, verifyToken, authorize('customer'), asyncHandler(async (req, res) => {
   const { rating, comment } = req.body;
+  const tags = req.body.tags?.length ? [...new Set(req.body.tags)] : undefined;
 
   const serviceRequest = await ServiceRequest.findOne({
     _id: req.params.serviceId,
@@ -795,6 +961,7 @@ router.post('/:serviceId/rate', [
   // Update service request rating
   serviceRequest.rating.customerRating = rating;
   serviceRequest.rating.customerComment = comment;
+  serviceRequest.rating.customerTags = tags;
   await serviceRequest.save();
 
   // Update mechanic rating
@@ -806,10 +973,12 @@ router.post('/:serviceId/rate', [
     user: req.user._id,
     rating,
     comment,
+    tags,
     createdAt: new Date()
   });
   mechanic.updateRating();
   await mechanic.save();
+  await require('../utils/ratingRules').check(mechanic, req.app.get('io'));
 
   res.json({
     message: 'Service rated successfully',

@@ -2,6 +2,8 @@
 // cancellation and a free repair under the guarantee.
 const path = require('path');
 const { test, expect } = require('@playwright/test');
+const { MongoClient, ObjectId } = require('../../mechaspare-backend/node_modules/mongodb');
+const { MONGODB_URI } = require('../settings');
 const { api, loginApi, signInAs, clearActiveRequest, shot, startWork } = require('./helpers');
 
 const PHOTO = path.join(__dirname, '..', '..', 'mechaspare-frontend', 'public', 'logo192.png');
@@ -96,16 +98,21 @@ test('three late cancellations pause booking, and an admin can end it', async ({
   await clearActiveRequest();
   const [c, m, a] = [(await loginApi('customer')).token, (await loginApi('mechanic')).token, (await loginApi('admin')).token];
   await signInAs(page, 'customer');
+  const mongo = await MongoClient.connect(MONGODB_URI);
   let id;
   for (let i = 0; i < 3; i += 1) {
     id = await bookBrakes(c, m);
+    // Changing your mind in the first 2 minutes is free, so this one was agreed a while ago.
+    await mongo.db().collection('servicerequests').updateOne({ _id: new ObjectId(id) }, { $set: { acceptedAt: new Date(Date.now() - 5 * 60_000) } });
     await api('PUT', `/mechanics/jobs/${id}/status`, m, { status: 'on_the_way' });
     if (i < 2) await api('PUT', `/services/${id}/cancel`, c, {});
   }
+  await mongo.close();
   await page.goto(`/track/${id}`);
   await page.getByRole('button', { name: 'Cancel job' }).click();
   const why = page.getByRole('dialog', { name: 'Why are you cancelling?' });
   await expect(why.getByText(/number 3 of 3 in 30 days/)).toBeVisible();
+  await expect(why.getByText(/the trip costs PKR 200/)).toBeVisible();
   await expect(why.getByRole('button', { name: 'Yes, cancel' })).toBeDisabled();
   await why.getByText('My car works again').click();
   await shot(page, 'rules-why-cancel');

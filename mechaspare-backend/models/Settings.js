@@ -21,6 +21,23 @@ const settingsSchema = new mongoose.Schema({
   limitPrices: { type: Boolean, default: true },                      // refuse offers outside the area's price range
   cancelLimit: { type: Number, default: 3, min: 0 },                  // late cancellations in 30 days before a pause; 0 = no pauses
   guaranteeDays: { type: Number, default: 7, min: 0 },                // free repair if the problem comes back; 0 = none
+  // How open requests work (utils/jobDispatch.js, utils/offers.js).
+  offerSeconds: { type: Number, default: 30, min: 15 },               // how long one offer counts
+  requestMinutes: { type: Number, default: 5, min: 2 },               // how long a request stays open
+  ringSeconds: { type: Number, default: 30, min: 10 },                // wait without offers before asking further away
+  // Suggested price = usual price here x night x demand x vehicle (services/suggestedPrice.js).
+  nightPercent: { type: Number, default: 25, min: 0 },                // added from 10 pm to 6 am
+  demandPercent: { type: Number, default: 50, min: 0 },               // the most added when mechanics are short
+  vehicleMotorcycle: { type: Number, default: 60, min: 10 },          // percent of the price for a car
+  vehicleRickshaw: { type: Number, default: 70, min: 10 },
+  vehicleSuv: { type: Number, default: 120, min: 10 },
+  vehicleVan: { type: Number, default: 120, min: 10 },
+  vehicleTruck: { type: Number, default: 150, min: 10 },
+  jobsOff: { type: [String], default: [] },                           // problems customers can't pick for now
+  travelFee: { type: Number, default: 200, min: 0 },                  // customer cancels while the mechanic is on the way
+  visitFee: { type: Number, default: 500, min: 0 },                   // cancels at the car, or refuses a needed extra cost
+  walletMinimum: { type: Number, default: -1000 },                    // a mechanic whose balance is lower can't make offers
+  selfieDays: { type: Number, default: 7, min: 0 },                   // days between identity selfies; 0 = only once
   returnDays: { type: Number, default: 7, min: 0 },                   // days to send parts back after delivery; 0 = no returns
   lastBackupDownloadAt: Date,
   backupReminderAt: Date,

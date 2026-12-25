@@ -92,11 +92,12 @@ const cancelService = async (serviceId, reason) => {
   }
 };
 
-const rateService = async (serviceId, rating, comment) => {
+const rateService = async (serviceId, rating, comment, tags = []) => {
   try {
     const response = await api.post(`/services/${serviceId}/rate`, {
       rating,
-      comment
+      comment,
+      tags
     });
     return response.data;
   } catch (error) {
