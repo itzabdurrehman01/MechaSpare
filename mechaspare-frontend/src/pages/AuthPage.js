@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { MapPin, HandCoins, Navigation, Wrench } from 'lucide-react';
 import LoginForm from '../components/Auth/LoginForm';
+import CodeLoginForm from '../components/Auth/CodeLoginForm';
 import RegisterForm from '../components/Auth/RegisterForm';
 import ForgotPasswordForm from '../components/Auth/ForgotPasswordForm';
 import './AuthPage.scss';
@@ -39,7 +40,7 @@ const AuthPage = () => {
   return (
     <div className="auth">
       <section className="auth__form-side">
-        {mode !== 'forgot' && (
+        {mode !== 'forgot' && mode !== 'code' && (
           <div className="tabs auth__tabs" role="tablist" aria-label={t('Account')}>
             <button type="button" role="tab" aria-selected={mode === 'login'} className={mode === 'login' ? 'is-on' : ''} onClick={() => setMode('login')}>{t('Log in')}</button>
             <button type="button" role="tab" aria-selected={mode === 'register'} className={mode === 'register' ? 'is-on' : ''} onClick={() => setMode('register')}>{t('Sign up')}</button>
@@ -48,7 +49,8 @@ const AuthPage = () => {
 
         <div className="auth__form" key={mode}>
           {mode === 'forgot' && <ForgotPasswordForm email={email} onBackToLogin={(e) => { setEmail(e); setMode('login'); }} />}
-          {mode === 'login' && <LoginForm next={next} email={email} onForgot={(e) => { setEmail(e); setMode('forgot'); }} />}
+          {mode === 'login' && <LoginForm next={next} email={email} onForgot={(e) => { setEmail(e); setMode('forgot'); }} onUseCode={(e) => { setEmail(e); setMode('code'); }} />}
+          {mode === 'code' && <CodeLoginForm email={email} next={next} onUsePassword={(e) => { setEmail(e); setMode('login'); }} />}
           {mode === 'register' && referralCode && (
             <p className="auth__invite">{t('A friend invited you. Sign up and you’ll both get MechaSpare credit after your first booking.')}</p>
           )}
@@ -61,7 +63,7 @@ const AuthPage = () => {
         {mode === 'register' && (
           <p className="auth__alt">{t('Already have an account?')} <button type="button" className="auth__link" onClick={() => setMode('login')}>{t('Log in')}</button></p>
         )}
-        {isNativeApp && mode !== 'forgot' && !asked && (
+        {isNativeApp && mode !== 'forgot' && mode !== 'code' && !asked && (
           <button type="button" className="auth__guest" onClick={() => { stayGuest(); navigate('/', { replace: true }); }}>{t('Look around first')}</button>
         )}
       </section>

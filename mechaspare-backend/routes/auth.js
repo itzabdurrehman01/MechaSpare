@@ -99,6 +99,49 @@ router.post('/register', registerValidation, validate, asyncHandler(async (req, 
   }, 'Account created successfully');
 }));
 
+// Two-step sign-in: the first step was right, now ask for the authenticator code.
+// Answers the request itself and returns true when the sign-in can't go on yet.
+const stoppedByTwoStep = async (req, res, user) => {
+  if (!user.twoFactorEnabled) return false;
+  if (!req.body.code) {
+    res.status(401).json({ success: false, twoFactorRequired: true, message: 'Enter the 6-digit code from your authenticator app.' });
+    return true;
+  }
+  const check = await twoFactor.verify(user._id, req.body.code);
+  if (!check.ok) {
+    res.status(401).json({
+      success: false,
+      twoFactorRequired: true,
+      message: check.locked ? 'Too many wrong codes. Try again in 15 minutes.' : 'That code didn’t match, or was already used. Wait for the next one.'
+    });
+  }
+  return !check.ok;
+};
+
+const sendSignIn = (res, user) => {
+  // Generate token
+  const token = generateToken(user._id);
+
+  // Return response in same format as register
+  return res.json({
+    success: true,
+    message: 'Login successful',
+    token,
+    user: {
+      id: user._id,
+      name: user.name,
+      email: user.email,
+      phone: user.phone,
+      phoneVerified: !!user.phoneVerified,
+      phoneRequired: phoneRequired(),
+      role: user.role,
+      isVerified: user.isVerified,
+      avatar: user.avatar
+    },
+    timestamp: new Date().toISOString()
+  });
+};
+
 // @route   POST /api/auth/login
 // @desc    Login user
 // @access  Public
@@ -129,40 +172,74 @@ router.post('/login', loginValidation, validate, asyncHandler(async (req, res) =
     return unauthorized(res, "This account doesn't have admin access.");
   }
 
-  // Two-step sign-in: the password was right, now ask for the code.
-  if (user.twoFactorEnabled) {
-    if (!req.body.code) return res.status(401).json({ success: false, twoFactorRequired: true, message: 'Enter the 6-digit code from your authenticator app.' });
-    const check = await twoFactor.verify(user._id, req.body.code);
-    if (!check.ok) {
-      return res.status(401).json({
-        success: false,
-        twoFactorRequired: true,
-        message: check.locked ? 'Too many wrong codes. Try again in 15 minutes.' : 'That code didn’t match, or was already used. Wait for the next one.'
-      });
-    }
-  }
+  if (await stoppedByTwoStep(req, res, user)) return undefined;
+  return sendSignIn(res, user);
+}));
 
-  // Generate token
-  const token = generateToken(user._id);
+// ---- Log in with a one-time code from an email, instead of the password ----
+const CODE_FOR = 10 * 60 * 1000;
+const SEND_AGAIN_AFTER = 60 * 1000;
+const CODE_TRIES = 5; // in an hour, however many codes are asked for
+const newCode = () => String(crypto.randomInt(0, 1_000_000)).padStart(6, '0');
+const hashCode = (kind, userId, code) => crypto.createHmac('sha256', process.env.JWT_SECRET).update(`${kind}:${userId}:${code}`).digest('hex');
 
-  // Return response in same format as register
-  return res.json({
-    success: true,
-    message: 'Login successful',
-    token,
-    user: {
-      id: user._id,
-      name: user.name,
-      email: user.email,
-      phone: user.phone,
-      phoneVerified: !!user.phoneVerified,
-      phoneRequired: phoneRequired(),
-      role: user.role,
-      isVerified: user.isVerified,
-      avatar: user.avatar
-    },
-    timestamp: new Date().toISOString()
+// @route   POST /api/auth/login-code  { email }
+router.post('/login-code', [
+  body('email').isString().bail().trim().isEmail().withMessage('Valid email required')
+], validate, asyncHandler(async (req, res) => {
+  // The same answer either way, so it doesn't reveal which emails have accounts.
+  const answer = { message: 'If that email has an account, a code was sent' };
+  const now = Date.now();
+  const user = await User.findOne({ email: req.body.email.toLowerCase().trim(), isActive: { $ne: false } })
+    .select('+loginCodeExpire +loginCodeTries +loginCodeTriesReset');
+  // Pressed twice: the first email is already on its way.
+  if (!user || user.loginCodeExpire - now > CODE_FOR - SEND_AGAIN_AFTER) return res.json(answer);
+  const forget = !(user.loginCodeTriesReset > now);
+  if (!forget && user.loginCodeTries >= CODE_TRIES) return res.json(answer); // a new code couldn't be used yet
+
+  const code = newCode();
+  await User.updateOne({ _id: user._id }, { $set: {
+    loginCode: hashCode('login', user._id, code),
+    loginCodeExpire: new Date(now + CODE_FOR),
+    ...(forget ? { loginCodeTries: 0, loginCodeTriesReset: new Date(now + 60 * 60 * 1000) } : {})
+  } });
+  await mailer.sendQuietly({
+    to: user.email,
+    validFor: CODE_FOR,
+    ...mailer.letter(languageOf(user), {
+      subject: say('Your MechaSpare login code'),
+      heading: say('Your login code'),
+      greeting: user.name,
+      lines: [say('Type this code to log in to MechaSpare. It works once, for 10 minutes.')],
+      code,
+      footnote: say('Didn’t try to log in? Ignore this email. Never give the code to anyone, not even MechaSpare staff.')
+    })
   });
+  return res.json(answer);
+}));
+
+// @route   POST /api/auth/login-code/verify  { email, emailCode, code? }  (code: authenticator app)
+router.post('/login-code/verify', [
+  body('email').isString().bail().trim().isEmail().withMessage('Valid email required'),
+  body('emailCode').isString().bail().trim().matches(/^\d{6}$/).withMessage('Enter the 6-digit code from the email')
+], validate, asyncHandler(async (req, res) => {
+  // Counted before it's checked, so many guesses at once can't get past the limit.
+  const user = await User.findOneAndUpdate(
+    { email: req.body.email.toLowerCase().trim(), isActive: { $ne: false }, loginCodeExpire: { $gt: new Date() }, loginCodeTries: { $lt: CODE_TRIES } },
+    { $inc: { loginCodeTries: 1 } }
+  ).select('+loginCode');
+  if (!user?.loginCode || user.loginCode !== hashCode('login', user._id, req.body.emailCode)) {
+    return res.status(400).json({ message: 'That code is wrong or has expired. After 5 wrong tries, log in with your password or wait an hour.' });
+  }
+  if (await stoppedByTwoStep(req, res, user)) return undefined;
+  // One use only, even if it's sent twice at the same moment. It also proves the email is theirs.
+  const used = await User.updateOne(
+    { _id: user._id, loginCode: user.loginCode },
+    { $unset: { loginCode: 1, loginCodeExpire: 1, loginCodeTries: 1, loginCodeTriesReset: 1, verificationToken: 1 }, $set: { isVerified: true } }
+  );
+  if (!used.modifiedCount) return res.status(400).json({ message: 'That code was already used. Ask for a new one.' });
+  user.isVerified = true;
+  return sendSignIn(res, user);
 }));
 
 // @route   GET /api/auth/me
@@ -229,10 +306,7 @@ router.post('/verify-email', [
 // ---- Forgotten password ----
 // One email with a button (opens the website) and a 6-digit code (typed in the app). Both work for an hour.
 const RESET_FOR = 60 * 60 * 1000;
-const RESET_AGAIN_AFTER = 60 * 1000;
-const RESET_TRIES = 5;
 const hashToken = (token) => crypto.createHash('sha256').update(String(token)).digest('hex');
-const hashCode = (userId, code) => crypto.createHmac('sha256', process.env.JWT_SECRET).update(`reset:${userId}:${code}`).digest('hex');
 
 // @route   POST /api/auth/forgot-password  { email }
 router.post('/forgot-password', [
@@ -244,13 +318,13 @@ router.post('/forgot-password', [
   if (!user) return res.json(answer);
   const running = user.resetPasswordExpire > new Date();
   // Pressed twice: the first email is already on its way.
-  if (running && user.resetPasswordExpire - Date.now() > RESET_FOR - RESET_AGAIN_AFTER) return res.json(answer);
+  if (running && user.resetPasswordExpire - Date.now() > RESET_FOR - SEND_AGAIN_AFTER) return res.json(answer);
 
   const token = crypto.randomBytes(24).toString('hex');
-  const code = String(crypto.randomInt(0, 1_000_000)).padStart(6, '0');
+  const code = newCode();
   await User.updateOne({ _id: user._id }, { $set: {
     resetPasswordToken: hashToken(token),
-    resetPasswordCode: hashCode(user._id, code),
+    resetPasswordCode: hashCode('reset', user._id, code),
     resetPasswordExpire: new Date(Date.now() + RESET_FOR),
     // Asking again doesn't give more guesses at the code.
     ...(running ? {} : { resetPasswordTries: 0 })
@@ -284,10 +358,10 @@ router.post('/reset-password', [
   if (code) {
     // Counted before it's checked, so many guesses at once can't get past the limit.
     user = await User.findOneAndUpdate(
-      { ...live, email: req.body.email.toLowerCase().trim(), resetPasswordTries: { $lt: RESET_TRIES } },
+      { ...live, email: req.body.email.toLowerCase().trim(), resetPasswordTries: { $lt: CODE_TRIES } },
       { $inc: { resetPasswordTries: 1 } }
     ).select('+resetPasswordCode');
-    if (!user || user.resetPasswordCode !== hashCode(user._id, code)) {
+    if (!user || user.resetPasswordCode !== hashCode('reset', user._id, code)) {
       return res.status(400).json({ message: 'That code is wrong or has expired. After 5 wrong tries, use the button in the email instead.' });
     }
   } else {

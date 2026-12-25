@@ -53,6 +53,11 @@ const userSchema = new mongoose.Schema({
   // The 6-digit code in the same email, for resetting inside the app (kept as a hash).
   resetPasswordCode: { type: String, select: false },
   resetPasswordTries: { type: Number, select: false },
+  // The emailed one-time code for logging in without a password (kept as a hash).
+  loginCode: { type: String, select: false },
+  loginCodeExpire: { type: Date, select: false },
+  loginCodeTries: { type: Number, select: false },
+  loginCodeTriesReset: { type: Date, select: false }, // when the wrong tries are forgotten
   // Sign-ins from before this moment stop working (middleware/auth.js).
   passwordChangedAt: Date,
   // GeoJSON location. Optional for all users at registration
@@ -173,7 +178,7 @@ userSchema.methods.toJSON = function() {
   delete userObject.verificationToken;
   delete userObject.resetPasswordToken;
   delete userObject.resetPasswordExpire;
-  ['resetPasswordCode', 'resetPasswordTries', 'passwordChangedAt', 'twoFactorSecret', 'twoFactorBackupCodes', 'twoFactorLastStep', 'twoFactorFails', 'twoFactorLockedUntil'].forEach((k) => delete userObject[k]);
+  ['loginCode', 'loginCodeExpire', 'loginCodeTries', 'loginCodeTriesReset', 'resetPasswordCode', 'resetPasswordTries', 'passwordChangedAt', 'twoFactorSecret', 'twoFactorBackupCodes', 'twoFactorLastStep', 'twoFactorFails', 'twoFactorLockedUntil'].forEach((k) => delete userObject[k]);
   return userObject;
 };
 

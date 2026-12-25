@@ -9,7 +9,10 @@ import Button from '../UI/Button';
 import './AuthForms.scss';
 import { useT } from '../../i18n';
 
-const LoginForm = ({ adminOnly = false, next = '/', email: typed = '', onForgot }) => {
+/** Where each kind of account lands after signing in. */
+export const homeFor = (user, next = '/') => ({ mechanic: '/mechanic/dashboard', admin: '/admin' }[user.role] || next);
+
+const LoginForm = ({ adminOnly = false, next = '/', email: typed = '', onForgot, onUseCode }) => {
   const t = useT();
   const [email, setEmail] = useState(typed);
   const [password, setPassword] = useState('');
@@ -47,9 +50,7 @@ const LoginForm = ({ adminOnly = false, next = '/', email: typed = '', onForgot 
         showToast('Login successful!', 'success');
         
         // At once: a later move could undo a click made in the meantime.
-        if (data.user.role === 'mechanic') navigate('/mechanic/dashboard');
-        else if (data.user.role === 'admin') navigate('/admin');
-        else navigate(next);
+        navigate(homeFor(data.user, next));
       } else {
         throw new Error('Invalid response from server');
       }
@@ -79,6 +80,7 @@ const LoginForm = ({ adminOnly = false, next = '/', email: typed = '', onForgot 
       <Button type="submit" variant="primary" fullWidth disabled={isLoading}>
         {isLoading ? t('Logging in…') : t('Log in')}
       </Button>
+      {onUseCode && <Button type="button" variant="secondary" fullWidth onClick={() => onUseCode(email.trim())}>{t('Email me a code instead')}</Button>}
     </form>
   );
 };

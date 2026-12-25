@@ -1,10 +1,11 @@
 // src/components/Auth/ForgotPasswordForm.js
 // Forgotten password: ask for the email, then type its 6-digit code and a new password.
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import InputField from '../UI/InputField';
 import Button from '../UI/Button';
 import { authService } from '../../services/authService';
 import { useToast } from '../../contexts/ToastContext';
+import useCountdown from '../../hooks/useCountdown';
 import './AuthForms.scss';
 import { useT } from '../../i18n';
 
@@ -19,13 +20,7 @@ const ForgotPasswordForm = ({ email: typed = '', onBackToLogin }) => {
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
-  const [wait, setWait] = useState(0);
-
-  useEffect(() => {
-    if (!wait) return undefined;
-    const timer = setTimeout(() => setWait(wait - 1), 1000);
-    return () => clearTimeout(timer);
-  }, [wait]);
+  const [wait, setWait] = useCountdown();
 
   const run = async (work) => {
     setError('');

@@ -148,6 +148,8 @@ const urServer = {
   'Choose a password you haven’t used here before': 'ایسا پاس ورڈ چنیں جو پہلے استعمال نہ کیا ہو',
   'This link has expired or was already used. Ask for a new one.': 'یہ لنک پرانا ہو چکا ہے یا استعمال ہو چکا ہے۔ نیا منگوائیں۔',
   'That code is wrong or has expired. After 5 wrong tries, use the button in the email instead.': 'یہ کوڈ غلط ہے یا پرانا ہو چکا ہے۔ 5 غلط کوششوں کے بعد ای میل کا بٹن استعمال کریں۔',
+  'That code is wrong or has expired. After 5 wrong tries, log in with your password or wait an hour.': 'یہ کوڈ غلط ہے یا پرانا ہو چکا ہے۔ 5 غلط کوششوں کے بعد پاس ورڈ سے لاگ اِن کریں یا ایک گھنٹہ انتظار کریں۔',
+  'That code was already used. Ask for a new one.': 'یہ کوڈ استعمال ہو چکا ہے۔ نیا منگوائیں۔',
   'Enter the 6-digit code from the email': 'ای میل میں آیا ہوا 6 ہندسوں کا کوڈ لکھیں',
   'Your password was changed. Log in with the new one.': 'آپ کا پاس ورڈ بدل دیا گیا ہے۔ نئے پاس ورڈ سے لاگ اِن کریں۔',
   'Invalid verification token': 'تصدیق کا لنک درست نہیں',

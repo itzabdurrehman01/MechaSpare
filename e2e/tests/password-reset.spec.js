@@ -1,16 +1,6 @@
-const fs = require('fs');
 const { test, expect } = require('@playwright/test');
-const { MAILS } = require('../settings');
-const { api, shot } = require('./helpers');
+const { api, mailTo, shot } = require('./helpers');
 
-const mailTo = async (email) => {
-  let mail;
-  await expect.poll(() => {
-    mail = fs.readFileSync(MAILS, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)).filter((m) => m.to === email && /password/.test(m.subject)).pop();
-    return !!mail;
-  }).toBe(true);
-  return { code: mail.html.match(/>(\d{6})</)[1], link: mail.html.match(/href="([^"]*reset-password[^"]*)"/)[1].replace(/&#(\d+);/g, (m, n) => String.fromCharCode(n)) };
-};
 const account = async (name) => {
   const email = `${name}${Date.now()}@example.com`;
   expect((await api('POST', '/auth/register', null, { name: 'Forgetful Person', email, password: 'old-password', phone: '03001234567' })).status).toBe(201);

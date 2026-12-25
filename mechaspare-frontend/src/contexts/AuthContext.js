@@ -40,9 +40,10 @@ export const AuthProvider = ({ children }) => {
     setLoading(false);
   }, []);
 
-  const login = async (email, password, role, code) => {
+  // ask: the request that signs them in, with a password or an emailed code.
+  const signIn = async (ask) => {
     try {
-      const data = await authService.login(email, password, role, code);
+      const data = await ask();
       
       if (!data || !data.user || !data.token) {
         throw new Error('Invalid response from server');
@@ -71,6 +72,9 @@ export const AuthProvider = ({ children }) => {
       throw error;
     }
   };
+
+  const login = (...details) => signIn(() => authService.login(...details));
+  const loginWithCode = (...details) => signIn(() => authService.loginWithCode(...details));
 
   const register = async (userData) => {
     try {
@@ -116,6 +120,7 @@ export const AuthProvider = ({ children }) => {
     isAuthenticated: !!user,
     loading,
     login,
+    loginWithCode,
     register,
     logout,
     // Merge server-confirmed profile changes into the signed-in user.

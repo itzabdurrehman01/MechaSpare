@@ -1,4 +1,6 @@
-const { API_URL: API } = require('../settings');
+const fs = require('fs');
+const { expect } = require('@playwright/test');
+const { API_URL: API, MAILS } = require('../settings');
 const DEMO = { customer: 'user@example.com', mechanic: 'mechanic@example.com', admin: 'admin@example.com' };
 
 const api = async (method, path, token, body) => {
@@ -47,4 +49,14 @@ const shot = async (page, name, options) => {
   if (process.env.E2E_SHOTS) { await page.waitForTimeout(500); await page.screenshot({ path: `${process.env.E2E_SHOTS}/${name}.png`, ...options }); }
 };
 
-module.exports = { shot, startWork, API, api, loginApi, signInAs, clearActiveRequest };
+/** The code and link in the newest email to someone (start-api.js keeps the emails in a file). */
+const mailTo = async (email, about = /password/) => {
+  let mail;
+  await expect.poll(() => {
+    mail = fs.readFileSync(MAILS, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)).filter((m) => m.to === email && about.test(m.subject)).pop();
+    return !!mail;
+  }).toBe(true);
+  return { code: mail.html.match(/>(\d{6})</)[1], link: mail.html.match(/href="([^"]*reset-password[^"]*)"/)?.[1].replace(/&#(\d+);/g, (m, n) => String.fromCharCode(n)) };
+};
+
+module.exports = { shot, mailTo, startWork, API, api, loginApi, signInAs, clearActiveRequest };

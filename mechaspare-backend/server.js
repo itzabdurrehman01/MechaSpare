@@ -194,7 +194,7 @@ const authLimiter = rateLimit({
   message: { success: false, message: 'Too many tries. Please wait 15 minutes and try again.' }
 });
 app.use('/api/', limiter);
-app.use(['/api/auth/login', '/api/auth/register', '/api/auth/forgot-password', '/api/auth/reset-password', '/api/support/tickets'], authLimiter);
+app.use(['/api/auth/login', '/api/auth/login-code', '/api/auth/register', '/api/auth/forgot-password', '/api/auth/reset-password', '/api/support/tickets'], authLimiter);
 
 // Actions that create work for other people (requests, offers, price changes).
 // Per signed-in person when possible, so people sharing an IP don't block each other.

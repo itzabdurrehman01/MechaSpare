@@ -30,6 +30,24 @@ const login = async (email, password, role, code) => {
   }
 };
 
+/** Emails a one-time code; the answer is the same whether or not the account exists. */
+const sendLoginCode = async (email) => {
+  try {
+    return (await api.post('/auth/login-code', { email })).data.message;
+  } catch (error) {
+    throw new Error(apiMessage(error, 'Could not send the code'));
+  }
+};
+
+/** `code` is only for accounts with an authenticator app. */
+const loginWithCode = async (email, emailCode, code) => {
+  try {
+    return (await api.post('/auth/login-code/verify', { email, emailCode, code: code || undefined })).data;
+  } catch (error) {
+    throw Object.assign(new Error(apiMessage(error, 'Login failed. Please try again.')), { twoFactorRequired: !!error.twoFactorRequired });
+  }
+};
+
 const register = async (userData) => {
   try {
     // Normalize email
@@ -135,6 +153,8 @@ const verifyEmail = async (token) => {
 
 export const authService = {
   login,
+  sendLoginCode,
+  loginWithCode,
   register,
   logout,
   getCurrentUser,
