@@ -54,7 +54,8 @@ const MECHANIC_SPECIALTIES = [
   'Transmission',
   'Suspension',
   'AC',
-  'General'
+  'General',
+  'Towing'
 ];
 
 const VERIFICATION_STATUS = {

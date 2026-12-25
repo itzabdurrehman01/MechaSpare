@@ -6,4 +6,5 @@ Disallow: /cart
 Disallow: /history
 Disallow: /settings
 Disallow: /track/
-Sitemap: https://mechaspare.pk/sitemap.xml
+Sitemap: https://mechaspare.vercel.app/sitemap.xml
+Sitemap: https://mechaspare.vercel.app/sitemap-parts.xml

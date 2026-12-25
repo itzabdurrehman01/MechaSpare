@@ -1,9 +1,11 @@
 // Writes public/sitemap.xml and public/robots.txt before each build.
-// The site address comes from SITE_URL (e.g. https://mechaspare.pk).
+// The site address comes from SITE_URL (e.g. https://mechaspare.pk);
+// on Vercel it's the project's own address.
 const fs = require('fs');
 const path = require('path');
 
-const site = (process.env.SITE_URL || process.env.RENDER_EXTERNAL_URL || 'https://mechaspare.pk').replace(/\/$/, '');
+const site = (process.env.SITE_URL || process.env.RENDER_EXTERNAL_URL
+  || (process.env.VERCEL_PROJECT_PRODUCTION_URL && `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`) || 'https://mechaspare.vercel.app').replace(/\/$/, '');
 const citiesSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'data', 'cities.js'), 'utf8');
 const slugs = [...citiesSrc.matchAll(/slug: '([a-z-]+)'/g)].map((m) => m[1]);
 
@@ -39,6 +41,7 @@ Disallow: /history
 Disallow: /settings
 Disallow: /track/
 Sitemap: ${site}/sitemap.xml
+Sitemap: ${site}/sitemap-parts.xml
 `;
 fs.writeFileSync(path.join(__dirname, '..', 'public', 'sitemap.xml'), xml);
 fs.writeFileSync(path.join(__dirname, '..', 'public', 'robots.txt'), robots);

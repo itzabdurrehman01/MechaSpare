@@ -153,7 +153,7 @@
 .req__offer {
   text-align: right;
   flex-shrink: 0;
-  span { display: block; font-size: 0.75rem; color: var(--text-tertiary); }
+  > span:first-child { display: block; font-size: 0.75rem; color: var(--text-tertiary); }
   strong { font-family: var(--font-display); font-size: 1.3rem; font-weight: 800; }
 }
 

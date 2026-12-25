@@ -9,6 +9,15 @@ const settingsSchema = new mongoose.Schema({
   freeShippingOver: { type: Number, default: 0, min: 0 },             // 0 = never free
   referralReward: { type: Number, default: 300, min: 0, max: 5000 },  // credit for each side (PKR)
   minCustomerOffer: { type: Number, default: 300, min: 0 },           // lowest price a customer can offer
+  // Set prices (PKR). 0 takes the job off the list.
+  priceJumpStart: { type: Number, default: 1200, min: 0 },
+  priceTyreChange: { type: Number, default: 800, min: 0 },
+  priceOilChange: { type: Number, default: 1500, min: 0 },
+  priceCheckup: { type: Number, default: 1500, min: 0 },
+  priceFitting: { type: Number, default: 1500, min: 0 },              // for each different part in an order
+  // Used to suggest a price for a tow; the customer can offer more or less.
+  towBase: { type: Number, default: 3000, min: 0 },
+  towPerKm: { type: Number, default: 120, min: 0 },
   lastBackupDownloadAt: Date,
   backupReminderAt: Date,
   // Shown across the site; empty ones are hidden.
@@ -24,6 +33,8 @@ const settingsSchema = new mongoose.Schema({
 
 const Settings = mongoose.model('Settings', settingsSchema);
 
+const defaults = () => { const { _id, ...rest } = new Settings().toObject(); return rest; };
+
 let cache = null;
 let cachedAt = 0;
 // On Vercel several copies of the server run at once and can't clear each other's
@@ -32,7 +43,8 @@ const CACHE_FOR = process.env.VERCEL ? 0 : 30_000;
 /** Current settings (cached for 30 s, except on Vercel). */
 Settings.current = async () => {
   if (cache && Date.now() - cachedAt < CACHE_FOR) return cache;
-  cache = (await Settings.findOne({ key: 'platform' }).lean()) || (await Settings.create({ key: 'platform' })).toObject();
+  // Settings added since the document was saved get their default.
+  cache = { ...defaults(), ...((await Settings.findOne({ key: 'platform' }).lean()) || (await Settings.create({ key: 'platform' })).toObject()) };
   cachedAt = Date.now();
   return cache;
 };

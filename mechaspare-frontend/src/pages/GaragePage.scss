@@ -8,6 +8,10 @@
 }
 .garage__car-icon { display: grid; place-items: center; width: 2.6rem; height: 2.6rem; border-radius: 50%; background: var(--bg-secondary); color: var(--text-primary); flex-shrink: 0; }
 .garage__book { display: inline-flex; align-items: center; min-height: 38px; padding: 0 0.9rem; border-radius: 999px; background: var(--safety, #f2b705); color: var(--safety-ink, #1c2127); font-weight: 700; font-size: 0.88rem; text-decoration: none; &:hover { text-decoration: none; color: var(--safety-ink, #1c2127); } }
+.garage__mileage { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; margin-bottom: 1.25rem; padding: 0.75rem 0.9rem; border-radius: var(--radius-md, 12px); background: var(--bg-secondary);
+  > svg { flex-shrink: 0; color: var(--text-secondary); }
+  p { flex: 1 1 14rem; margin: 0; span { color: var(--text-secondary); font-size: 0.92rem; } }
+  input { width: 9.5rem; min-height: 42px; padding: 0 0.7rem; border: 1px solid var(--border-medium); border-radius: var(--radius-sm, 8px); background: var(--input-bg); color: var(--text-primary); font: inherit; } }
 .garage__cols { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; @media (max-width: 760px) { grid-template-columns: 1fr; } }
 .garage__muted { color: var(--text-secondary); margin: 0; }
 .garage__timeline { list-style: none; margin: 0; padding: 0 0 0 1rem; border-left: 2px solid var(--border-color); display: grid; gap: 0.8rem;
@@ -22,7 +26,7 @@
 .garage__remind { display: grid; gap: 0.6rem; }
 .garage__quick { display: flex; flex-wrap: wrap; gap: 0.35rem; .chip { display: inline-flex; align-items: center; gap: 0.25rem; font-size: 0.82rem; } }
 .garage__form { display: flex; flex-wrap: wrap; gap: 0.5rem;
-  input { flex: 1 1 9rem; min-width: 0; padding: 0.55rem 0.7rem; border: 1px solid var(--border-medium); border-radius: var(--radius-sm, 8px); background: var(--input-bg); color: var(--text-primary); font: inherit; } }
+  input, select { flex: 1 1 9rem; min-width: 0; padding: 0.55rem 0.7rem; border: 1px solid var(--border-medium); border-radius: var(--radius-sm, 8px); background: var(--input-bg); color: var(--text-primary); font: inherit; } }
 .garage .chip {
   padding: 0.4rem 0.8rem; border-radius: 999px; border: 1px solid var(--border-medium);
   background: var(--bg-surface); color: var(--text-primary); font: inherit; font-weight: 600; cursor: pointer;

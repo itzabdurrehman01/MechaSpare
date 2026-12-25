@@ -1,13 +1,14 @@
 // src/pages/AuthPage.js
 
 import React, { useEffect, useState } from 'react';
-import { useLocation } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { MapPin, HandCoins, Navigation, Wrench } from 'lucide-react';
 import LoginForm from '../components/Auth/LoginForm';
 import RegisterForm from '../components/Auth/RegisterForm';
 import ForgotPasswordForm from '../components/Auth/ForgotPasswordForm';
 import './AuthPage.scss';
 import { useT } from '../i18n';
+import { isNativeApp, stayGuest } from '../native';
 
 const POINTS = [
   { icon: MapPin, title: 'Help where you are', text: 'Drop a pin and nearby mechanics see your request straight away.' },
@@ -19,6 +20,7 @@ const POINTS = [
 const AuthPage = () => {
   const t = useT();
   const location = useLocation();
+  const navigate = useNavigate();
   // Invite links look like /auth?ref=CODE and open on sign-up.
   const referralCode = (new URLSearchParams(location.search).get('ref') || '').replace(/[^A-Za-z0-9]/g, '').slice(0, 12);
   const asMechanic = new URLSearchParams(location.search).get('as') === 'mechanic'; // the "apply" links
@@ -61,6 +63,9 @@ const AuthPage = () => {
         )}
         {mode === 'register' && (
           <p className="auth__alt">{t('Already have an account?')} <button type="button" className="auth__link" onClick={() => setMode('login')}>{t('Log in')}</button></p>
+        )}
+        {isNativeApp && mode !== 'forgot' && !asked && (
+          <button type="button" className="auth__guest" onClick={() => { stayGuest(); navigate('/', { replace: true }); }}>{t('Look around first')}</button>
         )}
       </section>
 

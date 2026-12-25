@@ -42,6 +42,10 @@ const orderSchema = new mongoose.Schema({
   // "Get it fitted": the customer wants a mechanic to install these parts.
   fitting: {
     requested: { type: Boolean, default: false },
+    // Filled in when it was booked with the order, so one tap sends a mechanic once the parts arrive.
+    price: Number,
+    vehicle: { type: { make: String, model: String, year: Number }, default: undefined, _id: false },
+    location: { type: { coordinates: [Number], address: String, city: String }, default: undefined, _id: false },
     serviceRequest: { type: mongoose.Schema.Types.ObjectId, ref: 'ServiceRequest' }
   },
   orderStatus: { type: String, enum: ['pending', 'processing', 'shipped', 'delivered', 'cancelled'], default: 'pending' },

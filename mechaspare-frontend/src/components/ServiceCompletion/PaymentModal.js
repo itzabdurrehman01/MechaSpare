@@ -4,7 +4,11 @@ import Modal from '../UI/Modal';
 import Button from '../UI/Button';
 import { Banknote, Smartphone, ShieldCheck, CreditCard, Wallet, FlaskConical } from 'lucide-react';
 import { paymentService } from '../../services/paymentService';
+import { useT } from '../../i18n';
 import './PaymentModal.scss';
+
+const TIPS = [0, 50, 100, 200];
+const MAX_TIP = 10000;
 
 const ONLINE_ICONS = { jazzcash: Wallet, easypaisa: Wallet, card: CreditCard, sandbox: FlaskConical };
 const ONLINE_NOTES = {
@@ -23,10 +27,14 @@ const PaymentModal = ({ isOpen, onClose, onSuccess, amount, serviceRequestId }) 
   const [online, setOnline] = useState([]);
   const [method, setMethod] = useState('cash');
   const [reference, setReference] = useState('');
+  const [tip, setTip] = useState(0);
+  const [otherTip, setOtherTip] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
 
-  const total = Number(amount) || 0;
+  const t = useT();
+  const price = Number(amount) || 0;
+  const total = price + tip;
   const isOnline = online.some((m) => m.id === method);
 
   useEffect(() => {
@@ -46,14 +54,15 @@ const PaymentModal = ({ isOpen, onClose, onSuccess, amount, serviceRequestId }) 
     setSubmitting(true);
     try {
       if (isOnline) {
-        await paymentService.payOnline({ kind: 'service', ref: serviceRequestId, provider: method });
+        await paymentService.payOnline({ kind: 'service', ref: serviceRequestId, provider: method, tip });
         return; // leaving for the payment page
       }
       // The server charges the agreed price; amount is sent only so a stale screen is caught.
       const payment = await paymentService.confirmPayment({
         serviceRequestId,
         method: method === 'transfer' ? 'online' : 'cash',
-        amount: total,
+        amount: price,
+        tip: tip || undefined,
         transactionId: method === 'transfer' ? reference.trim() : undefined
       });
       onSuccess?.(payment);
@@ -91,6 +100,16 @@ const PaymentModal = ({ isOpen, onClose, onSuccess, amount, serviceRequestId }) 
         <div className="cost-summary">
           <p>Amount due</p>
           <h3>PKR {total.toLocaleString()}</h3>
+          {tip > 0 && <p className="cost-summary__split">{t('{price} for the job and {tip} tip', { price: `PKR ${price.toLocaleString()}`, tip: `PKR ${tip.toLocaleString()}` })}</p>}
+        </div>
+
+        <p className="form-label">{t('Add a tip?')} <small>{t('All of it goes to your mechanic.')}</small></p>
+        <div className="tip-choices" role="radiogroup" aria-label={t('Tip')}>
+          {TIPS.map((n) => (
+            <button key={n} type="button" role="radio" aria-checked={!otherTip && tip === n} className={!otherTip && tip === n ? 'is-on' : ''} onClick={() => { setOtherTip(false); setTip(n); }}>{n ? `PKR ${n}` : t('No tip')}</button>
+          ))}
+          <button type="button" role="radio" aria-checked={otherTip} className={otherTip ? 'is-on' : ''} onClick={() => { setOtherTip(true); setTip(0); }}>{t('Other')}</button>
+          {otherTip && <input autoFocus inputMode="numeric" aria-label={t('Tip in PKR')} placeholder="PKR" value={tip || ''} onChange={(e) => setTip(Math.min(MAX_TIP, Number(e.target.value.replace(/\D/g, '')) || 0))} />}
         </div>
 
         {online.length > 0 && (
@@ -127,7 +146,7 @@ const PaymentModal = ({ isOpen, onClose, onSuccess, amount, serviceRequestId }) 
           <span>{isOnline ? 'You’ll finish on a secure payment page, then come straight back here.' : 'Confirming records the payment against this job and releases it to the mechanic’s earnings.'}</span>
         </div>
 
-        <Button fullWidth size="large" onClick={handleConfirm} loading={submitting} disabled={!serviceRequestId || total <= 0}>
+        <Button fullWidth size="large" onClick={handleConfirm} loading={submitting} disabled={!serviceRequestId || price <= 0}>
           {label}
         </Button>
       </div>

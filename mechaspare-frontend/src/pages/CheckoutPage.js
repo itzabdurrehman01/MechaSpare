@@ -10,6 +10,9 @@ import api from '../services/apiService';
 import useAuth from '../hooks/useAuth';
 import Button from '../components/UI/Button';
 import InputField from '../components/UI/InputField';
+import FittingForm, { emptyFitting, fittingProblem } from '../components/Booking/FittingForm';
+import { loadSite, usePrices } from '../stores/siteStore';
+import { useT } from '../i18n';
 import { Lock } from 'lucide-react';
 import './CartPage.scss';
 import './CheckoutPage.scss';
@@ -22,7 +25,12 @@ const CheckoutPage = () => {
     const { showToast } = useToast();
     const [isLoading, setIsLoading] = useState(false);
     const [payMethod, setPayMethod] = useState('cod');
-    const [fitting, setFitting] = useState(false);
+    const t = useT();
+    const [fitting, setFitting] = useState(() => sessionStorage.getItem('mechaspare-fitting') === 'true');
+    const [fit, setFit] = useState(emptyFitting);
+    // One price per different part; 0 means the price is agreed with the mechanic later.
+    const fittingPrice = (usePrices()?.fittingPrice || 0) * items.length;
+    const chooseFitting = (on) => { setFitting(on); sessionStorage.setItem('mechaspare-fitting', String(on)); };
     const [onlineMethods, setOnlineMethods] = useState([]);
     useEffect(() => { paymentService.methods().then(setOnlineMethods); }, []);
     const [canTransfer, setCanTransfer] = useState(false);
@@ -86,6 +94,13 @@ const CheckoutPage = () => {
             return;
         }
 
+        const missing = fitting && fittingPrice > 0 && fittingProblem(fit);
+        if (missing) {
+            showToast(missing, 'error');
+            document.getElementById('fitting')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            return;
+        }
+
         setIsLoading(true);
 
         try {
@@ -108,6 +123,9 @@ const CheckoutPage = () => {
                 shippingAddress,
                 paymentMethod: total === 0 ? 'cod' : payMethod,
                 fitting,
+                fittingDetails: fitting && fittingPrice > 0
+                    ? { vehicle: { ...fit.vehicle, model: fit.vehicle.model.trim(), year: Number(fit.vehicle.year) }, location: fit.location, price: fittingPrice }
+                    : undefined,
                 promoCode: promo?.code,
                 useCredit: creditOff > 0
             };
@@ -115,6 +133,7 @@ const CheckoutPage = () => {
             // Create order
             const order = await orderService.createOrder(orderData);
             await clearCart();
+            sessionStorage.removeItem('mechaspare-fitting');
 
             if (payingOnline && order.total > 0) {
                 // Stock is held for an hour while they pay.
@@ -129,6 +148,7 @@ const CheckoutPage = () => {
             }, 1500);
         } catch (error) {
             showToast(error.message || 'Failed to place order. Please try again.', 'error');
+            if (fitting) loadSite(true); // the fitting price may have just changed
         } finally {
             setIsLoading(false);
         }
@@ -187,15 +207,16 @@ const CheckoutPage = () => {
                             required 
                         />
                     </section>
-                     <section>
-                        <h2>Fitting</h2>
+                     <section id="fitting">
+                        <h2>{t('Fitting')}</h2>
                         <label className="fitting-option">
-                            <input type="checkbox" checked={fitting} onChange={(e) => setFitting(e.target.checked)} />
+                            <input type="checkbox" checked={fitting} onChange={(e) => chooseFitting(e.target.checked)} />
                             <span>
-                                <strong>Get it fitted by a mechanic</strong>
-                                <small>Once your parts arrive, book a mechanic in one tap from your orders. You agree the fitting price with them, like any job.</small>
+                                <strong>{fittingPrice > 0 ? t('Send a mechanic to fit it, {price}', { price: `PKR ${fittingPrice.toLocaleString()}` }) : 'Get it fitted by a mechanic'}</strong>
+                                <small>{fittingPrice > 0 ? t('When your parts arrive, tap “Send my mechanic” in your orders. You pay the mechanic after the work is done.') : 'Once your parts arrive, book a mechanic in one tap from your orders. You agree the fitting price with them, like any job.'}</small>
                             </span>
                         </label>
+                        {fitting && fittingPrice > 0 && <FittingForm value={fit} onChange={setFit} />}
                     </section>
                      <section>
                         <h2>Payment</h2>
@@ -249,6 +270,7 @@ const CheckoutPage = () => {
                     {creditOff > 0 && <div className="summary-row summary-row--saving"><span>Credit</span><span>− PKR {creditOff.toLocaleString()}</span></div>}
                     <div className="summary-row"><span>Shipping</span><span>{shipping ? `PKR ${shipping.toLocaleString()}` : 'Free'}</span></div>
                     <div className="summary-total"><span>Total</span><strong>PKR {total.toLocaleString()}</strong></div>
+                    {fitting && fittingPrice > 0 && <div className="summary-row"><span>{t('Fitting, paid to the mechanic later')}</span><span>PKR {fittingPrice.toLocaleString()}</span></div>}
                     <Button 
                         fullWidth 
                         size="large" 

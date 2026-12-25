@@ -246,6 +246,15 @@
   &:hover { color: #fff; text-decoration: none; background: var(--asphalt-2); }
 }
 
+.pd-withfit {
+  display: flex; align-items: center; gap: 0.75rem; padding: 0.85rem 1rem; border: 1.5px solid var(--border-medium); border-radius: var(--radius-md); cursor: pointer;
+  input { flex-shrink: 0; width: 20px; height: 20px; accent-color: var(--safety); }
+  svg { flex-shrink: 0; color: var(--text-secondary); }
+  span { color: var(--text-secondary); line-height: 1.45; } b { display: block; color: var(--text-primary); }
+  &:has(input:checked) { border-color: var(--safety); background: color-mix(in srgb, var(--safety) 10%, var(--bg-surface)); }
+}
+.pd-alert.is-on { background: var(--bg-tertiary); color: var(--text-primary); }
+
 .pd-details {
   display: grid;
   grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);

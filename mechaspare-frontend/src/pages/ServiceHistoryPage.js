@@ -1,7 +1,7 @@
 // src/pages/ServiceHistoryPage.js — your mechanic jobs and parts orders
 
 import React, { useEffect, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Wrench, Package, ChevronRight, Star } from 'lucide-react';
 import Button from '../components/UI/Button';
 import SkeletonLoader from '../components/UI/SkeletonLoader';
@@ -9,6 +9,8 @@ import { accountService } from '../services/accountService';
 import { orderService } from '../services/orderService';
 import { paymentService } from '../services/paymentService';
 import { useToast } from '../contexts/ToastContext';
+import ReceiptButton from '../components/UI/ReceiptButton';
+import { useT } from '../i18n';
 import ReportProblem from '../components/UI/ReportProblem';
 import TransferPanel from '../components/UI/TransferPanel';
 import './ServiceHistoryPage.scss';
@@ -24,6 +26,19 @@ const ServiceHistoryPage = () => {
   const [jobs, setJobs] = useState(null);
   const [orders, setOrders] = useState(null);
   const { showToast } = useToast();
+  const t = useT();
+  const navigate = useNavigate();
+  const [sending, setSending] = useState(null);
+  const sendMechanic = async (order) => {
+    setSending(order._id);
+    try {
+      await orderService.startFitting(order._id);
+      navigate('/request-service');
+    } catch (e) {
+      showToast(e.message, 'error');
+      setSending(null);
+    }
+  };
   const [error, setError] = useState('');
 
   useEffect(() => {
@@ -100,7 +115,9 @@ const ServiceHistoryPage = () => {
                 {(() => {
                   const status = o.orderStatus || o.status || 'pending';
                   const unpaidOnline = o.paymentMethod && !['cod', 'transfer'].includes(o.paymentMethod) && o.paymentStatus !== 'paid' && status === 'pending';
-                  const canFit = o.fitting?.requested && !o.fitting?.serviceRequest && status !== 'cancelled';
+                  const fitJob = o.fitting?.serviceRequest?.status !== 'cancelled' ? o.fitting?.serviceRequest : null;
+                  const canFit = o.fitting?.requested && !fitJob && status !== 'cancelled';
+                  const booked = canFit && o.fitting.price > 0;
                   return (
                     <span className="hist-item__actions">
                       {unpaidOnline && (
@@ -108,7 +125,13 @@ const ServiceHistoryPage = () => {
                           Pay now
                         </button>
                       )}
-                      {canFit && <Link className="hist-item__btn" to={`/request-service?fit=${o._id}`}>Book fitting</Link>}
+                      {booked && status === 'delivered' && (
+                        <button type="button" className="hist-item__btn" disabled={sending === o._id} onClick={() => sendMechanic(o)}>{t('Send my mechanic')}</button>
+                      )}
+                      {booked && status !== 'delivered' && <span className="hist-item__note">{t('Fitting booked for {price}. Send the mechanic once your parts arrive.', { price: pkr(o.fitting.price) })}</span>}
+                      {fitJob && <Link className="hist-item__btn" to={fitJob.status === 'pending' ? '/request-service' : `/track/${fitJob._id}`}>{t('See the fitting job')}</Link>}
+                      {canFit && !booked && <Link className="hist-item__btn" to={`/request-service?fit=${o._id}`}>Book fitting</Link>}
+                      {status !== 'cancelled' && <ReceiptButton kind="order" refId={o._id} className="hist-item__btn" label={o.paymentStatus === 'pending' ? 'Order summary' : 'Receipt'} />}
                       <ReportProblem kind="order" refId={o._id} />
                     </span>
                   );

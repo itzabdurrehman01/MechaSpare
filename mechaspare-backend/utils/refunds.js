@@ -34,7 +34,7 @@ const refund = async ({ kind, ref, amount, method, reason, adminId }) => {
     } else {
       note = `Send PKR ${value} back from the ${payment.provider === 'jazzcash' ? 'JazzCash' : 'Easypaisa'} merchant portal (reference ${payment.reference})`;
     }
-    payment.status = value === payment.amount ? 'refunded' : payment.status;
+    payment.status = value === payment.amount - (payment.tip || 0) ? 'refunded' : payment.status;
     payment.refund = { amount: value, reason, at: new Date(), by: adminId, providerRef };
     payment.log.push({ event: 'refund', data: { amount: value, reason } });
     await payment.save();

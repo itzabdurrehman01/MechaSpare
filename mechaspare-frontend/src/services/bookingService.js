@@ -25,6 +25,7 @@ export const bookingService = {
   getStatus: (id) => call(() => api.get(`/services/${id}/status`), 'Could not load this job').then((d) => d.serviceRequest),
 
   // Mechanic
+  savePhotos: (jobId, photos) => call(() => api.put(`/mechanics/jobs/${jobId}/photos`, photos), 'Could not save the photos').then((d) => d.photos),
   availableJobs: (maxDistance = 25) => call(() => api.get('/mechanics/available-jobs', { params: { maxDistance } }), 'Could not load requests').then((d) => d.jobs || []),
   makeOffer: (jobId, amount) => call(() => api.post(`/mechanics/jobs/${jobId}/bid`, { amount }), 'Could not send your offer'),
   activeJob: () => call(() => api.get('/mechanics/active-job'), 'Could not load your job').then((d) => d.job),

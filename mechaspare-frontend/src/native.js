@@ -8,6 +8,11 @@
 const cap = typeof window !== 'undefined' ? window.Capacitor : undefined;
 export const isNativeApp = !!(cap && cap.isNativePlatform && cap.isNativePlatform());
 
+// Someone who chose "Look around first" isn't sent to the sign-in screen again.
+const GUEST_KEY = 'mechaspare-guest';
+export const isGuest = () => localStorage.getItem(GUEST_KEY) === 'true';
+export const stayGuest = () => localStorage.setItem(GUEST_KEY, 'true');
+
 const plugin = (name) => cap?.Plugins?.[name];
 
 /** The Android app's build number, or 0 in a browser or on iOS. */

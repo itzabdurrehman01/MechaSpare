@@ -1,9 +1,9 @@
 // src/pages/admin/AdminJobsPage.js — every mechanic request, newest first.
 import React, { useCallback, useEffect, useState } from 'react';
-import { Car, MapPin, Radar, User, Wrench } from 'lucide-react';
+import { Car, Flag, MapPin, Radar, User, Wrench } from 'lucide-react';
 import { adminService } from '../../services/adminService';
 import PricePlate from '../../components/Cards/PricePlate';
-import { Empty, Failed, Pager, SearchBox, Skeleton, day, words } from '../../components/Admin/AdminBits';
+import { Empty, Failed, Pager, PhotoRow, SearchBox, Skeleton, day, words } from '../../components/Admin/AdminBits';
 
 const STATUSES = ['pending', 'searching', 'assigned', 'accepted', 'on_the_way', 'arrived', 'in_progress', 'completed', 'cancelled'];
 
@@ -45,12 +45,15 @@ const AdminJobsPage = () => {
               <ul className="adm-lines">
                 <li><Car size={16} /> {[j.vehicle?.make, j.vehicle?.model, j.vehicle?.year].filter(Boolean).join(' ') || 'Car not given'}</li>
                 <li><MapPin size={16} /> {j.location?.address || j.location?.city || 'Pin on the map'}</li>
+                {j.tow?.destination && <li><Flag size={16} /> Tow to {j.tow.destination.address || 'a pin on the map'}</li>}
                 <li><User size={16} /> {j.customer?.name || 'Deleted account'}</li>
                 <li><Wrench size={16} /> {j.mechanic?.user?.name || 'No mechanic yet'}</li>
               </ul>
+              {j.photos?.before?.length > 0 && <PhotoRow label="Before" photos={j.photos.before} />}
+              {j.photos?.after?.length > 0 && <PhotoRow label="After" photos={j.photos.after} />}
               <footer>
                 <PricePlate value={j.pricing?.finalPrice || j.pricing?.customerOffer} size="sm" />
-                <span>{j.payment?.status === 'paid' ? 'Paid' : j.payment?.status === 'refunded' ? 'Refunded' : j.pricing?.finalPrice ? 'Agreed price' : 'Customer’s offer'}</span>
+                <span>{j.payment?.status === 'paid' ? 'Paid' : j.payment?.status === 'refunded' ? 'Refunded' : j.fixedJob ? 'Set price' : j.pricing?.finalPrice ? 'Agreed price' : 'Customer’s offer'}</span>
               </footer>
             </li>
           ))}

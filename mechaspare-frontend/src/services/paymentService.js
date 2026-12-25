@@ -30,9 +30,9 @@ export const paymentService = {
   },
 
   /** Start an online payment and leave for the provider's page. */
-  payOnline: async ({ kind, ref, provider }) => {
+  payOnline: async ({ kind, ref, provider, tip }) => {
     let data;
-    try { data = (await api.post('/payments/checkout', { kind, ref, provider })).data; } catch (e) { throw fail(e, 'Could not start the payment'); }
+    try { data = (await api.post('/payments/checkout', { kind, ref, provider, tip: tip || undefined })).data; } catch (e) { throw fail(e, 'Could not start the payment'); }
     perform(data.action);
     return data.paymentId;
   },

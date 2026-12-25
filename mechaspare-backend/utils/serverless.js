@@ -41,6 +41,7 @@ const JOBS = [
   { name: 'booking-reminders', every: 5 * MINUTE, run: () => require('./scheduledJobs').remindUpcoming() },
   { name: 'unpaid-orders', every: 10 * MINUTE, run: () => require('./staleOrders').cancelStaleOnlineOrders() },
   { name: 'car-reminders', every: 30 * MINUTE, run: () => require('./carReminders').sendDue() },
+  { name: 'stock-alerts', every: 10 * MINUTE, run: () => require('./stockAlerts').sendDue() },
   { name: 'backup-reminder', every: 360 * MINUTE, run: () => require('./backupReminder').remindAboutBackup() },
   { name: 'mechanic-roles', every: 360 * MINUTE, run: () => require('./mechanicRole').syncMechanicRoles() }
 ];

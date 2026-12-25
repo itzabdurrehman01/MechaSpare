@@ -25,6 +25,18 @@
 
 .auth__tabs { justify-self: start; }
 
+.auth__guest {
+  min-height: 48px;
+  border: 1.5px solid var(--border-medium);
+  border-radius: var(--radius-md);
+  background: none;
+  color: var(--text-primary);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+  &:hover { border-color: var(--text-primary); }
+}
+
 .auth__alt { color: var(--text-secondary); font-size: 0.93rem; }
 
 .auth__link {

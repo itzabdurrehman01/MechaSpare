@@ -1,99 +1,15 @@
-@use '../../assets/styles/variables';
-.mechanic-profile {
-.profile-header {
-text-align: center;
-border-bottom: 1px solid variables.$border-color;
-padding-bottom: 1rem;
-margin-bottom: 1.5rem;
-h3 {
-  margin-bottom: 0.5rem;
+.mprofile { display: grid; gap: 1rem;
+  h3 { margin: 0.25rem 0 0; font-size: 1.05rem; }
+  ul { list-style: none; margin: 0; padding: 0; }
 }
-.rating-summary {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  gap: 0.5rem;
-  color: variables.$secondary-color;
-}
-}
-.profile-body {
-h4 {
-font-weight: 600;
-margin-bottom: 1rem;
-}
-.specialties-tags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  margin-bottom: 2rem;
-  
-  .tag {
-    background-color: variables.$light-color;
-    color: variables.$primary-color;
-    font-weight: 500;
-    padding: 0.25rem 0.75rem;
-    border-radius: 50px;
-    font-size: 0.85rem;
-  }
-}
-
-.reviews-list {
-  display: flex;
-  flex-direction: column;
-  gap: 1.5rem;
-}
-
-.review-item {
-  background: variables.$light-color;
-  padding: 1rem;
-  border-radius: variables.$border-radius;
-  border-left: 4px solid variables.$primary-color;
-
-  p {
-    font-style: italic;
-    color: variables.$text-color;
-    margin-bottom: 0.5rem;
-  }
-  span {
-    font-weight: 600;
-    color: variables.$secondary-color;
-  }
-}
-}
-.profile-footer {
-margin-top: 2rem;
-padding-top: 1.5rem;
-border-top: 1px solid variables.$border-color;
-}
-}
-.mechanic-profile {
-  .profile-facts {
-    list-style: none;
-    padding: 0;
-    margin: 0 0 1.25rem;
-    display: grid;
-    gap: 0.6rem;
-
-    li {
-      display: flex;
-      align-items: center;
-      gap: 0.6rem;
-      color: variables.$secondary-color;
-    }
-
-    svg { flex-shrink: 0; }
-  }
-
-  .profile-price {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    padding: 0.875rem 1rem;
-    border: 1px solid variables.$border-color;
-    border-radius: variables.$border-radius;
-    margin-bottom: 1.25rem;
-
-    span { color: variables.$secondary-color; }
-    strong { font-size: 1.15rem; }
-  }
-}
+.mprofile__loading { display: flex; align-items: center; gap: 0.6rem; color: var(--text-secondary); }
+.mprofile__facts { display: flex; flex-wrap: wrap; gap: 0.5rem 1.25rem;
+  li { display: inline-flex; align-items: center; gap: 0.4rem; font-weight: 600; } svg { color: var(--text-tertiary); } }
+.mprofile__skills, .mprofile__none { margin: 0; color: var(--text-secondary); }
+.mprofile__work { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 0.75rem;
+  img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: var(--radius-md); background: var(--bg-tertiary); }
+  span { display: block; margin-top: 0.3rem; color: var(--text-secondary); font-size: 0.85rem; line-height: 1.35; } }
+.mprofile__reviews { display: grid; gap: 0.75rem;
+  li { padding-top: 0.75rem; border-top: 1px solid var(--border-light); }
+  span { display: inline-flex; align-items: center; gap: 0.2rem; margin-inline-start: 0.5rem; color: var(--text-secondary); font-size: 0.88rem; }
+  p { margin: 0.2rem 0 0; color: var(--text-secondary); } }

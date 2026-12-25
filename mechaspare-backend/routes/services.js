@@ -26,12 +26,14 @@ const {
   ACTIVE_STATUSES
 } = require('../utils/jobDispatch');
 
+const { FIXED_JOBS, priceList, roadKm } = require('../utils/fixedJobs');
+
 const router = express.Router();
 
 // Service request validation
 const serviceRequestValidation = [
   body('serviceType')
-    .isIn(['emergency', 'maintenance', 'repair', 'diagnostic'])
+    .isIn(['emergency', 'maintenance', 'repair', 'diagnostic', 'tow'])
     .withMessage('Invalid service type'),
   body('vehicle.make')
     .trim()
@@ -66,22 +68,34 @@ const serviceRequestValidation = [
     }),
   body('images').optional().isArray({ max: 4 }).withMessage('Add up to 4 photos'),
   body('images.*').custom((v) => require('../services/storage').isOurPublicUrl(v, 'requests')).withMessage('Upload photos through MechaSpare'),
-  body('fitOrder').optional().isMongoId()
+  body('fitOrder').optional().isMongoId(),
+  body('fixedJob').optional().isIn(Object.keys(FIXED_JOBS)).withMessage('That job isn’t on the price list'),
+  body('tow.destination.coordinates').if(body('serviceType').equals('tow')).isArray({ min: 2, max: 2 }).withMessage('Choose where the car should be taken'),
+  body('tow.destination.coordinates.0').if(body('serviceType').equals('tow')).isFloat({ min: -90, max: 90 }),
+  body('tow.destination.coordinates.1').if(body('serviceType').equals('tow')).isFloat({ min: -180, max: 180 }),
+  body('tow.destination.address').optional().isString().trim().isLength({ max: 200 })
 ];
 
 // @route   POST /api/services/request
 // @desc    Create a new service request
 // @access  Private (Customer only)
 router.post('/request', serviceRequestValidation, validate, verifyToken, authorize('customer'), requirePhoneVerified, asyncHandler(async (req, res) => {
-  const { serviceType, vehicle, issue, details, location, pricing, scheduleDate, images, isEmergency, fitOrder } = req.body;
+  const { vehicle, issue, details, location, pricing, scheduleDate, images, isEmergency, fitOrder, fixedJob } = req.body;
+  const serviceType = fixedJob ? FIXED_JOBS[fixedJob].serviceType : req.body.serviceType;
   let linkedOrder = null;
   if (fitOrder) {
     linkedOrder = await require('../models/Order').findOne({ _id: fitOrder, user: req.user._id, orderStatus: { $ne: 'cancelled' } });
     if (!linkedOrder) return res.status(400).json({ message: 'That order wasn’t found' });
   }
   const customerOffer = Number(pricing.customerOffer);
+  if (fixedJob) {
+    const listed = (await priceList()).fixedJobs.find((j) => j.id === fixedJob);
+    if (!listed) return res.status(400).json({ message: 'That job isn’t on the price list any more' });
+    // The customer must have seen the price they're agreeing to.
+    if (customerOffer !== listed.price) return res.status(409).json({ message: `The price is now ${pkr(listed.price)}. Check it and book again.`, price: listed.price });
+  }
   const { minCustomerOffer } = await require('../models/Settings').current();
-  if (customerOffer < minCustomerOffer) {
+  if (!fixedJob && customerOffer < minCustomerOffer) {
     return res.status(400).json({ message: `The lowest offer is PKR ${minCustomerOffer.toLocaleString('en-US')}` });
   }
 
@@ -111,12 +125,17 @@ router.post('/request', serviceRequestValidation, validate, verifyToken, authori
     isScheduled: !!scheduleDate,
     images: Array.isArray(images) ? images.slice(0, 4) : undefined,
     fitOrder: linkedOrder?._id,
-    isEmergency: !scheduleDate && (serviceType === 'emergency' || !!isEmergency),
+    fixedJob,
+    tow: serviceType === 'tow' ? {
+      destination: { coordinates: req.body.tow.destination.coordinates.map(Number), address: req.body.tow.destination.address },
+      km: roadKm(location.coordinates.map(Number), req.body.tow.destination.coordinates.map(Number))
+    } : undefined,
+    isEmergency: !scheduleDate && (['emergency', 'tow'].includes(serviceType) || !!isEmergency),
     status: 'pending'
   };
 
   // Booking a specific mechanic straight away (from the nearby-mechanics list).
-  if (req.body.mechanic) {
+  if (req.body.mechanic && !fixedJob && serviceType !== 'tow') {
     const mechanic = await Mechanic.findOne({
       _id: req.body.mechanic,
       verificationStatus: 'approved',
@@ -137,7 +156,8 @@ router.post('/request', serviceRequestValidation, validate, verifyToken, authori
   const serviceRequest = new ServiceRequest(serviceData);
   await serviceRequest.save();
   if (linkedOrder) {
-    linkedOrder.fitting = { requested: true, serviceRequest: serviceRequest._id };
+    linkedOrder.fitting.requested = true;
+    linkedOrder.fitting.serviceRequest = serviceRequest._id;
     await linkedOrder.save();
   }
 
@@ -416,6 +436,7 @@ router.put('/:serviceId/offer', [
 ], validate, verifyToken, authorize('customer'), asyncHandler(async (req, res) => {
   const job = await ServiceRequest.findOne({ _id: req.params.serviceId, customer: req.user._id, status: 'pending' });
   if (!job) return res.status(404).json({ message: 'Open request not found' });
+  if (job.fixedJob) return res.status(400).json({ message: 'This job has a set price' });
   const { minCustomerOffer } = await require('../models/Settings').current();
   if (Number(req.body.amount) < minCustomerOffer) {
     return res.status(400).json({ message: `The lowest offer is PKR ${minCustomerOffer.toLocaleString('en-US')}` });

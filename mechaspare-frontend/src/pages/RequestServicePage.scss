@@ -223,6 +223,13 @@
 [data-problem='fuel'] .problem__icon { --tint: #cfead5; }
 [data-problem='tow'] .problem__icon { --tint: #cfe0fb; }
 
+[data-fixed] .problem__icon { --tint: #fdeab0; }
+.problem__price { display: block; font-size: 0.86rem; font-weight: 700; color: var(--text-secondary); }
+.book__problems--set { margin-bottom: 0.5rem; }
+.book__set-price { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; p { flex: 1 1 12rem; margin: 0; } }
+.book__tow-to button { flex-shrink: 0; display: grid; place-items: center; width: 40px; height: 40px; margin-inline-start: auto; border: 0; border-radius: 50%; background: none; color: var(--text-secondary); cursor: pointer; &:hover { background: var(--bg-tertiary); } }
+.offer__see { padding: 0; border: 0; background: none; color: var(--primary); font: inherit; font-weight: 600; cursor: pointer; &:hover { text-decoration: underline; } }
+
 .book__notes,
 .book__vehicle input,
 .book__vehicle select {

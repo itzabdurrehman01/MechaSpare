@@ -127,6 +127,7 @@
   &:hover { background: var(--bg-secondary); border-color: var(--text-primary); color: var(--text-primary); }
 }
 .trip-after__link { font-weight: 600; }
+.trip-after__receipt { display: inline-flex; align-items: center; justify-content: center; gap: 0.4rem; min-height: 46px; padding: 0 1.25rem; border: 1.5px solid var(--border-medium); border-radius: var(--radius-md); background: none; color: var(--text-primary); font: inherit; font-weight: 700; cursor: pointer; &:hover { border-color: var(--text-primary); } }
 
 .trip-cancel {
   justify-self: center;

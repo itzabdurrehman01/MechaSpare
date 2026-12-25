@@ -7,7 +7,7 @@ import api from '../../services/apiService';
 import { useToast } from '../../contexts/ToastContext';
 import PricePlate from '../Cards/PricePlate';
 import { useAdminStore } from '../../stores/adminStore';
-import { Empty, Skeleton, Tabs, pkr } from './AdminBits';
+import { Empty, PhotoRow, Skeleton, Tabs, pkr } from './AdminBits';
 import { BackupPanel, TwoStepPanel } from './AdminSafety';
 import { ContactPanel, TransferAccountsPanel } from './AdminShopDetails';
 
@@ -118,6 +118,7 @@ const DisputeRow = ({ d, onDone }) => {
         <div className="dispute__body">
           <p className="dispute__details">“{d.details}”</p>
           <p className="admin-tool__muted">{[d.customer?.email, d.customer?.phone].filter(Boolean).join(', ')}. Payment: {d.about?.paid || 'unknown'}{d.about?.method ? ` (${d.about.method})` : ''}</p>
+          {[['problem', 'Problem'], ['before', 'Before'], ['after', 'After']].map(([k, label]) => d.about?.photos?.[k]?.length > 0 && <PhotoRow key={k} label={label} photos={d.about.photos[k]} />)}
           <label className="adm-field"><span>What did you decide? The customer sees this.</span><textarea rows={2} value={resolution} onChange={(e) => setResolution(e.target.value)} maxLength={1000} /></label>
           <div className="dispute__refund">
             <label>Refund PKR <input type="number" min={1} max={d.about?.amount || undefined} value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="0" /></label>
@@ -217,11 +218,18 @@ export const PromosPanel = () => {
 const FIELDS = [
   ['commissionPercent', 'MechaSpare fee on each job', '%', 'Shown on mechanics’ statements.'],
   ['minCustomerOffer', 'Lowest price a driver can offer', 'PKR', ''],
+  ['priceJumpStart', 'Battery jump start', 'PKR', ''],
+  ['priceTyreChange', 'Tyre change', 'PKR', ''],
+  ['priceOilChange', 'Oil change', 'PKR', ''],
+  ['priceCheckup', 'Car check-up', 'PKR', ''],
+  ['priceFitting', 'Fitting, for each different part', 'PKR', 'Booked together with a parts order.'],
+  ['towBase', 'Starting price', 'PKR', ''],
+  ['towPerKm', 'For each kilometre', 'PKR', ''],
   ['shippingFee', 'Delivery fee', 'PKR', ''],
   ['freeShippingOver', 'Free delivery on orders over', 'PKR', 'Use 0 to always charge for delivery.'],
   ['referralReward', 'Reward for each person', 'PKR', 'Credit for both people when an invited driver finishes their first booking.'],
 ];
-const SETTING_GROUPS = [['Mechanic jobs', ['commissionPercent', 'minCustomerOffer']], ['Parts delivery', ['shippingFee', 'freeShippingOver']], ['Invite a friend', ['referralReward']]];
+const SETTING_GROUPS = [['Mechanic jobs', ['commissionPercent', 'minCustomerOffer']], ['Set prices (0 hides the job)', ['priceJumpStart', 'priceTyreChange', 'priceOilChange', 'priceCheckup', 'priceFitting']], ['Suggested tow price', ['towBase', 'towPerKm']], ['Parts delivery', ['shippingFee', 'freeShippingOver']], ['Invite a friend', ['referralReward']]];
 export const SettingsPanel = () => {
   const { showToast } = useToast();
   const [values, setValues] = useState(null);

@@ -4,10 +4,13 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import { Navigate, useParams, Link } from 'react-router-dom';
-import { MessageCircle, Star, MapPin, Car, Loader2, CheckCircle2, Wrench, Heart, CalendarClock, Share2, Siren } from 'lucide-react';
+import { MessageCircle, Star, MapPin, Car, Loader2, CheckCircle2, Wrench, Heart, CalendarClock, Share2, Siren, Flag } from 'lucide-react';
 import api from '../services/apiService';
 import { customerService } from '../services/customerService';
 import ReportProblem from '../components/UI/ReportProblem';
+import ReceiptButton from '../components/UI/ReceiptButton';
+import MechanicProfileModal from '../components/Mechanic/MechanicProfileModal';
+import JobPhotos from '../components/Booking/JobPhotos';
 import JobCall from '../components/Booking/JobCall';
 import { useT } from '../i18n';
 import { resolveAssetUrl } from '../services/sparePartsService';
@@ -45,6 +48,7 @@ const TrackingPage = () => {
   const [unread, setUnread] = useState(0);
   const [payOpen, setPayOpen] = useState(false);
   const [rateOpen, setRateOpen] = useState(false);
+  const [profileOpen, setProfileOpen] = useState(false);
   const [cancelling, setCancelling] = useState(false);
   const [isFav, setIsFav] = useState(null);
 
@@ -91,6 +95,7 @@ const TrackingPage = () => {
     if (mechanicPos && !['completed', 'cancelled'].includes(status)) {
       list.push({ id: 'mech', type: 'mechanic', position: mechanicPos, label: firstName });
     }
+    if (job.tow?.destination) list.push({ id: 'tow', type: 'job', position: job.tow.destination.coordinates, label: 'Drop-off' });
     return list;
   }, [job, mechanicPos, status, firstName]);
   const fit = useMemo(() => markers.map((m) => m.position), [markers]);
@@ -194,6 +199,7 @@ const TrackingPage = () => {
                   <span><Star size={13} /> {mech.rating?.average ? mech.rating.average.toFixed(1) : 'New'}</span>
                   {mech.specialties?.length > 0 && <span>{mech.specialties.slice(0, 2).join(', ')}</span>}
                 </span>
+                <button type="button" className="offer__see" onClick={() => setProfileOpen(true)}>{t('See their work')}</button>
               </div>
               <div className="trip-mech__actions">
                 {!['completed', 'cancelled'].includes(status) && <JobCall serviceId={serviceId} otherName={firstName} className="trip-icon-btn" iconOnly onChat={() => { setChatOpen(true); setUnread(0); }} />}
@@ -212,6 +218,8 @@ const TrackingPage = () => {
             <div><dt><Wrench size={14} /> {t('Problem')}</dt><dd>{job.issue}</dd></div>
             <div><dt><Car size={14} /> {t('Car')}</dt><dd>{job.vehicle.make} {job.vehicle.model} {job.vehicle.year}</dd></div>
             <div><dt><MapPin size={14} /> {t('Location')}</dt><dd>{job.location.address || 'Pinned location'}</dd></div>
+            {job.tow?.destination && <div><dt><Flag size={14} /> {t('Take the car to')}</dt><dd>{job.tow.destination.address || 'Pinned location'}</dd></div>}
+            {job.payment?.tip > 0 && <div><dt>{t('Tip')}</dt><dd>{pkr(job.payment.tip)}</dd></div>}
             {job.isScheduled && <div><dt><CalendarClock size={14} /> Booked for</dt><dd>{new Date(job.scheduleDate).toLocaleString('en-PK', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}</dd></div>}
           </dl>
           {job.images?.length > 0 && (
@@ -219,6 +227,8 @@ const TrackingPage = () => {
               {job.images.map((u) => <a key={u} href={resolveAssetUrl(u)} target="_blank" rel="noreferrer"><img src={resolveAssetUrl(u)} alt="Problem" /></a>)}
             </div>
           )}
+
+          <JobPhotos photos={job.photos} />
 
           {status === 'completed' && !isPaid && (
             <button type="button" className="book__cta" onClick={() => setPayOpen(true)}>Pay {pkr(price)}</button>
@@ -245,6 +255,7 @@ const TrackingPage = () => {
               >
                 {t('Book another mechanic')}
               </Link>
+              {status === 'completed' && <ReceiptButton kind="job" refId={serviceId} className="trip-after__receipt" label={isPaid || job.payment?.status === 'refunded' ? 'Receipt' : 'Bill'} />}
               <Link to="/history" className="trip-after__link">{t('See your history')}</Link>
               {user?.role === 'customer' && <ReportProblem kind="service" refId={serviceId} label={t('Report a problem')} />}
             </div>
@@ -276,6 +287,7 @@ const TrackingPage = () => {
         onUnread={() => setUnread((n) => n + 1)}
       />
 
+      <MechanicProfileModal mechanicId={profileOpen ? mechId : null} onClose={() => setProfileOpen(false)} />
       <PaymentModal
         isOpen={payOpen}
         onClose={() => setPayOpen(false)}

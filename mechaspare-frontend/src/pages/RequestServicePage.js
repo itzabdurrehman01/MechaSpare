@@ -10,7 +10,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   BatteryWarning, CircleDot, KeyRound, Thermometer, Cog, Disc3, Zap, Fuel, Truck, Wrench,
-  LocateFixed, Search, Minus, Plus, Star, X, Loader2, MapPin, ShieldCheck,
+  LocateFixed, Search, Minus, Droplets, ClipboardCheck, BatteryCharging, Plus, Star, X, Loader2, MapPin, ShieldCheck,
 } from 'lucide-react';
 import LiveMap from '../components/Map/LiveMap';
 import { bookingService, pkr } from '../services/bookingService';
@@ -25,6 +25,9 @@ import PhotoPicker from '../components/Booking/PhotoPicker';
 import { orderService } from '../services/orderService';
 import { useT } from '../i18n';
 import PricePlate from '../components/Cards/PricePlate';
+import TowPlace from '../components/Booking/TowPlace';
+import MechanicProfileModal from '../components/Mechanic/MechanicProfileModal';
+import { loadSite, usePrices } from '../stores/siteStore';
 import NotificationsCard from '../components/UI/NotificationsCard';
 import './RequestServicePage.scss';
 
@@ -38,9 +41,12 @@ const PROBLEMS = [
   { id: 'brakes', label: 'Brakes', icon: Disc3, price: 1500, type: 'repair' },
   { id: 'electrical', label: 'Electrical', icon: Zap, price: 1500, type: 'repair' },
   { id: 'fuel', label: 'Out of fuel', icon: Fuel, price: 900, type: 'emergency' },
-  { id: 'tow', label: 'Towing', icon: Truck, price: 4500, type: 'emergency' },
+  { id: 'tow', label: 'Towing', icon: Truck, price: 4500, type: 'tow' },
   { id: 'other', label: 'Something else', icon: Wrench, price: 1500, type: 'repair' },
 ];
+// Common jobs with a set price. The prices come from the server.
+const FIXED_ICONS = { jump_start: BatteryCharging, tyre_change: CircleDot, oil_change: Droplets, checkup: ClipboardCheck };
+const asProblem = (j) => ({ id: j.id, label: j.label, price: j.price, fixedJob: j.id, type: 'maintenance' });
 const MAKES = ['Suzuki', 'Toyota', 'Honda', 'Kia', 'Hyundai', 'Daihatsu', 'Changan', 'MG', 'Nissan', 'Other'];
 const DEFAULT_CENTER = [33.6844, 73.0479]; // Islamabad
 const VEHICLE_KEY = 'mechaspare-last-vehicle';
@@ -102,6 +108,7 @@ const RequestServicePage = () => {
   const [offers, setOffers] = useState([]);
   const [busyOffer, setBusyOffer] = useState(null);
   const [raiseBy, setRaiseBy] = useState(0);
+  const [profileId, setProfileId] = useState(null);
   const [elapsed, setElapsed] = useState(0);
   const [booting, setBooting] = useState(true);
 
@@ -186,9 +193,33 @@ const RequestServicePage = () => {
   };
 
   const chooseProblem = (p) => {
+    // A set price can't be changed, and what was typed for another problem doesn't carry over from it.
+    if (p.fixedJob || problem?.fixedJob || !offerTouched) { setOffer(p.price); setOfferTouched(false); }
     setProblem(p);
-    if (!offerTouched) setOffer(p.price);
   };
+
+  // Set prices arrive after the page opens, and can change while it's open.
+  const prices = usePrices();
+  const wantedJob = routerLocation.state?.problem;
+  useEffect(() => {
+    const id = problem ? problem.fixedJob : wantedJob;
+    const listed = id && prices?.fixedJobs.find((j) => j.id === id);
+    if (listed && (!problem || problem.price !== listed.price)) { setProblem(asProblem(listed)); setOffer(listed.price); }
+  }, [prices]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // ---- towing: where to, and a suggested price for the distance ----
+  const isTow = problem?.type === 'tow';
+  const [towTo, setTowTo] = useState(null);
+  const [towKm, setTowKm] = useState(null);
+  const pinKey = center.map((n) => n.toFixed(3)).join(',');
+  useEffect(() => {
+    if (!isTow || !towTo) { setTowKm(null); return undefined; }
+    let live = true;
+    bookingService.route(center, towTo.coordinates).then((r) => live && setTowKm(r.distanceKm)).catch(() => live && setTowKm(null));
+    return () => { live = false; };
+  }, [isTow, towTo, pinKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  const towPrice = prices?.tow && towKm != null ? Math.round((prices.tow.base + prices.tow.perKm * towKm) / 100) * 100 : null;
+  useEffect(() => { if (isTow && towPrice && !offerTouched) setOffer(towPrice); }, [isTow, towPrice]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const nudgeOffer = (delta) => { setOfferTouched(true); setOffer((o) => Math.max(100, Math.round((Number(o) || 0) + delta))); };
 
@@ -202,6 +233,7 @@ const RequestServicePage = () => {
       return;
     }
     if (!problem) { showToast('Pick what the problem is first.', 'error'); return; }
+    if (isTow && !towTo) { showToast('Choose where the car should be taken.', 'error'); return; }
     if (!vehicle.model.trim()) { showToast('Add your car model so the mechanic brings the right tools.', 'error'); return; }
     const year = Number(vehicle.year);
     if (!year || year < 1970 || year > new Date().getFullYear() + 1) { showToast('Add the year your car was made, e.g. 2016.', 'error'); return; }
@@ -211,6 +243,8 @@ const RequestServicePage = () => {
       const issue = notes.trim() ? `${problem.label}: ${notes.trim()}` : `${problem.label} - needs help`;
       const data = await bookingService.createRequest({
         serviceType: problem.type,
+        fixedJob: problem.fixedJob,
+        tow: isTow ? { destination: towTo } : undefined,
         isEmergency: problem.type === 'emergency',
         vehicle: { make: vehicle.make, model: vehicle.model.trim(), year },
         issue: issue.length < 10 ? `${issue} (help needed)` : issue.slice(0, 500),
@@ -229,6 +263,7 @@ const RequestServicePage = () => {
       }
     } catch (e) {
       showToast(e.message, 'error');
+      if (problem.fixedJob) loadSite(true); // the price may have just changed
     } finally {
       setSubmitting(false);
     }
@@ -410,7 +445,24 @@ const RequestServicePage = () => {
 
               {/* What */}
               <section className="book__block">
-                <h2 className="book__h">{t("What's wrong?")}</h2>
+                {prices?.fixedJobs.length > 0 && !fitOrderId && (
+                  <>
+                    <h2 className="book__h">{t('Set price, no bargaining')}</h2>
+                    <div className="book__problems book__problems--set">
+                      {prices.fixedJobs.map((j) => {
+                        const Icon = FIXED_ICONS[j.id] || Wrench;
+                        const on = problem?.fixedJob === j.id;
+                        return (
+                          <button type="button" key={j.id} data-fixed={j.id} className={`problem ${on ? 'is-on' : ''}`} aria-pressed={on} onClick={() => chooseProblem(asProblem(j))}>
+                            <span className="problem__icon"><Icon size={20} aria-hidden="true" /></span>
+                            <span>{t(j.label)}<b className="problem__price">{pkr(j.price)}</b></span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </>
+                )}
+                <h2 className="book__h">{prices?.fixedJobs.length > 0 && !fitOrderId ? t('Or name your price') : t("What's wrong?")}</h2>
                 <div className="book__problems">
                   {PROBLEMS.map((p) => {
                     const Icon = p.icon;
@@ -429,6 +481,12 @@ const RequestServicePage = () => {
                     );
                   })}
                 </div>
+                {isTow && (
+                  <>
+                    <TowPlace value={towTo} onChange={setTowTo} />
+                    {towKm != null && <p className="book__hint">{t('About {km} km by road.', { km: towKm })}</p>}
+                  </>
+                )}
                 <textarea
                   className="book__notes"
                   rows={2}
@@ -472,7 +530,13 @@ const RequestServicePage = () => {
 
               {/* Price */}
               <section className="book__block">
-                <h2 className="book__h">{t('Your offer')}</h2>
+                <h2 className="book__h">{problem?.fixedJob ? t('Price') : t('Your offer')}</h2>
+                {problem?.fixedJob ? (
+                  <div className="book__set-price">
+                    <PricePlate value={problem.price} />
+                    <p className="book__hint">{t('A set price for the work. New parts or oil, if needed, are extra, and the mechanic tells you the cost first.')}</p>
+                  </div>
+                ) : (<>
                 <div className="book__price">
                   <button type="button" onClick={() => nudgeOffer(-100)} aria-label="Lower offer by 100"><Minus size={18} /></button>
                   <label>
@@ -487,9 +551,11 @@ const RequestServicePage = () => {
                   <button type="button" onClick={() => nudgeOffer(100)} aria-label="Raise offer by 100"><Plus size={18} /></button>
                 </div>
                 <p className="book__hint">
-                  {problem ? `Most ${problem.label.toLowerCase()} jobs nearby go for about ${pkr(problem.price)}.` : 'Pick a problem to see a typical price.'}
+                  {isTow ? (towPrice ? t('A fair price for this distance is about {price}.', { price: pkr(towPrice) }) : t('Choose where the car should go to see a fair price.'))
+                    : problem ? `Most ${problem.label.toLowerCase()} jobs nearby go for about ${pkr(problem.price)}.` : 'Pick a problem to see a typical price.'}
                   {' '}Mechanics can accept your price or offer their own.
                 </p>
+                </>)}
               </section>
 
               {needsPhone && (
@@ -510,12 +576,12 @@ const RequestServicePage = () => {
               <div className="book__search-head">
                 <div>
                   <h1 className="book__title">{offers.length ? `${offers.length} ${offers.length === 1 ? 'offer' : 'offers'}` : 'Finding mechanics'}</h1>
-                  <p className="book__sub">Your offer {pkr(job.pricing.customerOffer)} <span className="book__timer">{fmtElapsed(elapsed)}</span></p>
+                  <p className="book__sub">{job.fixedJob ? t('Set price') : 'Your offer'} {pkr(job.pricing.customerOffer)} <span className="book__timer">{fmtElapsed(elapsed)}</span></p>
                 </div>
                 <button type="button" className="book__cancel" onClick={cancelRequest}>Cancel</button>
               </div>
 
-              <div className="book__raise">
+              {!job.fixedJob && <div className="book__raise">
                 <span>Raise your offer</span>
                 <div className="book__raise-chips">
                   {[50, 100, 200, 500].map((d) => (
@@ -527,7 +593,7 @@ const RequestServicePage = () => {
                     Offer {pkr(job.pricing.customerOffer + raiseBy)}
                   </button>
                 )}
-              </div>
+              </div>}
 
               <ul className="offers">
                 <AnimatePresence initial={false}>
@@ -548,6 +614,7 @@ const RequestServicePage = () => {
                           <span className="offer__meta">
                             <span><Star size={13} /> {o.mechanic.rating || 'New'}{o.mechanic.ratingCount ? ` (${o.mechanic.ratingCount})` : ''}</span>
                             <span>{o.mechanic.completedJobs} jobs</span>
+                            <button type="button" className="offer__see" onClick={() => setProfileId(o.mechanic._id)}>{t('See their work')}</button>
                           </span>
                         </div>
                         <div className="offer__price">
@@ -572,8 +639,8 @@ const RequestServicePage = () => {
               {offers.length === 0 && (
                 <div className="book__waiting">
                   <div className="book__waiting-bar"><span /></div>
-                  <p>{t('Nearby mechanics can see your request. Offers appear here as soon as they reply.')}</p>
-                  {elapsed > 60 && <p className="book__hint">No offers yet. Raising your price usually gets a faster reply.</p>}
+                  <p>{job.fixedJob ? t('The first mechanic to take your job is booked, and you go straight to the map.') : t('Nearby mechanics can see your request. Offers appear here as soon as they reply.')}</p>
+                  {elapsed > 60 && !job.fixedJob && <p className="book__hint">No offers yet. Raising your price usually gets a faster reply.</p>}
                 </div>
               )}
 
@@ -588,12 +655,15 @@ const RequestServicePage = () => {
                 <span><MapPin size={14} /> {job.location.address || 'Pinned location'}</span>
                 <span>{job.vehicle.make} {job.vehicle.model}</span>
                 <span>{job.issue}</span>
+                {job.tow?.destination && <span>{t('Take the car to')}: {job.tow.destination.address}</span>}
                 {job.isScheduled && <span>Booked for {new Date(job.scheduleDate).toLocaleString('en-PK', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}</span>}
               </div>
             </motion.div>
           )}
         </AnimatePresence>
       </aside>
+
+      <MechanicProfileModal mechanicId={profileId} onClose={() => setProfileId(null)} />
 
       {/* Close search results when tapping the map */}
       {results.length > 0 && <button type="button" className="book__scrim" aria-label="Close search results" onClick={() => setResults([])}><X size={1} /></button>}

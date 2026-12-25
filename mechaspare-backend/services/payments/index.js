@@ -45,15 +45,17 @@ const loadTarget = async (kind, ref, userId) => {
 const newReference = () => `MS${Date.now().toString(36).toUpperCase()}${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
 
 /** Start paying. Returns { payment, action } where action is a redirect or a form to post. */
-const startPayment = async ({ user, kind, ref, provider, returnOrigin }) => {
+const startPayment = async ({ user, kind, ref, provider, returnOrigin, tip: wanted = 0 }) => {
   const adapter = providers[provider];
   if (!adapter || !adapter.enabled()) return { error: 'That payment method isn’t available' };
   const target = await loadTarget(kind, ref, user._id);
   if (target.error) return { error: target.error };
   if (!(target.amount > 0)) return { error: 'Nothing to pay' };
 
+  const tip = kind === 'service' ? wanted : 0;
+
   const payment = await Payment.create({
-    user: user._id, kind, ref, provider, amount: target.amount, reference: newReference(), returnOrigin,
+    user: user._id, kind, ref, provider, amount: target.amount + tip, tip, reference: newReference(), returnOrigin,
     log: [{ event: 'started' }]
   });
   const returnUrl = `${backendUrl()}/api/payments/return/${provider}`;
@@ -74,12 +76,14 @@ const markTargetPaid = async (payment) => {
   if (payment.kind === 'service') {
     const job = await ServiceRequest.findById(payment.ref).populate('mechanic');
     if (!job || job.payment?.status === 'paid') return;
-    job.payment = { method: 'online', status: 'paid', transactionId: `${payment.provider}:${payment.providerRef || payment.reference}`, amount: payment.amount, paidAt: new Date() };
+    const tip = payment.tip || 0;
+    job.payment = { method: 'online', status: 'paid', transactionId: `${payment.provider}:${payment.providerRef || payment.reference}`, amount: payment.amount - tip, tip, paidAt: new Date() };
     await job.save();
     const mechanic = job.mechanic;
     if (mechanic && mechanic.earnings) {
-      mechanic.earnings.pending = Math.max(0, (mechanic.earnings.pending || 0) - payment.amount);
+      mechanic.earnings.pending = Math.max(0, (mechanic.earnings.pending || 0) - (payment.amount - tip));
       mechanic.earnings.paid = (mechanic.earnings.paid || 0) + payment.amount;
+      mechanic.earnings.total = (mechanic.earnings.total || 0) + tip;
       await Mechanic.updateOne({ _id: mechanic._id }, { $set: { earnings: mechanic.earnings } });
     }
   } else {

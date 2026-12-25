@@ -35,4 +35,9 @@ const clearActiveRequest = async () => {
   if (active) await api('PUT', `/services/${active._id}/cancel`, token, { reason: 'test cleanup' });
 };
 
-module.exports = { API, api, loginApi, signInAs, clearActiveRequest };
+/** Save a picture to look at, only when E2E_SHOTS names a folder. */
+const shot = async (page, name, options) => {
+  if (process.env.E2E_SHOTS) { await page.waitForTimeout(500); await page.screenshot({ path: `${process.env.E2E_SHOTS}/${name}.png`, ...options }); }
+};
+
+module.exports = { shot, API, api, loginApi, signInAs, clearActiveRequest };

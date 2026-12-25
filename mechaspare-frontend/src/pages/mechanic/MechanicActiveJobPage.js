@@ -6,18 +6,20 @@
 
 import React, { useMemo, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
-import { MessageCircle, Navigation, MapPin, Car, Wrench, Loader2, CheckCircle2 } from 'lucide-react';
+import { MessageCircle, Navigation, MapPin, Car, Wrench, Loader2, CheckCircle2, Flag } from 'lucide-react';
 import LiveMap from '../../components/Map/LiveMap';
 import JobChat from '../../components/Booking/JobChat';
 import useLiveJob from '../../hooks/useLiveJob';
 import useMechanicLocation from '../../hooks/useMechanicLocation';
 import useAuth from '../../hooks/useAuth';
+import { resolveAssetUrl } from '../../services/sparePartsService';
 import { bookingService, pkr } from '../../services/bookingService';
 import { useToast } from '../../contexts/ToastContext';
 import '../RequestServicePage.scss';
 import '../TrackingPage.scss';
 import './MechanicActiveJobPage.scss';
 import api from '../../services/apiService';
+import PhotoPicker from '../../components/Booking/PhotoPicker';
 import JobCall from '../../components/Booking/JobCall';
 
 // Mechanics rate customers too, so other mechanics know who they're working for.
@@ -42,6 +44,34 @@ const RateCustomer = ({ jobId, firstName, already }) => {
       <input maxLength={300} placeholder="Anything other mechanics should know? (optional)" value={comment} onChange={(e) => setComment(e.target.value)} />
       <button type="button" className="book__raise-btn" disabled={!stars} onClick={send}>Send rating</button>
       {err && <p className="mjob__err" role="alert">{err}</p>}
+    </div>
+  );
+};
+
+// Photos of the car before and after, for the customer and in case of a dispute.
+const WorkPhotos = ({ jobId, status, photos, onSaved }) => {
+  const { showToast } = useToast();
+  const save = async (field, list) => {
+    try { await bookingService.savePhotos(jobId, { [field]: list }); await onSaved(); } catch (e) { showToast(e.message, 'error'); }
+  };
+  const done = status === 'completed';
+  const before = photos?.before || [];
+  return (
+    <div className="mjob__photos">
+      {(!done || before.length > 0) && (
+        <div>
+          <strong>Before the work</strong>
+          {done ? <div className="photo-strip">{before.map((u) => <img key={u} src={resolveAssetUrl(u)} alt="Before the work" />)}</div>
+            : <PhotoPicker kind="job-photo" alt="Before the work" addLabel="Add photo" value={before} onChange={(l) => save('before', l)} />}
+        </div>
+      )}
+      {status !== 'arrived' && (
+        <div>
+          <strong>After the work</strong>
+          <PhotoPicker kind="job-photo" alt="After the work" addLabel="Add photo" value={photos?.after || []} onChange={(l) => save('after', l)} canRemove={!done} />
+        </div>
+      )}
+      <p>The customer sees these. They also protect you if there’s a complaint.</p>
     </div>
   );
 };
@@ -106,6 +136,7 @@ const MechanicActiveJobPage = () => {
     return [
       { id: 'customer', type: 'customer', position: job.location.coordinates },
       ...(position ? [{ id: 'me', type: 'mechanic', position, label: 'You' }] : []),
+      ...(job.tow?.destination ? [{ id: 'tow', type: 'job', position: job.tow.destination.coordinates, label: 'Drop-off' }] : []),
     ];
   }, [job, position]);
   const fit = useMemo(() => markers.map((m) => m.position), [markers]);
@@ -139,7 +170,8 @@ const MechanicActiveJobPage = () => {
   if (!job) return <div className="mjob mjob--center"><Loader2 className="spin" size={28} /> Loading job…</div>;
 
   const next = NEXT[status];
-  const mapsUrl = `https://www.google.com/maps/dir/?api=1&destination=${target[0]},${target[1]}&travelmode=driving`;
+  const directions = (to) => `https://www.google.com/maps/dir/?api=1&destination=${to[0]},${to[1]}&travelmode=driving`;
+  const towTo = job.tow?.destination;
   const isPaid = job.payment?.status === 'paid';
 
   return (
@@ -177,11 +209,17 @@ const MechanicActiveJobPage = () => {
           <div><dt><Wrench size={14} /> Problem</dt><dd>{job.issue}</dd></div>
           <div><dt><Car size={14} /> Car</dt><dd>{job.vehicle.make} {job.vehicle.model} {job.vehicle.year}</dd></div>
           <div><dt><MapPin size={14} /> Location</dt><dd>{job.location.address || 'Pinned location'}</dd></div>
+          {towTo && <div><dt><Flag size={14} /> Take the car to</dt><dd>{towTo.address || 'Pinned location'}</dd></div>}
         </dl>
 
         {['accepted', 'assigned', 'on_the_way'].includes(status) && (
-          <a className="mjob__nav" href={mapsUrl} target="_blank" rel="noreferrer"><Navigation size={18} /> Open directions in Google Maps</a>
+          <a className="mjob__nav" href={directions(target)} target="_blank" rel="noreferrer"><Navigation size={18} /> Open directions in Google Maps</a>
         )}
+        {towTo && ['arrived', 'in_progress'].includes(status) && (
+          <a className="mjob__nav" href={directions(towTo.coordinates)} target="_blank" rel="noreferrer"><Navigation size={18} /> Directions to the drop-off</a>
+        )}
+
+        {['arrived', 'in_progress', 'completed'].includes(status) && <WorkPhotos jobId={jobId} status={status} photos={job.photos} onSaved={refresh} />}
 
         {status === 'in_progress' && (
           <label className="mjob__parts">
@@ -202,7 +240,7 @@ const MechanicActiveJobPage = () => {
 
         {status === 'completed' && (
           isPaid ? (
-            <div className="trip-done"><CheckCircle2 size={22} /> <span>Paid {pkr(job.payment.amount || agreed)} by {job.payment.method}. Nice work!</span></div>
+            <div className="trip-done"><CheckCircle2 size={22} /> <span>Paid {pkr(job.payment.amount || agreed)} by {job.payment.method}{job.payment.tip ? `, plus a ${pkr(job.payment.tip)} tip for you` : ''}. Nice work!</span></div>
           ) : (
             <div className="mjob__collect">Collect <strong>{pkr(agreed)}</strong> from {firstName}, or wait for them to pay in the app.</div>
           )

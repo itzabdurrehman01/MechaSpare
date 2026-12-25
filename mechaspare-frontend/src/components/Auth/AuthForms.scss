@@ -20,7 +20,7 @@
     font-size: 0.92rem;
   }
   .success-message { background: var(--status-success-bg); color: var(--status-success); }
-  .error-message { background: var(--status-danger-bg); color: var(--status-danger); }
+  .error-message { background: var(--status-danger-bg); color: var(--status-danger); font-weight: 600; }
 
   .link-button {
     justify-self: start;
@@ -35,7 +35,7 @@
     &:hover { text-decoration: underline; }
   }
 
-  p { color: var(--text-secondary); }
+  p:not(.error-message) { color: var(--text-secondary); }
 }
 
 .auth-form__note {

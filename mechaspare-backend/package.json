@@ -47,6 +47,7 @@
     "mongoose": "^9.13.6",
     "multer": "^2.5.0",
     "nodemailer": "^11.1.0",
+    "pdfkit": "^0.17.2",
     "qrcode": "^1.5.3",
     "redis": "^4.6.10",
     "socket.io": "^4.7.4",

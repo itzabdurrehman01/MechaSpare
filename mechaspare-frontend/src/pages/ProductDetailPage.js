@@ -3,7 +3,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
-  Star, Heart, Truck, ShieldCheck, RotateCcw, Wrench, Minus, Plus, Share2, Check, X, ChevronRight, BadgeCheck, Loader2,
+  Star, Heart, Truck, Bell, BellRing, ShieldCheck, RotateCcw, Wrench, Minus, Plus, Share2, Check, X, ChevronRight, BadgeCheck, Loader2,
 } from 'lucide-react';
 import { sparePartsService } from '../services/sparePartsService';
 import PricePlate from '../components/Cards/PricePlate';
@@ -12,6 +12,9 @@ import { useToast } from '../contexts/ToastContext';
 import { useCartStore } from '../stores/cartStore';
 import { useWishlistStore } from '../stores/wishlistStore';
 import useAuth from '../hooks/useAuth';
+import { usePrices } from '../stores/siteStore';
+import { useT } from '../i18n';
+import api from '../services/apiService';
 import { usePageMeta } from '../hooks/usePageMeta';
 import './ProductDetailPage.scss';
 
@@ -40,6 +43,11 @@ const ProductDetailPage = () => {
   const addToCart = useCartStore((s) => s.addToCart);
   const toggleCart = useCartStore((s) => s.toggleCart);
   const { addToWishlist, removeFromWishlist, items: wishlistItems } = useWishlistStore();
+
+  const t = useT();
+  const fittingPrice = usePrices()?.fittingPrice || 0;
+  const [withFitting, setWithFitting] = useState(false);
+  const [alertOn, setAlertOn] = useState(false);
 
   const [part, setPart] = useState(undefined);
   usePageMeta(part && {
@@ -72,6 +80,13 @@ const ProductDetailPage = () => {
       .catch(() => alive && setPart(null));
     return () => { alive = false; };
   }, [partId]);
+
+  // "Tell me when it's back": only asked about when it's sold out.
+  const soldOut = !!part && !(part.stock > 0);
+  useEffect(() => {
+    setAlertOn(false);
+    if (soldOut && isAuthenticated) api.get(`/spare-parts/${partId}/alert`).then((r) => setAlertOn(r.data.on)).catch(() => {});
+  }, [soldOut, isAuthenticated, partId]);
 
   const compat = useMemo(() => (Array.isArray(part?.compatibility) ? part.compatibility : []), [part]);
   const fitResult = useMemo(() => {
@@ -116,12 +131,24 @@ const ProductDetailPage = () => {
     setAdding(true);
     try {
       await addToCart({ ...part, id }, qty);
+      if (withFitting) sessionStorage.setItem('mechaspare-fitting', 'true'); // ticked for them at checkout
       if (thenCheckout) navigate('/checkout');
       else { showToast(`${qty} x ${part.name} added to your cart`, 'success'); toggleCart(); }
     } catch (e) {
       showToast(e.message || 'Could not add to cart', 'error');
     } finally {
       setAdding(false);
+    }
+  };
+
+  const toggleAlert = async () => {
+    if (!isAuthenticated) { navigate(`/auth?redirect=/spare-parts/${id}`); return; }
+    try {
+      const { data } = await api[alertOn ? 'delete' : 'post'](`/spare-parts/${id}/alert`);
+      setAlertOn(data.on);
+      showToast(data.on ? t('We’ll tell you as soon as it’s back.') : t('You won’t get a message about this part.'), 'success');
+    } catch (e) {
+      showToast(e.message, 'error');
     }
   };
 
@@ -220,6 +247,18 @@ const ProductDetailPage = () => {
             </div>
           )}
 
+          {!inStock && (
+            <button type="button" className={`pd-btn pd-btn--primary pd-alert ${alertOn ? 'is-on' : ''}`} aria-pressed={alertOn} onClick={toggleAlert}>
+              {alertOn ? <BellRing size={18} /> : <Bell size={18} />} {alertOn ? t('We’ll tell you when it’s back') : t('Tell me when it’s back')}
+            </button>
+          )}
+          {inStock && fittingPrice > 0 && (
+            <label className="pd-withfit">
+              <input type="checkbox" checked={withFitting} onChange={(e) => setWithFitting(e.target.checked)} />
+              <Wrench size={20} aria-hidden="true" />
+              <span><b>{t('Send a mechanic to fit it')}</b> {t('{price}, paid after the work is done.', { price: pkr(fittingPrice) })}</span>
+            </label>
+          )}
           {inStock && (
             <div className="pd-buy">
               <div className="pd-qty" role="group" aria-label="Quantity">
@@ -246,11 +285,11 @@ const ProductDetailPage = () => {
             <li><RotateCcw size={18} /> <span><b>7-day returns</b> if it doesn’t fit and hasn’t been installed.</span></li>
           </ul>
 
-          <Link to="/request-service" className="pd-fitting">
+          {!fittingPrice && <Link to="/request-service" className="pd-fitting">
             <Wrench size={20} />
             <span><b>Need it fitted?</b> Book a nearby mechanic to install it at your place.</span>
             <ChevronRight size={18} />
-          </Link>
+          </Link>}
         </div>
       </div>
 

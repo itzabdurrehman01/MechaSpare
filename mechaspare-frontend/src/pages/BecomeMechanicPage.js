@@ -10,12 +10,12 @@ import { useT } from '../i18n';
 import { applicationService } from '../services/applicationService';
 import { disconnectSocket } from '../services/realtime';
 import IdDocuments from '../components/Mechanic/IdDocuments';
+import SpecialtyPicker from '../components/Mechanic/SpecialtyPicker';
 import InputField from '../components/UI/InputField';
 import Button from '../components/UI/Button';
 import './InfoPages.scss';
 import './BecomeMechanicPage.scss';
 
-const SPECIALTIES = ['Engine', 'Brakes', 'Electrical', 'Transmission', 'Suspension', 'AC', 'General'];
 const BLANK = { cnicNumber: '', licenseNumber: '', specialties: [], experience: '', minPrice: '', workSummary: '' };
 const NEEDS = [
   [CreditCard, 'Your CNIC', 'The number, and clear photos of the front and back'],
@@ -50,11 +50,10 @@ const DetailsForm = ({ details, onSaved }) => {
   const [form, setForm] = useState(() => ({ ...BLANK, ...(details || {}), cnicNumber: formatCnic(details?.cnicNumber || '') }));
   const [busy, setBusy] = useState(false);
   const set = (key) => (e) => setForm((f) => ({ ...f, [key]: key === 'cnicNumber' ? formatCnic(e.target.value) : e.target.value }));
-  const toggle = (s) => setForm((f) => ({ ...f, specialties: f.specialties.includes(s) ? f.specialties.filter((x) => x !== s) : [...f.specialties, s] }));
 
   const save = async (e) => {
     e.preventDefault();
-    if (!form.specialties.length) { showToast('Choose at least one thing you repair', 'error'); return; }
+    if (!form.specialties.length) { showToast('Choose at least one thing you do', 'error'); return; }
     setBusy(true);
     try {
       onSaved(await applicationService.save({ ...form, experience: Number(form.experience), minPrice: Number(form.minPrice) }));
@@ -75,12 +74,7 @@ const DetailsForm = ({ details, onSaved }) => {
         <InputField label="Years of experience" name="experience" type="number" min={0} max={50} value={form.experience} onChange={set('experience')} required />
         <InputField label="Lowest price for a visit (PKR)" name="minPrice" type="number" min={100} max={100000} value={form.minPrice} onChange={set('minPrice')} required />
       </div>
-      <fieldset className="apply__skills">
-        <legend>What do you repair?</legend>
-        {SPECIALTIES.map((s) => (
-          <button key={s} type="button" aria-pressed={form.specialties.includes(s)} className={form.specialties.includes(s) ? 'is-on' : ''} onClick={() => toggle(s)}>{s}</button>
-        ))}
-      </fieldset>
+      <SpecialtyPicker legend="What do you repair?" value={form.specialties} onChange={(specialties) => setForm((f) => ({ ...f, specialties }))} />
       <div className="apply__work">
         <label htmlFor="workSummary">Describe a repair you’ve done</label>
         <textarea id="workSummary" name="workSummary" rows={4} minLength={20} maxLength={500} required value={form.workSummary} onChange={set('workSummary')} placeholder="For example: replaced the brake pads and discs on a 2015 Corolla, then road tested it." />

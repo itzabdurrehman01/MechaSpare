@@ -10,7 +10,9 @@ const Mechanic = require('../models/Mechanic');
 const User = require('../models/User');
 const ServiceRequest = require('../models/ServiceRequest');
 const { applyStatusChange, distanceKm } = require('../utils/serviceLifecycle');
-const { REQUEST_TTL_MS, ACTIVE_STATUSES, jobSummary, formatOffer, hasActiveJob } = require('../utils/jobDispatch');
+const storage = require('../services/storage');
+const { sendCsv, readPeriod, pkDate } = require('../utils/csv');
+const { REQUEST_TTL_MS, ACTIVE_STATUSES, jobSummary, formatOffer, hasActiveJob, canTake, broadcastJob } = require('../utils/jobDispatch');
 // Customers and mechanics reach each other through in-app calls and chat, so
 // their phone numbers aren't shared (MASK_PHONE_NUMBERS=false to share them).
 const PHONE = process.env.MASK_PHONE_NUMBERS === 'false' ? ' phone' : '';
@@ -18,7 +20,7 @@ const PHONE = process.env.MASK_PHONE_NUMBERS === 'false' ? ' phone' : '';
 const router = express.Router();
 
 // Mechanic profile validation
-const SPECIALTIES = ['Engine', 'Brakes', 'Electrical', 'Transmission', 'Suspension', 'AC', 'General'];
+const SPECIALTIES = Mechanic.schema.path('specialties').options.type[0].enum;
 
 // Profile updates are partial: every field is optional, but whatever is sent must be valid.
 const mechanicProfileValidation = [
@@ -206,6 +208,7 @@ router.get('/available-jobs', verifyToken, authorize('mechanic'), asyncHandler(a
 
   // Calculate distance for each job
   const jobsWithDistance = jobs
+    .filter((job) => canTake(mechanic, job))
     .map((job) => {
       const myBid = job.bids.find((b) => String(b.mechanic) === String(mechanic._id));
       return {
@@ -257,7 +260,37 @@ router.post('/jobs/:jobId/bid', [
     return res.status(404).json({ message: 'Job not found or no longer available' });
   }
 
-  // Every offer waits for the customer to choose (they may get several).
+  if (!canTake(mechanic, job)) {
+    return res.status(403).json({ message: job.serviceType === 'tow' ? 'Only mechanics with a tow truck can take this. Add Towing to your profile if you have one.' : 'Your profile only lists towing. Add what you repair to take this job.' });
+  }
+
+  // A set price: the first mechanic to take it is booked straight away.
+  if (job.fixedJob) {
+    const price = job.pricing.customerOffer;
+    if (Number(amount) !== price) return res.status(400).json({ message: `This job has a set price of ${pkr(price)}` });
+    const taken = await ServiceRequest.findOneAndUpdate(
+      { _id: job._id, status: 'pending' },
+      { $set: { status: 'accepted', mechanic: mechanic._id, 'pricing.mechanicPrice': price, 'pricing.finalPrice': price },
+        $push: { bids: { mechanic: mechanic._id, price, status: 'accepted', createdAt: new Date() } } },
+      { returnDocument: 'after' }
+    );
+    if (!taken) return res.status(409).json({ message: 'Another mechanic just took this job' });
+    const live = req.app.get('io');
+    if (live) {
+      const payload = { serviceRequestId: job._id, status: 'accepted', timestamp: new Date() };
+      live.to(`user-${job.customer}`).emit('service-status-updated', payload);
+      live.to(`service-${job._id}`).emit('service-status-updated', payload);
+      live.to(`mechanic-${mechanic._id}`).emit('offer-accepted', { serviceRequestId: job._id, price });
+      broadcastJob(live, taken, 'job-removed').catch(() => {});
+    }
+    push.toUser(job.customer, {
+      title: 'Your mechanic is booked', body: `${(req.user.name || 'Your mechanic').split(' ')[0]} took the job for ${pkr(price)}. Watch them come to you on the map.`,
+      url: `/track/${job._id}`, tag: `offers-${job._id}`
+    });
+    return res.json({ message: 'The job is yours', booked: true, job: taken });
+  }
+
+  // Every other offer waits for the customer to choose (they may get several).
   const price = Math.round(Number(amount));
   const existing = job.bids.find((b) => String(b.mechanic) === String(mechanic._id));
   if (existing && existing.status === 'rejected') {
@@ -523,7 +556,7 @@ router.get('/earnings', verifyToken, authorize('mechanic'), asyncHandler(async (
     {
       $group: {
         _id: null,
-        totalEarnings: { $sum: "$pricing.finalPrice" },
+        totalEarnings: { $sum: { $add: [{ $ifNull: ['$pricing.finalPrice', 0] }, { $ifNull: ['$payment.tip', 0] }] } },
         count: { $sum: 1 }
       }
     }
@@ -622,10 +655,8 @@ router.get('/active-job', verifyToken, authorize('mechanic'), asyncHandler(async
 router.get('/statement', verifyToken, authorize('mechanic'), asyncHandler(async (req, res) => {
   const mechanic = await Mechanic.findOne({ user: req.user._id }).populate('user', 'name');
   if (!mechanic) return res.status(404).json({ message: 'Mechanic profile not found' });
-  const from = req.query.from ? new Date(`${req.query.from}T00:00:00+05:00`) : new Date(Date.now() - 30 * 86400_000);
-  const to = req.query.to ? new Date(`${req.query.to}T23:59:59+05:00`) : new Date();
-  if (Number.isNaN(from.getTime()) || Number.isNaN(to.getTime()) || from > to) return res.status(400).json({ message: 'Pick a valid date range' });
-  if (to - from > 366 * 86400_000) return res.status(400).json({ message: 'Pick at most one year' });
+  const { from, to, error } = readPeriod(req.query);
+  if (error) return res.status(400).json({ message: error });
 
   const jobs = await ServiceRequest.find({ mechanic: mechanic._id, status: 'completed', updatedAt: { $gte: from, $lte: to } })
     .select('issue vehicle pricing payment updatedAt completionTime customer location')
@@ -634,37 +665,31 @@ router.get('/statement', verifyToken, authorize('mechanic'), asyncHandler(async 
   const rows = jobs.map((j) => {
     const price = j.payment?.amount ?? j.pricing?.finalPrice ?? 0;
     const fee = Math.round(price * commissionRate);
+    const tip = j.payment?.tip || 0;
     return {
-      date: (j.completionTime || j.updatedAt).toISOString().slice(0, 10),
+      date: pkDate(j.completionTime || j.updatedAt),
       job: j.issue,
       car: [j.vehicle?.make, j.vehicle?.model].filter(Boolean).join(' '),
       customer: (j.customer?.name || '').split(' ')[0],
       area: j.location?.address || '',
       price,
       fee,
-      earned: price - fee,
+      tip,
+      earned: price - fee + tip,
       paid: j.payment?.status === 'paid' ? (j.payment.method === 'cash' ? 'cash' : 'online') : 'unpaid'
     };
   });
-  const totals = rows.reduce((t, r) => ({ jobs: t.jobs + 1, price: t.price + r.price, fee: t.fee + r.fee, earned: t.earned + r.earned }), { jobs: 0, price: 0, fee: 0, earned: 0 });
+  const totals = rows.reduce((t, r) => ({ jobs: t.jobs + 1, price: t.price + r.price, fee: t.fee + r.fee, tip: t.tip + r.tip, earned: t.earned + r.earned }), { jobs: 0, price: 0, fee: 0, tip: 0, earned: 0 });
 
   if (req.query.format === 'csv') {
-    const esc = (v) => {
-      const str = String(v ?? '');
-      // Stop spreadsheet formula injection, then quote.
-      const safe = /^[=+\-@\t\r]/.test(str) ? `'${str}` : str;
-      return `"${safe.replace(/"/g, '""')}"`;
-    };
-    const lines = [
-      ['MechaSpare statement', mechanic.user?.name, `${from.toISOString().slice(0, 10)} to ${to.toISOString().slice(0, 10)}`].map(esc).join(','),
-      '',
-      ['Date', 'Job', 'Car', 'Customer', 'Area', 'Price (PKR)', 'MechaSpare fee (PKR)', 'You earned (PKR)', 'Paid'].map(esc).join(','),
-      ...rows.map((r) => [r.date, r.job, r.car, r.customer, r.area, r.price, r.fee, r.earned, r.paid].map(esc).join(',')),
-      '',
-      ['Total', `${totals.jobs} jobs`, '', '', '', totals.price, totals.fee, totals.earned, ''].map(esc).join(',')
-    ];
-    res.set({ 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': `attachment; filename="mechaspare-statement-${from.toISOString().slice(0, 10)}-to-${to.toISOString().slice(0, 10)}.csv"` });
-    return res.send(`\uFEFF${lines.join('\r\n')}\r\n`);
+    return sendCsv(res, `mechaspare-statement-${pkDate(from)}-to-${pkDate(to)}.csv`, [
+      ['MechaSpare statement', mechanic.user?.name, `${pkDate(from)} to ${pkDate(to)}`],
+      [],
+      ['Date', 'Job', 'Car', 'Customer', 'Area', 'Price (PKR)', 'MechaSpare fee (PKR)', 'Tip (PKR)', 'You earned (PKR)', 'Paid'],
+      ...rows.map((r) => [r.date, r.job, r.car, r.customer, r.area, r.price, r.fee, r.tip, r.earned, r.paid]),
+      [],
+      ['Total', `${totals.jobs} jobs`, '', '', '', totals.price, totals.fee, totals.tip, totals.earned, '']
+    ]);
   }
   return res.json({ from, to, rows, totals });
 }));
@@ -687,6 +712,83 @@ router.post('/jobs/:jobId/rate-customer', verifyToken, authorize('mechanic'), [
   ]);
   await User.updateOne({ _id: job.customer }, { $set: { customerRating: { average: agg[0]?.average || 0, count: agg[0]?.count || 0 } } });
   res.json({ message: 'Thanks for rating your customer' });
+}));
+
+// @route   PUT /api/mechanics/jobs/:jobId/photos  { before: [url], after: [url] }
+// @desc    Photos of the car before and after the work
+const PHOTO_HOURS = 24; // how long after finishing photos can still be added
+const jobPhotos = (field) => [
+  body(field).optional().isArray({ max: 4 }).withMessage('Add up to 4 photos of each'),
+  body(`${field}.*`).custom((v, { req }) => storage.isOurPublicUrl(v, 'jobs', req.user._id)).withMessage('Upload photos through MechaSpare')
+];
+router.put('/jobs/:jobId([0-9a-fA-F]{24})/photos', verifyToken, authorize('mechanic'), [...jobPhotos('before'), ...jobPhotos('after')], validate, asyncHandler(async (req, res) => {
+  const mechanic = await Mechanic.findOne({ user: req.user._id }).select('_id');
+  const job = await ServiceRequest.findOne({ _id: req.params.jobId, mechanic: mechanic?._id });
+  if (!job) return res.status(404).json({ message: 'Job not found' });
+  const done = job.status === 'completed';
+  if (!['arrived', 'in_progress', 'completed'].includes(job.status) || (done && Date.now() - (job.completionTime || job.updatedAt) > PHOTO_HOURS * 3600_000)) {
+    return res.status(400).json({ message: done ? 'Photos can be added for a day after the job' : 'Add photos once you’re at the car' });
+  }
+  for (const when of ['before', 'after']) {
+    const next = req.body[when];
+    if (!next) continue;
+    if (when === 'after' && job.status === 'arrived') return res.status(400).json({ message: 'Start the work first, then add the after photos' });
+    // Once the job is done the photos are a record, so they can only be added to.
+    if (done && (when === 'before' || job.photos.after.some((u) => !next.includes(u)))) return res.status(400).json({ message: 'Photos can’t be removed after the job is done' });
+    const removed = job.photos[when].filter((u) => !next.includes(u));
+    job.photos[when] = next;
+    removed.forEach((u) => storage.removeUrl(u));
+  }
+  await job.save();
+  const io = req.app.get('io');
+  if (io) io.to(`user-${job.customer}`).emit('service-status-updated', { serviceRequestId: job._id, status: job.status, timestamp: new Date() });
+  return res.json({ photos: job.photos });
+}));
+
+// ---------- Photos of past work ----------
+const PORTFOLIO_MAX = 8;
+
+// @route   POST /api/mechanics/portfolio  { url, caption }
+router.post('/portfolio', verifyToken, authorize('mechanic'), [
+  body('url').custom((v, { req }) => storage.isOurPublicUrl(v, 'work', req.user._id)).withMessage('Upload photos through MechaSpare'),
+  body('caption').optional().isString().trim().isLength({ max: 80 }).withMessage('Keep the description under 80 characters')
+], validate, asyncHandler(async (req, res) => {
+  const mechanic = await Mechanic.findOneAndUpdate(
+    { user: req.user._id, [`portfolio.${PORTFOLIO_MAX - 1}`]: { $exists: false } },
+    { $push: { portfolio: { url: req.body.url, caption: req.body.caption } } },
+    { returnDocument: 'after' }
+  );
+  if (!mechanic) return res.status(400).json({ message: `You can show ${PORTFOLIO_MAX} photos. Remove one first.` });
+  return res.status(201).json({ portfolio: mechanic.portfolio });
+}));
+
+// @route   DELETE /api/mechanics/portfolio/:photoId
+router.delete('/portfolio/:photoId([0-9a-fA-F]{24})', verifyToken, authorize('mechanic'), asyncHandler(async (req, res) => {
+  const before = await Mechanic.findOneAndUpdate({ user: req.user._id }, { $pull: { portfolio: { _id: req.params.photoId } } }, { returnDocument: 'before' });
+  const photo = before?.portfolio.id(req.params.photoId);
+  if (photo) storage.removeUrl(photo.url);
+  return res.json({ portfolio: (before?.portfolio || []).filter((p) => String(p._id) !== req.params.photoId) });
+}));
+
+// @route   GET /api/mechanics/:id/public
+// @desc    What a customer sees before choosing someone: their work and reviews, no contact details
+router.get('/:id([0-9a-fA-F]{24})/public', verifyToken, asyncHandler(async (req, res) => {
+  const m = await Mechanic.findOne({ _id: req.params.id, verificationStatus: 'approved' })
+    .select('user specialties experience rating completedJobs portfolio reviews').populate('user', 'name').populate('reviews.user', 'name').lean();
+  if (!m?.user) return res.status(404).json({ message: 'Mechanic not found' });
+  return res.json({
+    mechanic: {
+      _id: m._id,
+      name: m.user.name,
+      specialties: m.specialties || [],
+      experience: m.experience,
+      completedJobs: m.completedJobs || 0,
+      rating: { average: Math.round((m.rating?.average || 0) * 10) / 10, count: m.rating?.count || 0 },
+      portfolio: (m.portfolio || []).map(({ _id, url, caption }) => ({ _id, url, caption })).reverse(),
+      reviews: (m.reviews || []).filter((r) => r.comment).sort((a, b) => b.createdAt - a.createdAt).slice(0, 5)
+        .map((r) => ({ _id: r._id, name: (r.user?.name || 'Customer').split(' ')[0], rating: r.rating, comment: r.comment, at: r.createdAt }))
+    }
+  });
 }));
 
 // @route   GET /api/mechanics/demand?days=14

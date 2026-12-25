@@ -262,6 +262,7 @@ if (!serverless.enabled()) {
   require('./utils/staleOrders').scheduleStaleOrderCleanup(logger);
   require('./utils/scheduledJobs').scheduleReminders(logger);
   require('./utils/carReminders').scheduleCarReminders(logger);
+  require('./utils/stockAlerts').scheduleStockAlerts(logger);
   require('./services/mailer').scheduleRetries(logger);
   require('./utils/backupReminder').scheduleBackupReminder(logger);
   // Daily database backups (plus one at startup if the last is over a day old).
@@ -305,13 +306,23 @@ app.get('/api/settings/public', async (req, res, next) => {
   try {
     const s = await require('./models/Settings').current();
     res.json({ shippingFee: s.shippingFee, freeShippingOver: s.freeShippingOver, referralReward: s.referralReward, minCustomerOffer: s.minCustomerOffer,
+      ...(await require('./utils/fixedJobs').priceList()),
       contact: { phone: s.supportPhone || '', whatsapp: s.supportWhatsapp || '', email: s.supportEmail || '', hours: s.supportHours || '' } });
+  } catch (err) { next(err); }
+});
+// Spare parts for Google. The website serves it at /sitemap-parts.xml.
+app.get('/api/sitemap-parts.xml', async (req, res, next) => {
+  try {
+    const site = (process.env.FRONTEND_URL || 'http://localhost:3000').split(',')[0].trim().replace(/\/$/, '');
+    const parts = await require('./models/SparePart').find({ isActive: true }).select('updatedAt').sort({ _id: 1 }).limit(45000).lean();
+    res.set({ 'Content-Type': 'application/xml', 'Cache-Control': 'public, max-age=3600' }).send(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${parts.map((p) => `  <url><loc>${site}/spare-parts/${p._id}</loc>${p.updatedAt ? `<lastmod>${p.updatedAt.toISOString().slice(0, 10)}</lastmod>` : ''}</url>`).join('\n')}\n</urlset>\n`);
   } catch (err) { next(err); }
 });
 // The app compares this with its own build to offer an update.
 app.get('/api/app/latest', async (req, res) => { res.json({ android: await require('./utils/appRelease').latestApp() }); });
 app.use('/api/disputes', disputeRoutes);
 app.use('/api/payouts', require('./routes/payouts'));
+app.use('/api/receipts', require('./routes/receipts'));
 app.use('/api/errors', require('./routes/errors'));
 app.use('/api/calls', callRoutes);
 app.use('/api/spare-parts', partImageRoutes);

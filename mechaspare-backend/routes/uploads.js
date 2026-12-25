@@ -13,6 +13,9 @@ const router = express.Router();
 const KINDS = {
   'request-photo': { folder: 'requests', maxMb: 6, types: ['.jpg', '.png', '.webp'], roles: ['customer'], isPrivate: false },
   'voice-note': { folder: 'voice', maxMb: 3, types: ['.webm', '.ogg', '.m4a', '.mp3'], roles: ['customer', 'mechanic'], isPrivate: false },
+  // Before and after a repair, and the past work on a mechanic's profile.
+  'job-photo': { folder: 'jobs', maxMb: 6, types: ['.jpg', '.png', '.webp'], roles: ['mechanic'], isPrivate: false, tagged: true },
+  'work-photo': { folder: 'work', maxMb: 6, types: ['.jpg', '.png', '.webp'], roles: ['mechanic'], isPrivate: false, tagged: true },
   'mechanic-document': { folder: 'documents', maxMb: 8, types: ['.jpg', '.png', '.webp', '.pdf'], roles: ['customer', 'mechanic'], isPrivate: true },
   // A photo or short video of a repair, for a mechanic's application.
   'work-demo': { folder: 'documents', maxMb: 20, types: ['.jpg', '.png', '.webp', '.mp4', '.mov', '.webm'], roles: ['customer', 'mechanic'], isPrivate: true, video: true },
@@ -67,7 +70,7 @@ router.post('/:kind', verifyToken, (req, res, next) => {
   if (!type || !kind.types.includes(type.ext)) {
     return res.status(400).json({ message: `That file type isn’t accepted here. Use ${kind.types.join(', ').replace(/\./g, '').toUpperCase()}.` });
   }
-  const saved = await storage.save({ buffer: req.file.buffer, folder: kind.folder, ext: type.ext, contentType: type.mime, isPrivate: kind.isPrivate, owner: kind.isPrivate ? String(req.user._id) : undefined });
+  const saved = await storage.save({ buffer: req.file.buffer, folder: kind.folder, ext: type.ext, contentType: type.mime, isPrivate: kind.isPrivate, owner: kind.isPrivate ? String(req.user._id) : kind.tagged ? storage.ownerTag(req.user._id) : undefined });
   res.status(201).json(kind.isPrivate ? { key: saved.key, type: type.ext.slice(1) } : { url: saved.url, type: type.ext.slice(1) });
 }));
 

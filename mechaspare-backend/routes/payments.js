@@ -10,6 +10,9 @@ const payments = require('../services/payments');
 
 const router = express.Router();
 
+// Whole rupees on top of the price, all for the mechanic.
+const tipRule = body('tip').optional().isInt({ min: 0, max: 10000 }).withMessage('A tip can be up to PKR 10,000').toInt();
+
 // Payment validation
 const paymentValidation = [
   body('amount')
@@ -21,7 +24,8 @@ const paymentValidation = [
     .withMessage('Invalid payment method'),
   body('serviceRequestId')
     .isMongoId()
-    .withMessage('Invalid service request ID')
+    .withMessage('Invalid service request ID'),
+  tipRule
 ];
 
 // @route   POST /api/payments/create-payment-intent
@@ -96,12 +100,15 @@ router.post('/confirm-payment', paymentValidation, validate, verifyToken, author
     return res.status(400).json({ message: `Payment amount must be ${amount}` });
   }
 
+  const tip = req.body.tip || 0;
+
   // Update payment information
   serviceRequest.payment = {
     method,
     status: 'paid',
     transactionId: transactionId || `txn_${Date.now()}`,
     amount,
+    tip,
     paidAt: new Date()
   };
 
@@ -112,7 +119,8 @@ router.post('/confirm-payment', paymentValidation, validate, verifyToken, author
   if (serviceRequest.mechanic) {
     const mechanic = serviceRequest.mechanic;
     mechanic.earnings.pending = Math.max(0, mechanic.earnings.pending - amount);
-    mechanic.earnings.paid += amount;
+    mechanic.earnings.paid += amount + tip;
+    mechanic.earnings.total += tip;
     await mechanic.save();
   }
 
@@ -290,14 +298,15 @@ router.get('/methods', (req, res) => {
 router.post('/checkout', verifyToken, [
   body('kind').isIn(['service', 'order']),
   body('ref').isMongoId(),
-  body('provider').isIn(['jazzcash', 'easypaisa', 'card', 'sandbox'])
+  body('provider').isIn(['jazzcash', 'easypaisa', 'card', 'sandbox']),
+  tipRule
 ], validate, asyncHandler(async (req, res) => {
-  const { kind, ref, provider } = req.body;
+  const { kind, ref, provider, tip } = req.body;
   try {
     // Come back to the website or app that started the payment, if it's one of ours.
     const origin = req.get('origin');
     const returnOrigin = origin && (req.app.get('allowedOrigins') || []).includes(origin) ? origin : undefined;
-    const result = await payments.startPayment({ user: req.user, kind, ref, provider, returnOrigin });
+    const result = await payments.startPayment({ user: req.user, kind, ref, provider, tip, returnOrigin });
     if (result.error) return res.status(400).json({ message: result.error });
     return res.status(201).json({ paymentId: result.payment._id, action: result.action });
   } catch (err) {

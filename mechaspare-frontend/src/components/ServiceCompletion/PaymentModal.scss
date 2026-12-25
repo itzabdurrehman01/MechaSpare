@@ -84,6 +84,30 @@
     }
   }
 
+  .cost-summary__split { margin: 0.4rem 0 0; font-size: 0.92rem; }
+  .form-label small { color: variables.$secondary-color; font-weight: 400; }
+
+  .tip-choices {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-bottom: 1.5rem;
+
+    button, input {
+      min-height: 44px;
+      padding: 0 0.9rem;
+      border: 1.5px solid variables.$border-color;
+      border-radius: variables.$border-radius;
+      background: transparent;
+      color: var(--text-primary);
+      font: inherit;
+      font-weight: 600;
+    }
+    button { cursor: pointer; }
+    button.is-on { border-color: var(--safety); background: color-mix(in srgb, var(--safety) 16%, transparent); }
+    input { width: 7rem; }
+  }
+
   .payment-reference {
     display: block;
     margin-bottom: 1.25rem;

@@ -87,5 +87,6 @@
 }
 .promo-box__error { margin: -0.2rem 0 0.5rem; color: var(--status-danger, #c0392b); font-size: 0.86rem; font-weight: 600; }
 .summary-row--saving span:last-child { color: var(--status-success, #1f8a4c); font-weight: 700; }
+.summary-row span:last-child { white-space: nowrap; }
 .credit-toggle { display: flex; align-items: center; gap: 0.5rem; margin: 0.4rem 0; font-size: 0.92rem; cursor: pointer; input { width: 18px; height: 18px; accent-color: var(--safety); } }
 

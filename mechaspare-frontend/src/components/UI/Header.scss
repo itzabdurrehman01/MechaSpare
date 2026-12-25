@@ -245,6 +245,23 @@
   .site-header .profile-dropdown .dropdown-toggle { padding: 0.25rem; gap: 0; }
 }
 
+// On phones the Log in button stays in the bar, not only in the menu.
+@media (max-width: 640px) {
+  .site-header .site-header__login:not(.site-header__admin) {
+    display: inline-flex;
+    align-items: center;
+    min-height: 40px;
+    padding: 0 0.75rem;
+    background: var(--safety);
+    color: var(--safety-ink);
+    font-size: 0.9rem;
+    font-weight: 700;
+  }
+}
+@media (max-width: 390px) {
+  .site-header__actions:has(.site-header__login) .site-header__lang { display: none; }
+}
+
 @media (max-width: 480px) {
   .site-header__theme { display: none; }
   .site-header__brand span { font-size: 1.05rem; }

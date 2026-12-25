@@ -22,7 +22,7 @@ const CookiePolicyPage = () => (
           <li><strong>Sign-in token:</strong> keeps you logged in between visits. It's removed when you log out.</li>
           <li><strong>Your account details:</strong> your name and role, so pages load without asking the server again.</li>
           <li><strong>Theme:</strong> whether you chose the light or dark look.</li>
-          <li><strong>Cookie choice:</strong> remembers that you've answered the privacy banner.</li>
+          <li><strong>Privacy note:</strong> remembers that you've closed the privacy note.</li>
           <li><strong>Guest cart and wishlist:</strong> parts you saved before signing in. They move to your account when you log in.</li>
         </ul>
       </section>

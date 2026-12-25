@@ -59,3 +59,9 @@
   a { flex-shrink: 0; }
   img { width: 72px; height: 72px; border-radius: var(--radius-sm, 8px); object-fit: cover; display: block; }
 }
+
+.job-photos { display: flex; flex-wrap: wrap; gap: 0.75rem 1.5rem;
+  figure { min-width: 0; max-width: 100%; margin: 0; }
+  figcaption { margin-bottom: 0.35rem; color: var(--text-secondary); font-size: 0.88rem; font-weight: 600; } }
+.req__set { margin: 0; color: var(--text-secondary); font-size: 0.92rem; }
+.trip-mech .offer__see { display: block; margin-top: 0.2rem; text-align: start; white-space: nowrap; }

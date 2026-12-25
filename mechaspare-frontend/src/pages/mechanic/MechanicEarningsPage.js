@@ -5,7 +5,7 @@ import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGri
 import { DollarSign, ArrowUp, CheckCircle, Download } from 'lucide-react';
 import { mechanicService } from '../../services/mechanicService';
 import LoadingSpinner from '../../components/UI/LoadingSpinner';
-import api from '../../services/apiService';
+import { saveFile } from '../../services/saveFile';
 import './MechanicEarningsPage.scss';
 
 // Last 12 months, newest first: [{ label, from, to }]
@@ -19,6 +19,9 @@ const MONTHS = Array.from({ length: 12 }, (_, i) => {
     return { label: d.toLocaleDateString('en-PK', { month: 'long', year: 'numeric' }), from, to };
 });
 
+// The price and any tip.
+const earned = (job) => (job.pricing?.finalPrice || 0) + (job.payment?.tip || 0);
+
 const Statement = () => {
     const [month, setMonth] = useState(0);
     const [busy, setBusy] = useState(false);
@@ -28,15 +31,7 @@ const Statement = () => {
         setError('');
         try {
             const m = MONTHS[month];
-            const res = await api.get('/mechanics/statement', { params: { from: m.from, to: m.to, format: 'csv' }, responseType: 'blob' });
-            const url = URL.createObjectURL(res.data);
-            const a = document.createElement('a');
-            a.href = url;
-            a.download = `mechaspare-statement-${m.from.slice(0, 7)}.csv`;
-            document.body.appendChild(a);
-            a.click();
-            a.remove();
-            setTimeout(() => URL.revokeObjectURL(url), 10_000);
+            await saveFile('/mechanics/statement', { from: m.from, to: m.to, format: 'csv' }, `mechaspare-statement-${m.from.slice(0, 7)}.csv`);
         } catch (e) {
             setError('Could not download the statement. Try again.');
         } finally {
@@ -91,7 +86,8 @@ const MechanicEarningsPage = () => {
                 const transactions = jobs.map(job => ({
                     id: job._id,
                     customer: job.customer?.name || 'Unknown',
-                    amount: job.pricing?.finalPrice || 0,
+                    amount: earned(job),
+                    tip: job.payment?.tip || 0,
                     date: new Date(job.completionTime || job.updatedAt).toLocaleDateString() + ' ' + new Date(job.completionTime || job.updatedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
                     status: 'Completed'
                 })).slice(0, 5);
@@ -110,7 +106,7 @@ const MechanicEarningsPage = () => {
                     return jobDate >= startOfWeek;
                 });
 
-                const weeklyEarnings = weeklyJobs.reduce((sum, job) => sum + (job.pricing?.finalPrice || 0), 0);
+                const weeklyEarnings = weeklyJobs.reduce((sum, job) => sum + earned(job), 0);
                 
                 setStats(prev => ({
                     ...prev,
@@ -125,7 +121,7 @@ const MechanicEarningsPage = () => {
                 weeklyJobs.forEach(job => {
                     const jobDate = new Date(job.completionTime || job.updatedAt);
                     const dayName = daysMap[jobDate.getDay()];
-                    chartDataObj[dayName] += (job.pricing?.finalPrice || 0);
+                    chartDataObj[dayName] += earned(job);
                 });
                 
                 const chartData = [
@@ -210,7 +206,7 @@ const MechanicEarningsPage = () => {
                                 <div className="icon-wrapper icon-wrapper--ok"><CheckCircle /></div>
                                 <div className="transaction-details">
                                     <strong>Service for {t.customer}</strong>
-                                    <span>{t.date}</span>
+                                    <span>{t.date}{t.tip ? `, with a PKR ${t.tip.toLocaleString()} tip` : ''}</span>
                                 </div>
                                 <strong className="transaction-amount">+ PKR {t.amount.toLocaleString()}</strong>
                             </div>

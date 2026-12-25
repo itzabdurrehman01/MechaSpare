@@ -18,7 +18,7 @@ const serviceRequestSchema = new mongoose.Schema({
   },
   serviceType: {
     type: String,
-    enum: ['emergency', 'maintenance', 'repair', 'diagnostic'],
+    enum: ['emergency', 'maintenance', 'repair', 'diagnostic', 'tow'],
     required: true
   },
   vehicle: {
@@ -75,6 +75,13 @@ const serviceRequestSchema = new mongoose.Schema({
     createdAt: Date
   },
   scheduleReminderSent: { type: Boolean, default: false },
+  // A common job at a set price (utils/fixedJobs.js): no bargaining, the first mechanic to take it is booked.
+  fixedJob: { type: String, enum: ['jump_start', 'tyre_change', 'oil_change', 'checkup', 'fitting'] },
+  // Tow requests: where the car goes. Only mechanics with a tow truck see these.
+  tow: {
+    destination: { coordinates: { type: [Number], default: undefined }, address: String },
+    km: Number
+  },
   // Fitting parts bought in this order.
   fitOrder: { type: mongoose.Schema.Types.ObjectId, ref: 'Order' },
   estimatedArrival: Date,
@@ -86,6 +93,7 @@ const serviceRequestSchema = new mongoose.Schema({
     status: { type: String, enum: ['pending', 'paid', 'refunded'], default: 'pending' },
     transactionId: String,
     amount: Number,
+    tip: Number, // on top of amount, and all of it is the mechanic's
     paidAt: Date,
     refundedAt: Date,
     refundReason: String,
@@ -98,6 +106,8 @@ const serviceRequestSchema = new mongoose.Schema({
     mechanicComment: String
   },
   images: [String], // URLs of uploaded images
+  // Taken by the mechanic, so both sides can see what was done.
+  photos: { before: [String], after: [String] },
   notes: String,
   cancellationReason: String,
   isEmergency: {

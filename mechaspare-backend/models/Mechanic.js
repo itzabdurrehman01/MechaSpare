@@ -16,7 +16,7 @@ const mechanicSchema = new mongoose.Schema({
   cnicNumber: { type: String, select: false },
   specialties: [{
     type: String,
-    enum: ['Engine', 'Brakes', 'Electrical', 'Transmission', 'Suspension', 'AC', 'General']
+    enum: ['Engine', 'Brakes', 'Electrical', 'Transmission', 'Suspension', 'AC', 'General', 'Towing'] // Towing = has a tow truck
   }],
   experience: {
     type: Number,
@@ -71,6 +71,12 @@ const mechanicSchema = new mongoose.Schema({
     note: String, // admin's reason when rejected
     uploadedAt: { type: Date, default: Date.now },
     reviewedAt: Date
+  }],
+  // Photos of past work that customers see on the mechanic's profile.
+  portfolio: [{
+    url: { type: String, required: true },
+    caption: { type: String, trim: true, maxlength: 80 },
+    addedAt: { type: Date, default: Date.now }
   }],
   workSummary: { type: String, trim: true, maxlength: 500 }, // a repair they've done, in their words
   documents: {

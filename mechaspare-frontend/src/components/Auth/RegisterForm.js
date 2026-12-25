@@ -16,6 +16,7 @@ const RegisterForm = ({ referralCode, next = '/' }) => {
   const [password, setPassword] = useState('');
   const [phone, setPhone] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState('');
 
   const { register} = useAuth();
   const navigate = useNavigate();
@@ -50,6 +51,7 @@ const RegisterForm = ({ referralCode, next = '/' }) => {
       return;
     }
 
+    setError('');
     setIsLoading(true);
 
     try {
@@ -73,7 +75,7 @@ const RegisterForm = ({ referralCode, next = '/' }) => {
       }
     } catch (err) {
       const errorMessage = err.message || 'Registration failed. Please try again.';
-      showToast(errorMessage, 'error');
+      setError(errorMessage);
     } finally {
       setIsLoading(false);
     }
@@ -81,15 +83,16 @@ const RegisterForm = ({ referralCode, next = '/' }) => {
 
   return (
     <form onSubmit={handleSubmit} className="auth-form">
-      <h2 className="auth-form__title">Create your account</h2>
+      <h1 className="auth-form__title">{t('Create your account')}</h1>
       {applying && (
         <p className="auth-form__note">First create your account. Next you’ll send your details, documents and a work demo for our team to check.</p>
       )}
 
       <InputField label={t('Full name')} autoComplete="name" name="name" value={name} onChange={(e) => setName(e.target.value)} required />
       <InputField label={t('Email')} type="email" autoComplete="email" name="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
-      <InputField label={t('Password')} helperText="At least 6 characters" autoComplete="new-password" name="password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} required />
+      <InputField label={t('Password')} helperText={t('At least 6 characters')} autoComplete="new-password" name="password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} required />
       <InputField label={t('Mobile number')} type="tel" autoComplete="tel" placeholder="03001234567" name="phone" value={phone} onChange={(e) => setPhone(e.target.value)} required />
+      {error && <p className="error-message" role="alert">{t(error)}</p>}
       <Button type="submit" variant="primary" fullWidth disabled={isLoading}>
         {isLoading ? 'Creating account…' : t('Create account')}
       </Button>

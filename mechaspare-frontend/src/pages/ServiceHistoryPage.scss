@@ -71,3 +71,5 @@
   &:hover { border-color: var(--text-primary); text-decoration: none; color: var(--text-primary); }
 }
 
+.hist-item__btn svg { margin-inline-end: 0.35rem; }
+.hist-item__note { flex-basis: 100%; color: var(--text-secondary); font-size: 0.88rem; }

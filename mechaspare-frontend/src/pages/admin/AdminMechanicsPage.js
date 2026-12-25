@@ -1,9 +1,11 @@
 // src/pages/admin/AdminMechanicsPage.js — check new mechanics and approve them.
 import React, { useCallback, useEffect, useState } from 'react';
-import { Check, Mail, MessageCircle, Phone, Star, UserCheck, X } from 'lucide-react';
+import { Check, Mail, MessageCircle, Phone, Star, Trash2, UserCheck, X } from 'lucide-react';
 import { adminService } from '../../services/adminService';
 import { useAdminStore } from '../../stores/adminStore';
 import { useToast } from '../../contexts/ToastContext';
+import api from '../../services/apiService';
+import { resolveAssetUrl } from '../../services/sparePartsService';
 import DocReview from '../../components/Admin/DocReview';
 import PricePlate from '../../components/Cards/PricePlate';
 import { Empty, Failed, Pager, ReasonForm, Skeleton, Tabs, day } from '../../components/Admin/AdminBits';
@@ -45,7 +47,19 @@ const MechanicCard = ({ m, status, onDecided }) => {
   const [busy, setBusy] = useState(false);
   const [rejecting, setRejecting] = useState(false);
   const [showDocs, setShowDocs] = useState(status === 'pending');
+  const [work, setWork] = useState(m.portfolio || []);
   const name = m.user?.name || 'Unknown';
+
+  const removePhoto = async (p) => {
+    if (!window.confirm(`Remove this photo from ${name}’s profile? It can’t be brought back.`)) return;
+    try {
+      await api.delete(`/admin/mechanics/${m._id}/portfolio/${p._id}`);
+      setWork((list) => list.filter((x) => x._id !== p._id));
+      showToast('Photo removed', 'success');
+    } catch (e) {
+      showToast(e.message, 'error');
+    }
+  };
 
   const decide = async (next, reason) => {
     setBusy(true);
@@ -82,6 +96,17 @@ const MechanicCard = ({ m, status, onDecided }) => {
         {status === 'approved' && <div><dt>Jobs done</dt><dd>{m.completedJobs || 0}</dd></div>}
         {status === 'rejected' && m.rejectionReason && <div><dt>Reason</dt><dd>{m.rejectionReason}</dd></div>}
       </dl>
+      {work.length > 0 && (
+        <div className="adm-photos">
+          <span>Past work, seen by customers</span>
+          <div>{work.map((p) => (
+            <figure key={p._id}>
+              <a href={resolveAssetUrl(p.url)} target="_blank" rel="noreferrer"><img src={resolveAssetUrl(p.url)} alt={p.caption || 'Past work'} loading="lazy" /></a>
+              <button type="button" onClick={() => removePhoto(p)} aria-label={`Remove ${p.caption || 'photo'}`}><Trash2 size={14} /></button>
+            </figure>
+          ))}</div>
+        </div>
+      )}
       {showDocs ? <DocReview mechanicId={m._id} /> : <button type="button" className="adm-link" onClick={() => setShowDocs(true)}>See documents</button>}
       {rejecting ? (
         <ReasonForm label={status === 'approved' ? `Why are you removing ${name}? They will see this, and can’t take jobs any more.` : `Why are you rejecting ${name}? They will see this.`} confirm={status === 'approved' ? 'Remove mechanic' : 'Reject mechanic'} busy={busy} onConfirm={(r) => decide('rejected', r)} onCancel={() => setRejecting(false)} />

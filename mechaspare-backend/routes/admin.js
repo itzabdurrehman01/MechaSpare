@@ -13,8 +13,10 @@ const rateLimit = require('express-rate-limit');
 const { Readable } = require('stream');
 const { pipeline } = require('stream/promises');
 const { createBackup, listBackups, offsiteEnabled, BACKUP_KEEP } = require('../utils/backup');
-const { tarFolder } = require('../utils/tar');
+const { backupTar } = require('../utils/backupTar');
 const Settings = require('../models/Settings');
+const storage = require('../services/storage');
+const { stockAdded } = require('../utils/stockAlerts');
 const downloadLimiter = rateLimit({ windowMs: 60 * 60_000, max: 10, standardHeaders: true, legacyHeaders: false, message: { message: 'Too many downloads. Please try again later.' } });
 const push = require('../services/pushService');
 const mailer = require('../services/mailer');
@@ -28,6 +30,17 @@ const router = express.Router();
 
 // All admin routes require admin role
 router.use(verifyToken, authorize('admin'));
+router.use('/export', require('./adminExport'));
+
+// @route   DELETE /api/admin/mechanics/:id/portfolio/:photoId
+// @desc    Take a photo off a mechanic's public profile
+router.delete('/mechanics/:id([0-9a-fA-F]{24})/portfolio/:photoId([0-9a-fA-F]{24})', asyncHandler(async (req, res) => {
+  const before = await Mechanic.findOneAndUpdate({ _id: req.params.id }, { $pull: { portfolio: { _id: req.params.photoId } } }, { returnDocument: 'before' });
+  const photo = before?.portfolio.id(req.params.photoId);
+  if (!photo) return res.status(404).json({ message: 'Photo not found' });
+  await storage.removeUrl(photo.url);
+  return res.json({ message: 'Photo removed' });
+}));
 
 // @route   GET /api/admin/dashboard/stats
 // @desc    Get dashboard statistics
@@ -433,6 +446,7 @@ router.put('/orders/:id/status', [
   }
   if (status === 'cancelled') {
     await Promise.all(order.items.map((i) => SparePart.updateOne({ _id: i.part }, { $inc: { stock: i.quantity } })));
+    stockAdded(order.items.map((i) => i.part));
     require('../middleware/cacheResponse').clearPartsCache();
     await require('../utils/orderExtras').restoreOrderExtras(order);
   }
@@ -451,6 +465,9 @@ router.put('/orders/:id/status', [
     delivered: { title: `Order ${ref} delivered`, body: 'Your parts have arrived. Thanks for shopping with MechaSpare.' },
     cancelled: { title: `Order ${ref} cancelled`, body: 'Your order was cancelled. Contact support if this is unexpected.' }
   }[status];
+  if (status === 'delivered' && order.fitting?.price && !order.fitting.serviceRequest) {
+    orderNote.body = 'Your parts have arrived. Open your orders and tap “Send my mechanic” when you’re ready to have them fitted.';
+  }
   if (orderNote) push.toUser(order.user, { ...orderNote, url: '/history?tab=orders', tag: `order-${order._id}` });
 
   res.json({ message: `Order marked ${status}`, order });
@@ -686,6 +703,7 @@ router.patch('/spare-parts/:id([0-9a-fA-F]{24})', [
   if (req.body.isActive !== undefined) update.isActive = req.body.isActive === true || req.body.isActive === 'true';
   const sparePart = await SparePart.findByIdAndUpdate(req.params.id, { $set: update }, { returnDocument: 'after', runValidators: true });
   if (!sparePart) return res.status(404).json({ message: 'Part not found' });
+  if (sparePart.stock > 0) stockAdded([sparePart._id]);
   require('../middleware/cacheResponse').clearPartsCache();
   return res.json({ sparePart });
 }));
@@ -712,7 +730,7 @@ router.post('/backups/download', downloadLimiter, [body('password').isString().n
   if (!admin || !(await admin.comparePassword(req.body.password))) return res.status(400).json({ message: 'That password is not correct' });
   const b = await createBackup({ reason: 'download' });
   res.set({ 'Content-Type': 'application/x-tar', 'Content-Disposition': `attachment; filename="${b.name}.tar"`, 'Cache-Control': 'no-store', 'Content-Encoding': 'identity' });
-  await pipeline(Readable.from(tarFolder(b.dir)), res);
+  await pipeline(Readable.from(backupTar(b)), res);
   await Settings.updateOne({ key: 'platform' }, { $set: { lastBackupDownloadAt: new Date() } });
   Settings.clearCache();
 }));
@@ -731,7 +749,9 @@ router.post('/backups', asyncHandler(async (req, res) => {
 // Platform settings
 // ---------------------------------------------------------------------------
 const SETTING_RULES = {
-  commissionPercent: [0, 50], shippingFee: [0, 10000], freeShippingOver: [0, 1000000], referralReward: [0, 5000], minCustomerOffer: [0, 100000]
+  commissionPercent: [0, 50], shippingFee: [0, 10000], freeShippingOver: [0, 1000000], referralReward: [0, 5000], minCustomerOffer: [0, 100000],
+  priceJumpStart: [0, 100000], priceTyreChange: [0, 100000], priceOilChange: [0, 100000], priceCheckup: [0, 100000], priceFitting: [0, 100000],
+  towBase: [0, 100000], towPerKm: [0, 5000]
 };
 
 router.get('/settings', asyncHandler(async (req, res) => {

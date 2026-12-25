@@ -9,6 +9,7 @@ const paymentSchema = new mongoose.Schema({
   ref: { type: mongoose.Schema.Types.ObjectId, required: true, index: true }, // ServiceRequest or Order id
   provider: { type: String, enum: ['jazzcash', 'easypaisa', 'card', 'sandbox'], required: true },
   amount: { type: Number, required: true, min: 1 }, // PKR
+  tip: { type: Number, default: 0, min: 0 }, // part of amount; MechaSpare takes no fee on it
   currency: { type: String, default: 'PKR' },
   // Our reference sent to the provider; unique so a callback can't be replayed onto another payment.
   reference: { type: String, required: true, unique: true },

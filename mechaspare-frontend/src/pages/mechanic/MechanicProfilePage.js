@@ -5,6 +5,8 @@ import { CheckCircle, AlertCircle } from 'lucide-react';
 import { mechanicService } from '../../services/mechanicService';
 import { useToast } from '../../contexts/ToastContext';
 import LoadingSpinner from '../../components/UI/LoadingSpinner';
+import SpecialtyPicker from '../../components/Mechanic/SpecialtyPicker';
+import PortfolioManager from '../../components/Mechanic/PortfolioManager';
 import './MechanicFormPages.scss';
 
 const MechanicProfilePage = () => {
@@ -14,7 +16,8 @@ const MechanicProfilePage = () => {
     const [profile, setProfile] = useState({
         name: '',
         licenseNumber: '',
-        specialties: '',
+        specialties: [],
+        portfolio: [],
         experience: 0,
         hourlyRate: 0,
         minPrice: 0,
@@ -29,7 +32,8 @@ const MechanicProfilePage = () => {
                     name: data.user?.name || '',
                     // New mechanics get a placeholder licence until they enter their own.
                     licenseNumber: data.licenseNumber?.startsWith('PENDING-') ? '' : (data.licenseNumber || ''),
-                    specialties: data.specialties?.join(', ') || '',
+                    specialties: data.specialties || [],
+                    portfolio: data.portfolio || [],
                     experience: data.experience || 0,
                     hourlyRate: data.hourlyRate || 0,
                     minPrice: data.minPrice || 0,
@@ -48,11 +52,12 @@ const MechanicProfilePage = () => {
 
     const handleSubmit = async (e) => {
         e.preventDefault();
+        if (!profile.specialties.length) { showToast('Choose at least one thing you do', 'error'); return; }
         setUpdating(true);
         try {
             // Prepare update data
             const updateData = {
-                specialties: profile.specialties.split(',').map(s => s.trim()).filter(s => s),
+                specialties: profile.specialties,
                 experience: Number(profile.experience),
                 hourlyRate: Number(profile.hourlyRate),
                 minPrice: Number(profile.minPrice)
@@ -86,12 +91,7 @@ const MechanicProfilePage = () => {
                             helperText="Checked by our team. Contact support to change it."
                             disabled
                         />
-                        <InputField 
-                            label="Specialties (comma-separated)" 
-                            value={profile.specialties}
-                            onChange={(e) => setProfile({...profile, specialties: e.target.value})}
-                            placeholder="Engine, Brakes, Electrical, Transmission, Suspension, AC, General"
-                        />
+                        <SpecialtyPicker legend="What do you do?" value={profile.specialties} onChange={(specialties) => setProfile({...profile, specialties})} />
                         <InputField 
                             label="Experience (Years)" 
                             type="number"
@@ -118,6 +118,11 @@ const MechanicProfilePage = () => {
                     </form>
                 </div>
                 
+                <div className="widget">
+                    <h3>Photos of your work</h3>
+                    <PortfolioManager initial={profile.portfolio} />
+                </div>
+
                 <div className="widget">
                     <h3>Account Status</h3>
                     <div className="status-indicator">

@@ -23,6 +23,7 @@ const cancelStaleOnlineOrders = async () => {
       { $set: { orderStatus: 'cancelled', paymentStatus: 'failed', notes: `${order.notes ? `${order.notes}\n` : ''}Cancelled: ${order.paymentMethod === 'transfer' ? 'no transfer was sent in time' : 'online payment not completed'}.` } });
     if (res.modifiedCount) {
       await Promise.all(order.items.map((i) => SparePart.updateOne({ _id: i.part }, { $inc: { stock: i.quantity } })));
+      require('./stockAlerts').stockAdded(order.items.map((i) => i.part));
       require('../middleware/cacheResponse').clearPartsCache();
       await require('./orderExtras').restoreOrderExtras(order);
     }

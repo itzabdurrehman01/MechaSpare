@@ -92,6 +92,25 @@ const serveFromDb = async (req, res, next) => {
   } catch (err) { return next(err); }
 };
 
+const KEY = /^(public|private)\/[a-z-]+\/[\w.-]+$/;
+
+const write = async (key, buffer, contentType) => {
+  const isPrivate = key.startsWith('private/');
+  const [, folder, name] = key.split('/');
+  if (driver() === 's3') {
+    const { PutObjectCommand } = require('@aws-sdk/client-s3');
+    await s3Client().send(new PutObjectCommand({ Bucket: s3Bucket(key), Key: key, Body: buffer, ContentType: contentType, CacheControl: isPrivate ? 'private, no-store' : 'public, max-age=604800' }));
+  } else if (driver() === 'mongo') {
+    await new Promise((resolve, reject) => {
+      bucket().openUploadStream(key, { metadata: { contentType } }).on('finish', resolve).on('error', reject).end(buffer);
+    });
+  } else {
+    const dir = path.join(ROOT, isPrivate ? 'private_uploads' : 'uploads', folder);
+    fs.mkdirSync(dir, { recursive: true });
+    await fs.promises.writeFile(path.join(dir, name), buffer);
+  }
+};
+
 /**
  * Save an upload. Returns { key, url } (url only for public files).
  * folder: e.g. 'requests', 'voice', 'documents'
@@ -100,26 +119,14 @@ const save = async ({ buffer, folder, ext, contentType, isPrivate = false, owner
   // Private files carry their owner's id, so nobody can attach someone else's upload.
   const name = `${owner ? `${owner}-` : ''}${Date.now().toString(36)}-${crypto.randomBytes(8).toString('hex')}${ext}`;
   const key = `${isPrivate ? 'private' : 'public'}/${folder}/${name}`;
-  if (driver() === 's3') {
-    const { PutObjectCommand } = require('@aws-sdk/client-s3');
-    await s3Client().send(new PutObjectCommand({ Bucket: s3Bucket(key), Key: key, Body: buffer, ContentType: contentType, CacheControl: isPrivate ? 'private, no-store' : 'public, max-age=604800' }));
-    return { key, url: isPrivate ? undefined : `${(process.env.S3_PUBLIC_URL || '').replace(/\/$/, '')}/${key}` };
-  }
-  if (driver() === 'mongo') {
-    await new Promise((resolve, reject) => {
-      bucket().openUploadStream(key, { metadata: { contentType } }).on('finish', resolve).on('error', reject).end(buffer);
-    });
-    return { key, url: isPrivate ? undefined : `/uploads/${folder}/${name}` };
-  }
-  const dir = path.join(ROOT, isPrivate ? 'private_uploads' : 'uploads', folder);
-  fs.mkdirSync(dir, { recursive: true });
-  await fs.promises.writeFile(path.join(dir, name), buffer);
-  return { key, url: isPrivate ? undefined : `/uploads/${folder}/${name}` };
+  await write(key, buffer, contentType);
+  if (isPrivate) return { key };
+  return { key, url: driver() === 's3' ? `${(process.env.S3_PUBLIC_URL || '').replace(/\/$/, '')}/${key}` : `/uploads/${folder}/${name}` };
 };
 
 /** Read a stored file back (for private files). Returns { stream, contentType } or null. */
 const read = async (key) => {
-  if (!/^(public|private)\/[a-z-]+\/[\w.-]+$/.test(key)) return null;
+  if (!KEY.test(key)) return null;
   const ext = path.extname(key);
   const video = key.startsWith('private/documents/') && VIDEO_MIME[ext];
   const contentType = video || (SIGNATURES.find((s) => s.ext === ext) || {}).mime || 'application/octet-stream';
@@ -143,7 +150,7 @@ const read = async (key) => {
 };
 
 const remove = async (key) => {
-  if (!/^(public|private)\/[a-z-]+\/[\w.-]+$/.test(key || '')) return;
+  if (!KEY.test(key || '')) return;
   if (driver() === 's3') {
     const { DeleteObjectCommand } = require('@aws-sdk/client-s3');
     await s3Client().send(new DeleteObjectCommand({ Bucket: s3Bucket(key), Key: key })).catch(() => {});
@@ -157,12 +164,54 @@ const remove = async (key) => {
   fs.promises.unlink(path.join(ROOT, scope === 'private' ? 'private_uploads' : 'uploads', folder, name)).catch(() => {});
 };
 
-// A public URL we issued ourselves (so clients can't attach arbitrary links).
-const isOurPublicUrl = (url, folder) => {
+// Marks whose public file it is without showing their account id in the address.
+const ownerTag = (userId) => crypto.createHmac('sha256', process.env.JWT_SECRET || 'local').update(String(userId)).digest('hex').slice(0, 12);
+
+// A public URL we issued ourselves (so clients can't attach arbitrary links),
+// and with `owner`, one that this person uploaded.
+const isOurPublicUrl = (url, folder, owner) => {
   if (typeof url !== 'string') return false;
-  if (url.startsWith(`/uploads/${folder}/`) && /^\/uploads\/[a-z-]+\/[\w.-]+$/.test(url)) return true;
   const base = (process.env.S3_PUBLIC_URL || '').replace(/\/$/, '');
-  return !!base && url.startsWith(`${base}/public/${folder}/`);
+  const start = [`/uploads/${folder}/`, base && `${base}/public/${folder}/`].find((s) => s && url.startsWith(s));
+  const name = start && url.slice(start.length);
+  return !!name && /^[\w.-]+$/.test(name) && (!owner || name.startsWith(`${ownerTag(owner)}-`));
 };
 
-module.exports = { save, read, remove, sniff, sniffVideo, isOurPublicUrl, driver, serveFromDb };
+/** Remove a public file by the address customers see. */
+const removeUrl = (url) => remove(`public/${String(url).split('/').slice(-2).join('/')}`);
+
+/** Every stored file that isn't already in the database, as { key, size }. */
+async function* listFiles() {
+  if (driver() === 's3') {
+    const { ListObjectsV2Command } = require('@aws-sdk/client-s3');
+    for (const scope of ['public/', 'private/']) {
+      let next;
+      do {
+        const out = await s3Client().send(new ListObjectsV2Command({ Bucket: s3Bucket(scope), Prefix: scope, ContinuationToken: next }));
+        for (const o of out.Contents || []) if (o.Size > 0 && KEY.test(o.Key)) yield { key: o.Key, size: o.Size };
+        next = out.IsTruncated ? out.NextContinuationToken : undefined;
+      } while (next);
+    }
+    return;
+  }
+  if (driver() !== 'local') return;
+  for (const [scope, dir] of [['public', 'uploads'], ['private', 'private_uploads']]) {
+    const root = path.join(ROOT, dir);
+    if (!fs.existsSync(root)) continue;
+    for (const folder of fs.readdirSync(root, { withFileTypes: true }).filter((e) => e.isDirectory())) {
+      for (const f of fs.readdirSync(path.join(root, folder.name), { withFileTypes: true }).filter((e) => e.isFile())) {
+        const key = `${scope}/${folder.name}/${f.name}`;
+        if (KEY.test(key)) yield { key, size: fs.statSync(path.join(root, folder.name, f.name)).size };
+      }
+    }
+  }
+}
+
+/** Put a file back under the key it had (restoring a backup). */
+const putBack = async (key, buffer) => {
+  if (!KEY.test(key)) throw new Error(`Not a stored file: ${key}`);
+  const contentType = (key.startsWith('private/documents/') && VIDEO_MIME[path.extname(key)]) || SIGNATURES.find((s) => s.ext === path.extname(key))?.mime || 'application/octet-stream';
+  return write(key, buffer, contentType);
+};
+
+module.exports = { ownerTag, listFiles, putBack, removeUrl, save, read, remove, sniff, sniffVideo, isOurPublicUrl, driver, serveFromDb };

@@ -5,7 +5,7 @@ import { adminService } from '../../services/adminService';
 import { useAdminStore } from '../../stores/adminStore';
 import { useToast } from '../../contexts/ToastContext';
 import PricePlate from '../../components/Cards/PricePlate';
-import { Empty, Failed, Pager, Skeleton, Tabs, day } from '../../components/Admin/AdminBits';
+import { Empty, ExportBox, Failed, Pager, Skeleton, Tabs, day } from '../../components/Admin/AdminBits';
 
 const TABS = [['', 'All'], ['pending', 'New'], ['processing', 'Packing'], ['shipped', 'On the way'], ['delivered', 'Delivered'], ['cancelled', 'Cancelled']];
 const STEPS = [['pending', 'New'], ['processing', 'Packing'], ['shipped', 'On the way'], ['delivered', 'Delivered']];
@@ -69,7 +69,7 @@ const OrderCard = ({ order, onChange }) => {
         <li><MapPin size={16} /> {[a.addressLine1, a.addressLine2, a.city].filter(Boolean).join(', ')}</li>
         {a.phone && <li><Phone size={16} /> <a href={`tel:${a.phone}`}>{a.phone}</a></li>}
       </ul>
-      <p className="adm-note">{METHOD[order.paymentMethod] || order.paymentMethod}, {order.paymentStatus === 'pending' ? 'not paid yet' : order.paymentStatus}{order.fitting?.requested ? '. Customer wants it fitted.' : ''}</p>
+      <p className="adm-note">{METHOD[order.paymentMethod] || order.paymentMethod}, {order.paymentStatus === 'pending' ? 'not paid yet' : order.paymentStatus}{order.fitting?.requested ? `. Customer wants it fitted${order.fitting.price ? ` for PKR ${order.fitting.price.toLocaleString('en-US')}` : ''}.` : ''}</p>
       {transferSent && (
         <div className="adm-reason">
           <p>The customer says they sent the money. Transaction ID: <strong dir="ltr">{order.transfer.reference}</strong>. Check your bank or wallet app before you confirm.</p>
@@ -113,6 +113,7 @@ const AdminOrdersPage = () => {
   return (
     <>
       <div className="adm-bar"><Tabs label="Order status" value={status} onChange={(s) => { setStatus(s); setPage(1); }} options={TABS} /></div>
+      <ExportBox what="orders" title="All orders" />
       {error ? <Failed message={error} onRetry={load} /> : !data ? <Skeleton /> : data.orders.length === 0 ? (
         <Empty icon={PackageCheck} title={status ? 'No orders here' : 'No orders yet'}>{status ? 'Choose another status to see more.' : 'When someone buys a part, the order shows up here.'}</Empty>
       ) : <ul className="adm-grid">{data.orders.map((o) => <OrderCard key={o._id} order={o} onChange={change} />)}</ul>}

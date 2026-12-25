@@ -1,6 +1,8 @@
 // src/components/Admin/AdminBits.js — small pieces shared by the admin pages.
 import React, { useState } from 'react';
-import { ChevronLeft, ChevronRight, Search } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Download, Search } from 'lucide-react';
+import { resolveAssetUrl } from '../../services/sparePartsService';
+import { saveFile } from '../../services/saveFile';
 
 export const pkr = (n) => `PKR ${Math.round(Number(n) || 0).toLocaleString('en-US')}`;
 export const day = (v) => (v ? new Date(v).toLocaleDateString('en-PK', { day: 'numeric', month: 'short', year: 'numeric' }) : '');
@@ -32,6 +34,40 @@ export const Pager = ({ page, pages, onPage }) => (pages > 1 ? (
     <button type="button" disabled={page >= pages} onClick={() => onPage(page + 1)}>Older <ChevronRight size={18} /></button>
   </nav>
 ) : null);
+
+/** Small photos that open in full. */
+export const PhotoRow = ({ label, photos }) => (
+  <div className="adm-photos">
+    <span>{label}</span>
+    <div>{photos.map((u) => <a key={u} href={resolveAssetUrl(u)} target="_blank" rel="noreferrer"><img src={resolveAssetUrl(u)} alt={label} loading="lazy" /></a>)}</div>
+  </div>
+);
+
+const isoDay = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
+/** Orders or earnings between two days, as a file for Excel. */
+export const ExportBox = ({ what, title }) => {
+  const now = new Date();
+  const [from, setFrom] = useState(isoDay(new Date(now.getFullYear(), now.getMonth(), 1)));
+  const [to, setTo] = useState(isoDay(now));
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const download = async (e) => {
+    e.preventDefault();
+    setBusy(true);
+    setError('');
+    try { await saveFile(`/admin/export/${what}`, { from, to }, `mechaspare-${what}-${from}-to-${to}.csv`); } catch (err) { setError(err.message); } finally { setBusy(false); }
+  };
+  return (
+    <form className="adm-export" onSubmit={download}>
+      <strong>{title}</strong>
+      <label>From <input type="date" required value={from} max={to} onChange={(e) => setFrom(e.target.value)} /></label>
+      <label>To <input type="date" required value={to} min={from} onChange={(e) => setTo(e.target.value)} /></label>
+      <button type="submit" className="adm-btn" disabled={busy}><Download size={17} /> {busy ? 'Preparing…' : 'Download for Excel'}</button>
+      {error && <p role="alert">{error}</p>}
+    </form>
+  );
+};
 
 export const Empty = ({ icon: Icon, title, children }) => (
   <div className="empty-state adm-empty"><Icon size={40} /><h3>{title}</h3><p>{children}</p></div>

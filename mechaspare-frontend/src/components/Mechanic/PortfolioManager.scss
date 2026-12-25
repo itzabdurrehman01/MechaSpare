@@ -1,0 +1,10 @@
+.portfolio { display: grid; gap: 1rem;
+  p { margin: 0; color: var(--text-secondary); }
+  ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 0.75rem; list-style: none; margin: 0; padding: 0; }
+  li { position: relative; }
+  img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: var(--radius-md); background: var(--bg-tertiary); }
+  li span { display: block; margin-top: 0.3rem; color: var(--text-secondary); font-size: 0.86rem; }
+  li button { position: absolute; top: 6px; right: 6px; display: grid; place-items: center; width: 36px; height: 36px; border: 0; border-radius: 50%; background: rgba(0, 0, 0, 0.65); color: #fff; cursor: pointer; }
+}
+.portfolio__add { display: flex; flex-wrap: wrap; gap: 0.6rem;
+  input[type='text'] { flex: 1 1 14rem; min-width: 0; min-height: 44px; padding: 0 0.8rem; border: 1px solid var(--border-medium); border-radius: var(--radius-md); background: var(--input-bg); color: var(--text-primary); font: inherit; } }

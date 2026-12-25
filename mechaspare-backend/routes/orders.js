@@ -8,6 +8,10 @@ const Cart = require('../models/Cart');
 const Settings = require('../models/Settings');
 const Promo = require('../models/Promo');
 const User = require('../models/User');
+const { requirePhoneVerified } = require('../middleware/requirePhone');
+
+const { fittingPrice } = require('../utils/fixedJobs');
+const { whyNot, startFitting } = require('../utils/fitting');
 
 const router = express.Router();
 const { TRANSFER_WINDOW_MS } = require('../utils/transfers');
@@ -25,6 +29,17 @@ router.post('/', verifyToken, [
   body('items.*.part').isMongoId().withMessage('Invalid part id'),
   body('items.*.quantity').isInt({ min: 1 }).withMessage('Quantity must be >= 1'),
   body('fitting').optional().isBoolean(),
+  // Booking the mechanic together with the parts: which car, where, and the price they saw.
+  body('fittingDetails').optional().isObject(),
+  body('fittingDetails.vehicle.make').if(body('fittingDetails').exists()).isString().trim().isLength({ min: 2, max: 40 }).withMessage('Choose the car’s make'),
+  body('fittingDetails.vehicle.model').if(body('fittingDetails').exists()).isString().trim().isLength({ min: 1, max: 40 }).withMessage('Enter the car’s model'),
+  body('fittingDetails.vehicle.year').if(body('fittingDetails').exists()).isInt({ min: 1970, max: new Date().getFullYear() + 1 }).withMessage('Enter the year the car was made').toInt(),
+  body('fittingDetails.location.coordinates').if(body('fittingDetails').exists()).isArray({ min: 2, max: 2 }).withMessage('Show where the mechanic should come'),
+  body('fittingDetails.location.coordinates.0').if(body('fittingDetails').exists()).isFloat({ min: -90, max: 90 }).toFloat(),
+  body('fittingDetails.location.coordinates.1').if(body('fittingDetails').exists()).isFloat({ min: -180, max: 180 }).toFloat(),
+  body('fittingDetails.location.address').optional().isString().trim().isLength({ max: 200 }),
+  body('fittingDetails.location.city').optional().isString().trim().isLength({ max: 60 }),
+  body('fittingDetails.price').if(body('fittingDetails').exists()).isInt({ min: 1 }).toInt(),
   body('promoCode').optional({ values: 'falsy' }).trim().isLength({ max: 20 }),
   body('useCredit').optional().isBoolean(),
   body('paymentMethod').optional().isIn(['cod', 'transfer', 'jazzcash', 'easypaisa', 'card', 'sandbox']).withMessage('Unknown payment method'),
@@ -49,6 +64,20 @@ router.post('/', verifyToken, [
     if (p.stock < i.quantity) {
       return res.status(400).json({ message: `Only ${p.stock} of ${p.name} left in stock` });
     }
+  }
+
+  let fitting = { requested: req.body.fitting === true };
+  if (req.body.fittingDetails) {
+    const { vehicle, location, price } = req.body.fittingDetails;
+    const now = await fittingPrice(new Set(items.map((i) => String(i.part))).size);
+    if (price !== now) {
+      return res.status(409).json({ message: now ? `Fitting now costs PKR ${now.toLocaleString('en-US')}. Check it and order again.` : 'Fitting can’t be booked with an order right now' });
+    }
+    fitting = {
+      requested: true, price: now,
+      vehicle: { make: vehicle.make, model: vehicle.model, year: vehicle.year },
+      location: { coordinates: location.coordinates, address: location.address, city: location.city || shippingAddress.city }
+    };
   }
 
   // Promo code, checked before any stock is reserved (the checkout preview is only a hint).
@@ -116,7 +145,7 @@ router.post('/', verifyToken, [
     notes,
     paymentMethod,
     ...(paymentMethod === 'transfer' ? { transfer: { dueAt: new Date(Date.now() + TRANSFER_WINDOW_MS) } } : {}),
-    fitting: { requested: req.body.fitting === true },
+    fitting,
     promoCode: promo?.code,
     promoDiscount,
     creditUsed,
@@ -132,7 +161,7 @@ router.post('/', verifyToken, [
 }));
 
 router.get('/', verifyToken, asyncHandler(async (req, res) => {
-  const orders = await Order.find({ user: req.user._id }).sort({ createdAt: -1 });
+  const orders = await Order.find({ user: req.user._id }).populate('fitting.serviceRequest', 'status').sort({ createdAt: -1 });
   res.json({ orders });
 }));
 
@@ -156,6 +185,26 @@ router.post('/:id/transfer', verifyToken, [
   if (!order) return res.status(400).json({ message: 'This order isn’t waiting for a transfer' });
   require('../utils/transfers').tellAdmins(order).catch((err) => console.error(`Transfer notice failed: ${err.message}`));
   return res.json({ order });
+}));
+
+// @route   POST /api/orders/:id/fitting  { scheduleDate? }
+// @desc    The parts are here: send a mechanic to fit them, at the price agreed at checkout
+router.post('/:id/fitting', verifyToken, requirePhoneVerified, [
+  param('id').isMongoId(),
+  body('scheduleDate').optional({ values: 'falsy' }).isISO8601().withMessage('Pick a valid date and time')
+    .custom((v) => {
+      const ahead = new Date(v).getTime() - Date.now();
+      if (ahead < 25 * 60_000) throw new Error('Book at least 30 minutes ahead, or ask for the mechanic now');
+      if (ahead > 14 * 24 * 3600_000) throw new Error('You can book up to 14 days ahead');
+      return true;
+    })
+], validate, asyncHandler(async (req, res) => {
+  const order = await Order.findOne({ _id: req.params.id, user: req.user._id }).populate('fitting.serviceRequest', 'status');
+  if (!order) return res.status(404).json({ message: 'Order not found' });
+  const problem = whyNot(order);
+  if (problem) return res.status(400).json({ message: problem });
+  const { job, notifiedMechanics } = await startFitting(req.app.get('io'), order, req.body.scheduleDate);
+  return res.status(201).json({ serviceRequest: job, notifiedMechanics });
 }));
 
 router.get('/:id', verifyToken, asyncHandler(async (req, res) => {

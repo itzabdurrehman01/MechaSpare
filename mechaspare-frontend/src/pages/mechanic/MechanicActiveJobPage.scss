@@ -120,3 +120,8 @@
 .mjob__rated { color: var(--text-secondary); margin: 0.5rem 0; }
 .mjob__err { color: var(--status-danger, #c0392b); margin: 0; font-weight: 600; }
 
+
+.mjob__photos { display: flex; flex-wrap: wrap; gap: 0.75rem 1.5rem;
+  strong { display: block; margin-bottom: 0.4rem; }
+  .photo-strip img { width: 64px; height: 64px; }
+  p { flex-basis: 100%; margin: 0; color: var(--text-secondary); font-size: 0.88rem; } }

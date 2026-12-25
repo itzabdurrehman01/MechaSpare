@@ -1,64 +1,22 @@
 // src/components/UI/PrivacyBanner.scss
-
-@use '../../assets/styles/variables';
+// Small enough that it never covers a form's button.
 
 .privacy-banner {
   position: fixed;
-  bottom: 1.5rem;
-  left: 1.5rem;
-  right: 1.5rem;
-  z-index: 2000;
-  background: variables.$white-color;
-  border-radius: variables.$border-radius;
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
-  padding: 1.5rem 2rem;
+  bottom: 1rem;
+  left: 1rem;
+  z-index: 1500;
   display: flex;
-  justify-content: space-between;
   align-items: center;
-  gap: 2rem;
-
-  @media (max-width: 900px) {
-    flex-direction: column;
-    text-align: center;
-    gap: 1.5rem;
-    bottom: 1rem;
-    left: 1rem;
-    right: 1rem;
-  }
-}
-
-.privacy-content {
-  h4 {
-    font-size: 1.1rem;
-    font-weight: 600;
-    color: variables.$dark-color;
-    margin-bottom: 0.5rem;
-  }
-  p {
-    margin: 0;
-    font-size: 0.9rem;
-    color: variables.$secondary-color;
-    line-height: 1.6;
-    a {
-      color: variables.$primary-color;
-      font-weight: 500;
-      text-decoration: underline;
-    }
-  }
-}
-
-.privacy-actions {
-  display: flex;
   gap: 1rem;
-  flex-shrink: 0; // Prevents buttons from shrinking
+  max-width: min(460px, calc(100vw - 2rem));
+  padding: 0.75rem 0.9rem;
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-lg);
 
-  @media (max-width: 768px) {
-    width: 100%;
-    .btn {
-      flex-grow: 1;
-    }
-  }
-  @media (max-width: 480px) {
-    flex-direction: column;
-  }
+  p { margin: 0; color: var(--text-secondary); font-size: 0.86rem; line-height: 1.45; }
+  a { color: var(--primary); font-weight: 600; white-space: nowrap; }
+  .btn { flex-shrink: 0; }
 }

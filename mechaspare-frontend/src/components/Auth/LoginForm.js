@@ -17,6 +17,7 @@ const LoginForm = ({ adminOnly = false, next = '/' }) => {
   const [askCode, setAskCode] = useState(false);
   const [code, setCode] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState('');
 
   const { login } = useAuth();
   const navigate = useNavigate();
@@ -36,6 +37,7 @@ const LoginForm = ({ adminOnly = false, next = '/' }) => {
       return;
     }
 
+    setError('');
     setIsLoading(true);
 
     try {
@@ -54,7 +56,7 @@ const LoginForm = ({ adminOnly = false, next = '/' }) => {
     } catch (err) {
       if (err.twoFactorRequired && !askCode) { setAskCode(true); return; }
       setCode('');
-      showToast(err.message || 'Login failed. Please try again.', 'error');
+      setError(err.message || 'Login failed. Please try again.');
     } finally {
       setIsLoading(false);
     }
@@ -62,7 +64,7 @@ const LoginForm = ({ adminOnly = false, next = '/' }) => {
 
   return (
     <form onSubmit={handleSubmit} className="auth-form">
-      <h2 className="auth-form__title">{adminOnly ? 'Admin sign-in' : t('Welcome back')}</h2>
+      <h1 className="auth-form__title">{adminOnly ? 'Admin sign-in' : t('Welcome back')}</h1>
       {adminOnly && <p className="auth-form__note">For MechaSpare staff. Customers and mechanics log in from the main page.</p>}
       <InputField label={t('Email')} type="email" autoComplete="email" name="email" value={email} onChange={(e) => { setEmail(e.target.value); setAskCode(false); }} required />
       <InputField label={t('Password')} type="password" autoComplete="current-password" name="password" value={password} onChange={(e) => setPassword(e.target.value)} required />
@@ -72,6 +74,7 @@ const LoginForm = ({ adminOnly = false, next = '/' }) => {
           <p className="auth-form__note">Lost your phone? Enter one of your backup codes instead.</p>
         </div>
       )}
+      {error && <p className="error-message" role="alert">{t(error)}</p>}
       <Button type="submit" variant="primary" fullWidth disabled={isLoading}>
         {isLoading ? 'Logging in…' : t('Log in')}
       </Button>

@@ -2,9 +2,10 @@
 // "My cars": every mechanic job and parts order, and reminders, per car.
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Car, Wrench, Bell, Trash2, Package, Plus } from 'lucide-react';
+import { Car, Gauge, Wrench, Bell, Trash2, Package, Plus } from 'lucide-react';
 import api from '../services/apiService';
 import { useGarageStore } from '../stores/garageStore';
+import { useT } from '../i18n';
 import { useToast } from '../contexts/ToastContext';
 import { pkr } from '../services/bookingService';
 import Button from '../components/UI/Button';
@@ -20,10 +21,54 @@ const QUICK = [
   { title: 'Token tax', months: 12 },
 ];
 
-const ReminderForm = ({ vehicle, onAdded }) => {
+const km = (n) => `${Number(n).toLocaleString('en-US')} km`;
+const errText = (e, fallback) => e.response?.data?.errors?.[0]?.msg || e.response?.data?.message || e.message || fallback;
+
+// What the meter says. Each new number moves the kilometre reminders to the right day.
+const Mileage = ({ car, onSaved }) => {
+  const t = useT();
+  const { showToast } = useToast();
+  const [value, setValue] = useState('');
+  const save = async (e) => {
+    e.preventDefault();
+    if (!value) return;
+    try {
+      const { data } = await api.put('/garage/mileage', { vehicle: car.vehicle, km: Number(value) });
+      onSaved(car.vehicle, data);
+      setValue('');
+      showToast(t('Saved: {km}', { km: km(data.mileage.km) }), 'success');
+    } catch (err) {
+      showToast(errText(err, 'Could not save it'), 'error');
+    }
+  };
+  return (
+    <form className="garage__mileage" onSubmit={save}>
+      <Gauge size={20} aria-hidden="true" />
+      <p>{car.mileage ? <><strong>{km(car.mileage.km)}</strong> <span>{t('on {date}, about {km} a month', { date: date(car.mileage.at), km: km(car.mileage.perMonth) })}</span></> : <span>{t('How many kilometres has it done? We use it to remind you on time.')}</span>}</p>
+      <input inputMode="numeric" maxLength={7} placeholder={t('Kilometres now')} aria-label={t('Kilometres now')} value={value} onChange={(e) => setValue(e.target.value.replace(/\D/g, ''))} />
+      <Button type="submit" variant="secondary">{t('Save')}</Button>
+    </form>
+  );
+};
+
+const ReminderForm = ({ vehicle, mileage, onAdded }) => {
+  const tr = useT();
+  const [byKm, setByKm] = useState(false);
+  const [dueKm, setDueKm] = useState('');
   const { showToast } = useToast();
   const [title, setTitle] = useState('');
   const [due, setDue] = useState('');
+  const addKm = async (what, at) => {
+    if (!what.trim() || !at) { showToast(tr('Say what, and at how many kilometres'), 'error'); return; }
+    try {
+      const { data } = await api.post('/garage/reminders', { vehicle, title: what.trim(), dueKm: Number(at) });
+      onAdded(data.reminder);
+      setTitle(''); setDueKm('');
+      showToast(tr('We’ll remind you near {km}, around {date}', { km: km(at), date: date(data.reminder.dueDate) }), 'success');
+    } catch (e) {
+      showToast(errText(e, 'Could not add the reminder'), 'error');
+    }
+  };
   const add = async (t = title, d = due) => {
     if (!t.trim() || !d) { showToast('Say what and when', 'error'); return; }
     try {
@@ -38,15 +83,24 @@ const ReminderForm = ({ vehicle, onAdded }) => {
   return (
     <div className="garage__remind">
       <div className="garage__quick">
+        {mileage && <button type="button" className="chip" onClick={() => addKm('Oil change', mileage.km + 5000)}><Plus size={13} /> {tr('Oil change at {km}', { km: km(mileage.km + 5000) })}</button>}
         {QUICK.map((q) => (
           <button type="button" key={q.title} className="chip" onClick={() => add(q.title, inMonths(q.months))}>
             <Plus size={13} /> {q.title} in {q.months} {q.months === 1 ? 'month' : 'months'}
           </button>
         ))}
       </div>
-      <form className="garage__form" onSubmit={(e) => { e.preventDefault(); add(); }}>
+      <form className="garage__form" onSubmit={(e) => { e.preventDefault(); if (byKm) addKm(title, dueKm); else add(); }}>
         <input aria-label="Reminder" placeholder="Or your own, e.g. AC gas" maxLength={80} value={title} onChange={(e) => setTitle(e.target.value)} />
-        <input aria-label="Date" type="date" value={due} min={new Date().toISOString().slice(0, 10)} onChange={(e) => setDue(e.target.value)} />
+        {mileage && (
+          <select aria-label={tr('Remind me by')} value={byKm ? 'km' : 'date'} onChange={(e) => setByKm(e.target.value === 'km')}>
+            <option value="date">{tr('On a date')}</option>
+            <option value="km">{tr('At kilometres')}</option>
+          </select>
+        )}
+        {byKm && mileage
+          ? <input aria-label={tr('Kilometres')} inputMode="numeric" maxLength={7} placeholder={String(mileage.km + 5000)} value={dueKm} onChange={(e) => setDueKm(e.target.value.replace(/\D/g, ''))} />
+          : <input aria-label="Date" type="date" value={due} min={new Date().toISOString().slice(0, 10)} onChange={(e) => setDue(e.target.value)} />}
         <Button type="submit" variant="secondary">Add</Button>
       </form>
     </div>
@@ -76,6 +130,12 @@ const GaragePage = () => {
     setData((d) => ({ ...d, cars: d.cars.map((c) => ({ ...c, reminders: c.reminders.filter((x) => x._id !== r._id) })) }));
     showToast('Reminder removed', 'success');
   };
+  const savedMileage = (vehicle, { mileage, reminders }) => setData((d) => ({
+    ...d,
+    cars: d.cars.some((c) => c.vehicle === vehicle)
+      ? d.cars.map((c) => (c.vehicle === vehicle ? { ...c, mileage, reminders } : c))
+      : [...d.cars, { vehicle, jobs: [], spent: 0, reminders, mileage }],
+  }));
   const addedReminder = (r) => setData((d) => {
     const has = d.cars.some((c) => c.vehicle === r.vehicle);
     const carsNext = has
@@ -109,6 +169,8 @@ const GaragePage = () => {
             <Link className="garage__book" to="/request-service">Book a mechanic</Link>
           </header>
 
+          <Mileage car={c} onSaved={savedMileage} />
+
           <div className="garage__cols">
             <div>
               <h3><Wrench size={16} /> History</h3>
@@ -129,13 +191,13 @@ const GaragePage = () => {
                 <ul className="garage__reminders">
                   {c.reminders.map((r) => (
                     <li key={r._id} className={r.sentAt ? 'is-sent' : ''}>
-                      <div><strong>{r.title}</strong><span>{r.sentAt ? `Sent ${date(r.sentAt)}` : date(r.dueDate)}</span></div>
+                      <div><strong>{r.title}</strong><span>{r.sentAt ? `Sent ${date(r.sentAt)}` : r.dueKm ? `At ${km(r.dueKm)}, around ${date(r.dueDate)}` : date(r.dueDate)}</span></div>
                       <button type="button" onClick={() => removeReminder(r)} aria-label={`Remove ${r.title}`}><Trash2 size={16} /></button>
                     </li>
                   ))}
                 </ul>
               )}
-              <ReminderForm vehicle={c.vehicle} onAdded={addedReminder} />
+              <ReminderForm vehicle={c.vehicle} mileage={c.mileage} onAdded={addedReminder} />
             </div>
           </div>
         </section>

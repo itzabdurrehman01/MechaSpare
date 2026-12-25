@@ -5,7 +5,7 @@ import api from '../../services/apiService';
 import { useToast } from '../../contexts/ToastContext';
 import { useAdminStore } from '../../stores/adminStore';
 import PricePlate from '../../components/Cards/PricePlate';
-import { Empty, Failed, ReasonForm, Skeleton, Tabs, day, pkr } from '../../components/Admin/AdminBits';
+import { Empty, ExportBox, Failed, ReasonForm, Skeleton, Tabs, day, pkr } from '../../components/Admin/AdminBits';
 
 const TABS = [['requested', 'To pay'], ['paid', 'Paid'], ['rejected', 'Turned down']];
 
@@ -85,6 +85,7 @@ const AdminPayoutsPage = () => {
   return (
     <>
       <div className="adm-bar"><Tabs label="Payouts" value={status} onChange={setStatus} options={TABS} /></div>
+      <ExportBox what="earnings" title="All finished jobs, with your fee" />
       {error ? <Failed message={error} onRetry={load} /> : list === null ? <Skeleton /> : list.length === 0 ? (
         <Empty icon={Banknote} title={status === 'requested' ? 'Nobody is waiting for money' : 'Nothing here'}>
           {status === 'requested' ? 'When customers pay online, mechanics ask for their share here. Cash goes straight to the mechanic.' : 'Choose another tab to see more.'}

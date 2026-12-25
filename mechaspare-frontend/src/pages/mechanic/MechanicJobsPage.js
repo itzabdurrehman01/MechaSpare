@@ -6,7 +6,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
-import { MapPin, Clock, Car, Users, Loader2, Navigation, AlertTriangle, Power, Star, Flame } from 'lucide-react';
+import { MapPin, Clock, Car, Users, Loader2, Navigation, AlertTriangle, Power, Star, Flame, Truck } from 'lucide-react';
 import { Circle } from 'react-leaflet';
 import api from '../../services/apiService';
 import LiveMap from '../../components/Map/LiveMap';
@@ -63,7 +63,7 @@ const JobCard = ({ job, selected, onSelect, onOffer, busy }) => {
     >
       <div className="req__top">
         <div>
-          {job.isEmergency && <span className="req__urgent"><AlertTriangle size={13} /> Roadside</span>}
+          {job.tow ? <span className="req__urgent"><Truck size={13} /> Tow</span> : job.isEmergency && <span className="req__urgent"><AlertTriangle size={13} /> Roadside</span>}
           {job.isScheduled && <span className="req__booked">Booked for {new Date(job.scheduleDate).toLocaleString('en-PK', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}</span>}
           <h3 className="req__issue">{job.issue}</h3>
           {job.images?.length > 0 && (
@@ -73,7 +73,7 @@ const JobCard = ({ job, selected, onSelect, onOffer, busy }) => {
           )}
         </div>
         <div className="req__offer">
-          <span>Customer offers</span>
+          <span>{job.fixedJob ? 'Set price' : 'Customer offers'}</span>
           <PricePlate value={job.customerOffer} />
         </div>
       </div>
@@ -81,6 +81,7 @@ const JobCard = ({ job, selected, onSelect, onOffer, busy }) => {
       <ul className="req__facts">
         <li><Car size={14} /> {job.vehicle}</li>
         <li><MapPin size={14} /> {job.location}</li>
+        {job.tow && <li><Truck size={14} /> Take it to {job.tow.address || 'the place on the map'}, about {job.tow.km} km</li>}
         <li><Navigation size={14} /> {job.distance != null ? `${job.distance} km, about ${job.eta} min` : 'Distance unknown'}</li>
         <li><Clock size={14} /> {ago(job.createdAt)}</li>
         {job.customerRating && <li><Star size={14} /> Customer rated {job.customerRating.average} by {job.customerRating.count} {job.customerRating.count === 1 ? 'mechanic' : 'mechanics'}</li>}
@@ -95,9 +96,9 @@ const JobCard = ({ job, selected, onSelect, onOffer, busy }) => {
       ) : (
         <div className="req__actions" onClick={(e) => e.stopPropagation()}>
           <button type="button" className="req__accept" disabled={busy} onClick={() => send(job.customerOffer)}>
-            {busy ? <Loader2 className="spin" size={18} /> : `Accept for ${pkr(job.customerOffer)}`}
+            {busy ? <Loader2 className="spin" size={18} /> : job.fixedJob ? `Take job for ${pkr(job.customerOffer)}` : `Accept for ${pkr(job.customerOffer)}`}
           </button>
-          <div className="req__counter">
+          {job.fixedJob ? <p className="req__set">The first mechanic to take it gets the job.</p> : <div className="req__counter">
             <span>Or offer</span>
             {[100, 200, 400].map((d) => (
               <button type="button" key={d} disabled={busy} onClick={() => send(job.customerOffer + d)}>{pkr(job.customerOffer + d)}</button>
@@ -112,7 +113,7 @@ const JobCard = ({ job, selected, onSelect, onOffer, busy }) => {
               />
               <button type="submit" disabled={busy || Number(custom) < 100}>Send</button>
             </form>
-          </div>
+          </div>}
         </div>
       )}
     </motion.li>
@@ -208,7 +209,7 @@ const MechanicJobsPage = () => {
   });
   useRealtime('offer-accepted', ({ serviceRequestId, price }) => {
     beep();
-    showToast(`Your offer of ${pkr(price)} was accepted. Head to the customer.`, 'success');
+    showToast(`The job is yours for ${pkr(price)}. Head to the customer.`, 'success');
     navigate(`/mechanic/job/${serviceRequestId}`);
   });
 
@@ -226,11 +227,12 @@ const MechanicJobsPage = () => {
     setBusyId(job._id);
     try {
       const res = await bookingService.makeOffer(job._id, amount);
+      if (res.booked) { navigate(`/mechanic/job/${job._id}`); return; }
       upsert({ _id: job._id, myBid: amount, myBidStatus: 'pending' });
       showToast(res.message || 'Offer sent', 'success');
     } catch (e) {
       showToast(e.message, 'error');
-      if (/no longer|not found|declined/i.test(e.message)) drop(job._id);
+      if (/no longer|not found|declined|another mechanic/i.test(e.message)) drop(job._id);
     } finally {
       setBusyId(null);
     }

@@ -1,75 +1,62 @@
 // src/components/Mechanic/MechanicProfileModal.js
-import React from 'react';
-import { MapPin, Clock, Phone, Wrench } from 'lucide-react';
+// A mechanic's work and reviews, for a customer deciding who to choose.
+import React, { useEffect, useState } from 'react';
+import { CheckCircle2, Loader2, Star, Wrench } from 'lucide-react';
 import Modal from '../UI/Modal';
-import StarRating from '../UI/StarRating';
-import Button from '../UI/Button';
+import api from '../../services/apiService';
+import { resolveAssetUrl } from '../../services/sparePartsService';
+import { useT } from '../../i18n';
 import './MechanicProfileModal.scss';
 
-// Shows the mechanic picked on the request map, using the data from their bid / search result.
-const MechanicProfileModal = ({ isOpen, onClose, mechanic }) => {
-    if (!mechanic) return null;
+const MechanicProfileModal = ({ mechanicId, onClose }) => {
+  const t = useT();
+  const [m, setM] = useState(null);
+  const [error, setError] = useState('');
 
-    const rating = Number(mechanic.rating) || 0;
-    const ratingCount = mechanic.ratingCount;
-    const specialties = mechanic.specialties || [];
-    const price = Number(mechanic.finalPrice);
+  useEffect(() => {
+    if (!mechanicId) return undefined;
+    let live = true;
+    setM(null);
+    setError('');
+    api.get(`/mechanics/${mechanicId}/public`).then((r) => live && setM(r.data.mechanic)).catch((e) => live && setError(e.message));
+    return () => { live = false; };
+  }, [mechanicId]);
 
-    return (
-        <Modal isOpen={isOpen} onClose={onClose} title="Mechanic profile">
-            <div className="mechanic-profile">
-                <div className="profile-header">
-                    <h3>{mechanic.name}</h3>
-                    <div className="rating-summary">
-                        {rating > 0 ? (
-                            <>
-                                <StarRating rating={rating} />
-                                <span>{rating.toFixed(1)}{ratingCount ? ` (${ratingCount} reviews)` : ''}</span>
-                            </>
-                        ) : (
-                            <span>New on MechaSpare — no reviews yet</span>
-                        )}
-                    </div>
-                </div>
+  return (
+    <Modal isOpen={!!mechanicId} onClose={onClose} title={m?.name || t('Your mechanic')}>
+      {error ? <p role="alert">{error}</p> : !m ? <p className="mprofile__loading"><Loader2 className="spin" size={22} /> {t('Loading…')}</p> : (
+        <div className="mprofile">
+          <ul className="mprofile__facts">
+            <li><Star size={17} /> {m.rating.count ? `${m.rating.average} (${m.rating.count})` : t('No reviews yet')}</li>
+            <li><CheckCircle2 size={17} /> {t('{n} jobs done', { n: m.completedJobs })}</li>
+            <li><Wrench size={17} /> {t('{n} years of experience', { n: m.experience })}</li>
+          </ul>
+          {m.specialties.length > 0 && <p className="mprofile__skills">{m.specialties.join(', ')}</p>}
 
-                <div className="profile-body">
-                    <ul className="profile-facts">
-                        {mechanic.distance !== undefined && (
-                            <li><MapPin size={16} /> {mechanic.distance} km away</li>
-                        )}
-                        {mechanic.eta !== undefined && (
-                            <li><Clock size={16} /> About {mechanic.eta} min to reach you</li>
-                        )}
-                        {mechanic.experience !== undefined && (
-                            <li><Wrench size={16} /> {mechanic.experience} years of experience</li>
-                        )}
-                        {mechanic.phone && (
-                            <li><Phone size={16} /> <a href={`tel:${mechanic.phone}`}>{mechanic.phone}</a></li>
-                        )}
-                    </ul>
+          <h3>{t('Past work')}</h3>
+          {m.portfolio.length === 0 ? <p className="mprofile__none">{t('No photos yet.')}</p> : (
+            <ul className="mprofile__work">
+              {m.portfolio.map((p) => (
+                <li key={p._id}>
+                  <a href={resolveAssetUrl(p.url)} target="_blank" rel="noreferrer"><img src={resolveAssetUrl(p.url)} alt={p.caption || t('Past work')} loading="lazy" /></a>
+                  {p.caption && <span>{p.caption}</span>}
+                </li>
+              ))}
+            </ul>
+          )}
 
-                    {Number.isFinite(price) && price > 0 && (
-                        <div className="profile-price">
-                            <span>{mechanic.status === 'counter-offer' ? 'Counter-offer' : 'Accepts your offer'}</span>
-                            <strong>PKR {price.toLocaleString()}</strong>
-                        </div>
-                    )}
-
-                    {specialties.length > 0 && (
-                        <>
-                            <h4>Specialties</h4>
-                            <div className="specialties-tags">
-                                {specialties.map(spec => <span key={spec} className="tag">{spec}</span>)}
-                            </div>
-                        </>
-                    )}
-                </div>
-                <div className="profile-footer">
-                    <Button onClick={onClose} fullWidth variant="outline">Close</Button>
-                </div>
-            </div>
-        </Modal>
-    );
+          {m.reviews.length > 0 && (
+            <>
+              <h3>{t('What customers said')}</h3>
+              <ul className="mprofile__reviews">
+                {m.reviews.map((r) => <li key={r._id}><strong>{r.name}</strong><span><Star size={13} /> {r.rating}</span><p>{r.comment}</p></li>)}
+              </ul>
+            </>
+          )}
+        </div>
+      )}
+    </Modal>
+  );
 };
 
 export default MechanicProfileModal;

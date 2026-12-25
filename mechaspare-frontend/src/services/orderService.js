@@ -51,7 +51,13 @@ const sendTransfer = async (orderId, reference) => {
   try { return (await api.post(`/orders/${orderId}/transfer`, { reference })).data.order; } catch (e) { throw failed(e, 'Could not save the transaction ID'); }
 };
 
+/** The parts are here: send the mechanic booked at checkout. */
+const startFitting = async (orderId) => {
+  try { return (await api.post(`/orders/${orderId}/fitting`, {})).data.serviceRequest; } catch (e) { throw e.response ? failed(e, 'Could not send your mechanic') : e; }
+};
+
 export const orderService = {
+  startFitting,
   transferAccounts,
   sendTransfer,
   createOrder,

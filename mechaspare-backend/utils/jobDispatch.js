@@ -9,6 +9,8 @@ const Mechanic = require('../models/Mechanic');
 const ServiceRequest = require('../models/ServiceRequest');
 const { distanceKm } = require('./serviceLifecycle');
 
+// Tow trucks are few, so a tow request goes out further.
+const TOW_RADIUS_KM = 60;
 const DISPATCH_RADIUS_KM = Number(process.env.DISPATCH_RADIUS_KM) || 25;
 const REQUEST_TTL_MS = 2 * 60 * 60 * 1000; // open requests older than this stop showing to mechanics
 const ACTIVE_STATUSES = ['assigned', 'accepted', 'on_the_way', 'arrived', 'in_progress'];
@@ -17,6 +19,13 @@ const ACTIVE_STATUSES = ['assigned', 'accepted', 'on_the_way', 'arrived', 'in_pr
 const etaMinutes = (km) => Math.max(3, Math.round((km / 25) * 60) + 2);
 
 const roundKm = (km) => Math.round(km * 10) / 10;
+
+/** Tows go to people with a tow truck, and someone who only tows isn't sent repairs. */
+const canTake = (mechanic, job) => {
+  const skills = mechanic.specialties || [];
+  if (job.serviceType === 'tow') return skills.includes('Towing');
+  return !(skills.length === 1 && skills[0] === 'Towing');
+};
 
 // Mechanics (profile docs, user populated) who could take a job at `coords`.
 const findNearbyMechanics = async (coords, radiusKm = DISPATCH_RADIUS_KM) => {
@@ -50,6 +59,8 @@ const jobSummary = (job, mechanicCoords) => {
     isEmergency: job.isEmergency,
     vehicle: `${job.vehicle.make} ${job.vehicle.model}${job.vehicle.year ? ` (${job.vehicle.year})` : ''}`,
     details: job.details,
+    fixedJob: job.fixedJob,
+    tow: job.tow?.km ? { address: job.tow.destination?.address || 'Pinned location', km: job.tow.km } : undefined,
     location: job.location.address || 'Pinned location',
     coordinates: job.location.coordinates,
     customerOffer: job.pricing.customerOffer,
@@ -66,15 +77,15 @@ const jobSummary = (job, mechanicCoords) => {
 // Push a new or changed request to every nearby available mechanic.
 const broadcastJob = async (io, job, event = 'new-job') => {
   if (!io) return 0;
-  const mechanics = await findNearbyMechanics(job.location.coordinates);
+  const mechanics = (await findNearbyMechanics(job.location.coordinates, job.serviceType === 'tow' ? TOW_RADIUS_KM : undefined)).filter((m) => canTake(m, job));
   mechanics.forEach((m) => {
     const summary = jobSummary(job, m.user?.location?.coordinates);
     io.to(`mechanic-${m._id}`).emit(event, summary);
     if (event === 'new-job') {
       // Required here, not at the top, to avoid a require cycle through the models.
       require('../services/pushService').toUser(m.user?._id, {
-        title: `New request${summary.distance != null ? ` ${summary.distance} km away` : ' nearby'}`,
-        body: `${summary.issue || 'Help needed'} · ${summary.vehicle} · customer offers PKR ${Number(summary.customerOffer || 0).toLocaleString('en-US')}`,
+        title: `${job.serviceType === 'tow' ? 'Tow needed' : 'New request'}${summary.distance != null ? ` ${summary.distance} km away` : ' nearby'}`,
+        body: `${summary.issue || 'Help needed'} · ${summary.vehicle} · ${job.fixedJob ? 'set price' : 'customer offers'} PKR ${Number(summary.customerOffer || 0).toLocaleString('en-US')}`,
         url: '/mechanic/jobs',
         tag: `new-job-${job._id}`
       });
@@ -132,6 +143,7 @@ module.exports = {
   REQUEST_TTL_MS,
   ACTIVE_STATUSES,
   etaMinutes,
+  canTake,
   findNearbyMechanics,
   jobSummary,
   broadcastJob,

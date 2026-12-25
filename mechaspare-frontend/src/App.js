@@ -1,7 +1,7 @@
 // src/App.js
 
 import React from 'react';
-import { useLocation } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { MotionConfig } from 'framer-motion';
 import AppRoutes from './routes/AppRoutes';
 import AppUpdateBanner from './components/UI/AppUpdateBanner';
@@ -14,11 +14,19 @@ import ScrollToTop from './components/UI/ScrollToTop';
 import ConnectionBanner from './components/UI/ConnectionBanner';
 
 import { useThemeStore } from './stores/themeStore';
+import { isNativeApp, isGuest } from './native';
 
 
 function App() {
   const location = useLocation();
   const { theme } = useThemeStore();
+  const navigate = useNavigate();
+
+  // The phone app opens on Log in / Sign up until someone signs in or chooses to look around.
+  React.useEffect(() => {
+    if (isNativeApp && window.location.pathname === '/' && !localStorage.getItem('token') && !isGuest()) navigate('/auth', { replace: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   React.useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);

@@ -3,7 +3,10 @@
   "framework": "vite",
   "buildCommand": "npm run build",
   "outputDirectory": "build",
-  "rewrites": [{ "source": "/((?!static/|images/).*)", "destination": "/index.html" }],
+  "rewrites": [
+    { "source": "/sitemap-parts.xml", "destination": "https://mechaspare-api.vercel.app/api/sitemap-parts.xml" },
+    { "source": "/((?!static/|images/).*)", "destination": "/index.html" }
+  ],
   "headers": [
     {
       "source": "/(.*)",

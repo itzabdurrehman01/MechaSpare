@@ -4,6 +4,7 @@ const { verifyToken, authorize, optionalAuth } = require('../middleware/auth');
 const { validate, asyncHandler } = require('../middleware/errorHandler');
 const SparePart = require('../models/SparePart');
 const User = require('../models/User');
+const StockAlert = require('../models/StockAlert');
 
 const router = express.Router();
 
@@ -191,6 +192,8 @@ router.put('/:id([0-9a-fA-F]{24})', sparePartValidation, validate, verifyToken, 
     return res.status(404).json({ message: 'Spare part not found' });
   }
 
+  if (sparePart.stock > 0) require('../utils/stockAlerts').stockAdded([sparePart._id]);
+
   res.json({
     message: 'Spare part updated successfully',
     sparePart
@@ -216,6 +219,25 @@ router.delete('/:id([0-9a-fA-F]{24})', verifyToken, authorize('admin'), asyncHan
     message: 'Spare part deactivated successfully',
     sparePart
   });
+}));
+
+// @route   GET/POST/DELETE /api/spare-parts/:id/alert
+// @desc    "Tell me when it's back in stock"
+router.get('/:id([0-9a-fA-F]{24})/alert', verifyToken, asyncHandler(async (req, res) => {
+  res.set('Cache-Control', 'no-store').json({ on: !!(await StockAlert.exists({ user: req.user._id, part: req.params.id })) });
+}));
+router.post('/:id([0-9a-fA-F]{24})/alert', verifyToken, asyncHandler(async (req, res) => {
+  const part = await SparePart.findOne({ _id: req.params.id, isActive: true }).select('stock').lean();
+  if (!part) return res.status(404).json({ message: 'Spare part not found' });
+  if (part.stock > 0) return res.status(400).json({ message: 'It’s back in stock. You can order it now.' });
+  const mine = { user: req.user._id, part: part._id };
+  if (await StockAlert.countDocuments({ user: req.user._id }) >= 50) return res.status(400).json({ message: 'You’re already waiting for 50 parts' });
+  await StockAlert.updateOne(mine, { $setOnInsert: mine }, { upsert: true }).catch((err) => { if (err.code !== 11000) throw err; });
+  return res.status(201).json({ on: true });
+}));
+router.delete('/:id([0-9a-fA-F]{24})/alert', verifyToken, asyncHandler(async (req, res) => {
+  await StockAlert.deleteOne({ user: req.user._id, part: req.params.id });
+  res.json({ on: false });
 }));
 
 // @route   POST /api/spare-parts/:id/reviews
