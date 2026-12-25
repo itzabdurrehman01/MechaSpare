@@ -14,8 +14,28 @@ const MINUTE = 60_000;
 
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));
 
+// Every copy of the server has its own connections, and the free database turns
+// some away when many open at once. So: few of them, opened one at a time, and
+// the indexes are checked by a job instead of at every start.
+const databaseOptions = { maxPoolSize: 5, maxConnecting: 1, maxIdleTimeMS: 60_000, autoIndex: false, autoCreate: false };
+
+/** Try something again a few times before giving up. */
+const retry = async (fn, times = 4) => {
+  for (let n = 1; ; n += 1) {
+    try { return await fn(); } catch (err) {
+      if (n >= times) throw err;
+      await pause(300 * n);
+    }
+  }
+};
+
+const checkIndexes = async () => {
+  for (const model of Object.values(mongoose.models)) await model.createIndexes();
+};
+
 // ---- Background jobs, run when someone uses the site ----
 const JOBS = [
+  { name: 'indexes', every: 24 * 60 * MINUTE, run: checkIndexes },
   { name: 'waiting-emails', every: 5 * MINUTE, run: () => require('../services/mailer').retryWaiting() },
   { name: 'booking-reminders', every: 5 * MINUTE, run: () => require('./scheduledJobs').remindUpcoming() },
   { name: 'unpaid-orders', every: 10 * MINUTE, run: () => require('./staleOrders').cancelStaleOnlineOrders() },
@@ -93,4 +113,4 @@ const shareSockets = async (io) => {
   });
 };
 
-module.exports = { enabled, middleware, socketOptions, shareSockets, runDueJobs };
+module.exports = { enabled, databaseOptions, retry, middleware, socketOptions, shareSockets, runDueJobs };
