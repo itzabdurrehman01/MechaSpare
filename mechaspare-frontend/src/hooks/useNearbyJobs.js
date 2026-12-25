@@ -5,6 +5,7 @@
 // the tab is looked at again, and now and then in case something was missed.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { bookingService } from '../services/bookingService';
+import { untilOf } from '../components/Booking/OfferTimer';
 import { useRealtime } from '../services/realtime';
 
 const same = (a, b) => String(a) === String(b);
@@ -19,7 +20,7 @@ const useNearbyJobs = (online, radius = 25, { onBooked } = {}) => {
 
   const load = useCallback(async () => {
     try {
-      const list = await bookingService.availableJobs(radius);
+      const list = (await bookingService.availableJobs(radius)).map((j) => ({ ...j, until: untilOf(j.myBidSeconds) }));
       setJobs(list);
       setLoadError(null);
       // One we offered on is gone: did we get it while the connection was down?
@@ -62,7 +63,7 @@ const useNearbyJobs = (online, radius = 25, { onBooked } = {}) => {
   useRealtime('connect', () => { if (online) load(); });
   useRealtime('new-job', put);
   useRealtime('job-updated', put);
-  useRealtime('customer-counter', ({ serviceRequestId, price }) => patch(serviceRequestId, { myCounter: price }));
+  useRealtime('customer-counter', ({ serviceRequestId, price, secondsLeft }) => patch(serviceRequestId, { myCounter: price, until: untilOf(secondsLeft) }));
   useRealtime('job-taken', (p) => drop(p.serviceRequestId));
   useRealtime('job-removed', (p) => drop(p?.serviceRequestId || p?._id));
   useRealtime('offer-declined', (p) => drop(p.serviceRequestId));

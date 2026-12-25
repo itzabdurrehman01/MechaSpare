@@ -30,11 +30,15 @@ const {
   shouldWiden,
   radiusOf,
   hasActiveJob,
+  isOver,
+  closeOver,
   ACTIVE_STATUSES
 } = require('../utils/jobDispatch');
 
 const { FIXED_JOBS, priceList } = require('../utils/fixedJobs');
 const areaPrices = require('../services/areaPrices');
+const ChatMessage = require('../models/ChatMessage');
+const { offerEnds, isLive, secondsLeft, withdrawOffers } = require('../utils/offers');
 const rules = require('../utils/jobRules');
 
 const router = express.Router();
@@ -140,6 +144,7 @@ router.post('/request', serviceRequestValidation, validate, verifyToken, authori
       city: location.city || (typeof location.address === 'string' && location.address.includes(',') ? location.address.split(',').pop().trim().slice(0, 60) : undefined),
       province: location.province
     },
+    autoAccept: !fixedJob && req.body.autoAccept === true,
     pricing: { customerOffer, range: range ? { min: range.min, fair: range.fair, max: range.max } : undefined },
     problem: problem || (fixedJob ? undefined : req.body.problem),
     scheduleDate: scheduleDate ? new Date(scheduleDate) : undefined,
@@ -415,6 +420,19 @@ router.get('/:serviceId/status', verifyToken, asyncHandler(async (req, res) => {
   res.json({ serviceRequest: seen });
 }));
 
+// @route   GET /api/services/:serviceId/messages
+// @desc    The chat between the customer and the booked mechanic
+// @access  Private (those two, or an admin)
+router.get('/:serviceId/messages', verifyToken, asyncHandler(async (req, res) => {
+  const job = await ServiceRequest.findById(req.params.serviceId).select('customer mechanic');
+  if (!job) return res.status(404).json({ message: 'Service request not found' });
+  const mechanicId = await findMechanicIdForUser(req.user);
+  const access = getServiceAccess(req.user, job, mechanicId);
+  if (!access.isAdmin && !access.isCustomer && !access.isAssignedMechanic) return res.status(403).json({ message: 'Access denied' });
+  const newest = await ChatMessage.find({ service: job._id }).sort({ createdAt: -1 }).limit(200);
+  res.json({ messages: newest.reverse().map((m) => m.forChat()) });
+}));
+
 // ---------------------------------------------------------------------------
 // Offer-based matching (inDrive style)
 // ---------------------------------------------------------------------------
@@ -433,6 +451,10 @@ router.get('/active', verifyToken, authorize('customer'), asyncHandler(async (re
     customer: req.user._id,
     status: { $in: ['pending', ...ACTIVE_STATUSES] }
   }).sort({ createdAt: -1 });
+  if (serviceRequest && isOver(serviceRequest)) {
+    await closeOver(req.app.get('io'), serviceRequest);
+    return res.json({ serviceRequest: null });
+  }
   res.json({ serviceRequest });
 }));
 
@@ -440,19 +462,23 @@ router.get('/active', verifyToken, authorize('customer'), asyncHandler(async (re
 // @desc    Offers mechanics have made on an open request
 // @access  Private (Customer who owns it)
 router.get('/:serviceId/offers', verifyToken, authorize('customer'), asyncHandler(async (req, res) => {
-  const job = await populateOffers(ServiceRequest.findOne({ _id: req.params.serviceId, customer: req.user._id }));
+  const job = await populateOffers(ServiceRequest.findOne({ _id: req.params.serviceId, customer: req.user._id }).select('+seenBy'));
   if (!job) return res.status(404).json({ message: 'Service request not found' });
 
   const me = await User.findById(req.user._id).select('favoriteMechanics').lean();
   const favs = new Set((me?.favoriteMechanics || []).map(String));
   // Favourite mechanics first, then cheapest, then closest.
+  if (isOver(job)) {
+    await closeOver(req.app.get('io'), job);
+    return res.json({ status: 'cancelled', expired: true, offers: [] });
+  }
   if (shouldWiden(job)) job.searchKm = (await widenSearch(req.app.get('io'), job)).searchKm;
   const offers = markBest(job.bids
-    .filter((b) => b.status === 'pending' && b.mechanic)
+    .filter((b) => isLive(b) && b.mechanic)
     .map((b) => ({ ...formatOffer(b, job), isFavorite: favs.has(String(b.mechanic._id || b.mechanic)) }))
     .sort((a, b) => (b.isFavorite - a.isFavorite) || a.price - b.price || (a.eta ?? 99) - (b.eta ?? 99)));
 
-  res.json({ status: job.status, customerOffer: job.pricing.customerOffer, offers, searchKm: radiusOf(job), widened: !!job.searchKm });
+  res.json({ status: job.status, expired: job.cancellation?.by === 'system', autoAccept: !!job.autoAccept, customerOffer: job.pricing.customerOffer, offers, seen: job.seenBy?.length || 0, searchKm: radiusOf(job), widened: !!job.searchKm });
 }));
 
 // @route   PUT /api/services/:serviceId/offer
@@ -482,6 +508,45 @@ router.put('/:serviceId/offer', [
   res.json({ message: 'Offer updated', customerOffer: job.pricing.customerOffer, notifiedMechanics: notified });
 }));
 
+// @route   PUT /api/services/:serviceId/auto-accept
+// @desc    Book the first mechanic who agrees to the customer's price, or stop doing that
+// @access  Private (Customer who owns it)
+router.put('/:serviceId/auto-accept', [body('on').isBoolean({ strict: true })], validate, verifyToken, authorize('customer'), asyncHandler(async (req, res) => {
+  const job = await ServiceRequest.findOneAndUpdate(
+    { _id: req.params.serviceId, customer: req.user._id, status: 'pending', fixedJob: null }, { $set: { autoAccept: req.body.on } }, { returnDocument: 'after' }
+  );
+  if (!job) return res.status(404).json({ message: 'Open request not found' });
+  res.json({ autoAccept: job.autoAccept });
+}));
+
+// @route   POST /api/services/:serviceId/again
+// @desc    The mechanic cancelled: send the same request out again
+// @access  Private (Customer who owns it)
+router.post('/:serviceId/again', verifyToken, authorize('customer'), requirePhoneVerified, asyncHandler(async (req, res) => {
+  const old = await ServiceRequest.findOne({ _id: req.params.serviceId, customer: req.user._id, status: 'cancelled' });
+  const recent = old?.cancellation?.at && Date.now() - old.cancellation.at < 24 * 3600_000;
+  if (!recent || !['mechanic', 'system'].includes(old.cancellation.by) || old.guaranteeOf || old.fitOrder) return res.status(400).json({ message: 'Make a new request for this one' });
+  const paused = await rules.pauseOf(req.user._id);
+  if (paused) return res.status(403).json({ message: rules.pauseMessage(paused.until, 'customer', paused.reason), pausedUntil: paused.until });
+  const open = await ServiceRequest.exists({ customer: req.user._id, isScheduled: { $ne: true }, status: { $in: ['pending', ...ACTIVE_STATUSES] } });
+  if (open) return res.status(409).json({ message: 'You already have a request open' });
+  if (old.fixedJob) {
+    const listed = (await priceList()).fixedJobs.find((j) => j.id === old.fixedJob);
+    if (listed?.price !== old.pricing.customerOffer) return res.status(400).json({ message: 'Make a new request for this one' });
+  }
+  const { serviceType, vehicle, issue, details, problem, location, images, fixedJob, tow, isEmergency, autoAccept, pricing } = old.toObject();
+  const later = old.isScheduled && old.scheduleDate > Date.now() + 25 * 60_000;
+  const job = await ServiceRequest.create({
+    customer: req.user._id, serviceType, vehicle, issue, details, problem, location, images, fixedJob, tow: tow?.destination?.coordinates ? tow : undefined, isEmergency, autoAccept,
+    pricing: { customerOffer: pricing.customerOffer, range: pricing.range }, isScheduled: later, scheduleDate: later ? old.scheduleDate : undefined,
+    skippedBy: old.mechanic ? [old.mechanic] : undefined // not the one who just cancelled
+  });
+  const io = req.app.get('io');
+  let notified = await broadcastJob(io, job);
+  if (!notified) notified = (await widenSearch(io, job)).notified;
+  res.status(201).json({ serviceRequest: job, notifiedMechanics: notified });
+}));
+
 // @route   POST /api/services/:serviceId/offers/:offerId/accept
 // @desc    Customer accepts a mechanic's offer; the mechanic is booked at that price
 // @access  Private (Customer who owns it)
@@ -490,7 +555,7 @@ router.post('/:serviceId/offers/:offerId/accept', verifyToken, authorize('custom
   if (!job) return res.status(404).json({ message: 'This request is no longer open' });
 
   const bid = job.bids.id(req.params.offerId);
-  if (!bid || bid.status !== 'pending') return res.status(404).json({ message: 'This offer is no longer available' });
+  if (!isLive(bid)) return res.status(404).json({ message: 'This offer is no longer available' });
 
   const mechanic = await Mechanic.findOne({ _id: bid.mechanic, verificationStatus: 'approved', isActive: true });
   if (!mechanic) return res.status(409).json({ message: 'This mechanic is no longer available' });
@@ -509,6 +574,7 @@ router.post('/:serviceId/offers/:offerId/accept', verifyToken, authorize('custom
   await job.save();
 
   const io = req.app.get('io');
+  await withdrawOffers(io, mechanic._id, job._id); // they're busy now
   if (io) {
     io.to(`mechanic-${mechanic._id}`).emit('offer-accepted', { serviceRequestId: job._id, price: bid.price });
     notifyBidders(io, job, 'job-taken', {}, mechanic._id);
@@ -533,7 +599,7 @@ router.put('/:serviceId/offers/:offerId/counter', [
   const job = await ServiceRequest.findOne({ _id: req.params.serviceId, customer: req.user._id, status: 'pending' });
   if (!job) return res.status(404).json({ message: 'This request is no longer open' });
   const bid = job.bids.id(req.params.offerId);
-  if (!bid || bid.status !== 'pending') return res.status(404).json({ message: 'This offer is no longer available' });
+  if (!isLive(bid)) return res.status(404).json({ message: 'This offer is no longer available' });
 
   const amount = Math.round(Number(req.body.amount));
   if (amount >= bid.price) return res.status(400).json({ message: 'Your price must be lower than theirs. To take their price, press Accept.' });
@@ -545,19 +611,19 @@ router.put('/:serviceId/offers/:offerId/counter', [
   // Only if the mechanic hasn't changed their price in the meantime.
   const saved = await ServiceRequest.updateOne(
     { _id: job._id, status: 'pending', bids: { $elemMatch: { _id: bid._id, status: 'pending', price: bid.price } } },
-    { $set: { 'bids.$.counter': amount } }
+    { $set: { 'bids.$.counter': amount, 'bids.$.expiresAt': offerEnds(job) } } // time for the mechanic to answer
   );
   if (!saved.matchedCount) return res.status(409).json({ message: 'This offer just changed. Look at the new price first.' });
 
   const io = req.app.get('io');
-  if (io) io.to(`mechanic-${bid.mechanic}`).emit('customer-counter', { serviceRequestId: job._id, price: amount, myBid: bid.price });
+  if (io) io.to(`mechanic-${bid.mechanic}`).emit('customer-counter', { serviceRequestId: job._id, price: amount, myBid: bid.price, secondsLeft: secondsLeft({ expiresAt: offerEnds(job) }) });
   push.toMechanic(bid.mechanic, {
     title: say('The customer offers you {price}', { price: pkr(amount) }),
     body: say('You asked for {price}. Take it to get the job, or send another price.', { price: pkr(bid.price) }),
     url: '/mechanic/jobs',
     tag: `new-job-${job._id}`
   });
-  return res.json({ message: 'Your price was sent to the mechanic', counter: amount });
+  return res.json({ message: 'Your price was sent to the mechanic', counter: amount, secondsLeft: secondsLeft({ expiresAt: offerEnds(job) }) });
 }));
 
 // @route   POST /api/services/:serviceId/offers/:offerId/decline

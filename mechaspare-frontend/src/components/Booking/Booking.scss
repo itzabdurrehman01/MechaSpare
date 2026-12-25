@@ -65,3 +65,35 @@
   figcaption { margin-bottom: 0.35rem; color: var(--text-secondary); font-size: 0.88rem; font-weight: 600; } }
 .req__set { margin: 0; color: var(--text-secondary); font-size: 0.92rem; }
 .trip-mech .offer__see { display: block; margin-top: 0.2rem; text-align: start; white-space: nowrap; }
+
+.offer-timer { display: inline-flex; align-items: center; gap: 0.3rem; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--text-secondary); &.is-short { color: var(--status-danger, #c0392b); } }
+
+.cancel-job {
+  display: grid;
+  gap: 1rem;
+  p { margin: 0; white-space: pre-line; line-height: 1.5; }
+  fieldset { display: grid; gap: 0.5rem; margin: 0; padding: 0; border: 0; }
+  label { display: flex; align-items: center; gap: 0.7rem; min-height: 46px; padding: 0.4rem 0.85rem; border: 1px solid var(--border-medium); border-radius: var(--radius-md); cursor: pointer; &:has(input:checked) { border-color: var(--text-primary); background: var(--bg-secondary); } }
+  input { width: 18px; height: 18px; flex-shrink: 0; accent-color: var(--safety); }
+}
+.cancel-job__buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  button { flex: 1; min-height: 48px; border-radius: var(--radius-md); font: inherit; font-weight: 700; cursor: pointer; &:disabled { opacity: 0.5; cursor: not-allowed; } }
+}
+.cancel-job__keep { border: 1px solid var(--border-medium); background: transparent; color: var(--text-primary); }
+.cancel-job__go { border: 0; background: #b3261e; color: #ffffff; }
+
+.auto-accept {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  padding: 0.85rem 1rem;
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  input { width: 20px; height: 20px; flex-shrink: 0; margin: 0.15rem 0 0; accent-color: var(--safety); }
+  strong { display: block; line-height: 1.4; }
+  small { display: block; margin-top: 0.15rem; font-size: 0.88rem; line-height: 1.45; color: var(--text-secondary); }
+}

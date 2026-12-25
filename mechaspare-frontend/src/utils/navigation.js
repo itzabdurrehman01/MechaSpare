@@ -65,9 +65,9 @@ const DO = {
   'sharp right': ['Turn sharp right', 'Turn sharp right onto {road}'],
   uturn: ['Make a U-turn', 'Make a U-turn'],
 };
-export const turnText = (t, turn) => {
-  if (!turn) return t('Follow the line to the customer');
-  if (turn.kind === 'arrive') return t('You reach the customer');
+export const turnText = (t, turn, dropOff = false) => {
+  if (!turn) return dropOff ? t('Follow the line to the drop-off') : t('Follow the line to the customer');
+  if (turn.kind === 'arrive') return dropOff ? t('You reach the drop-off') : t('You reach the customer');
   if (turn.kind === 'roundabout') return turn.exit ? t('At the roundabout, take exit {n}', { n: turn.exit }) : t('Go through the roundabout');
   const [plain, onto] = DO[turn.kind] || ['Go straight on', 'Go straight on'];
   return turn.road ? t(onto, { road: turn.road }) : t(plain);

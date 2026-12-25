@@ -23,10 +23,10 @@ const CounterOffer = ({ job, offer, onSent }) => {
   const send = async (amount) => {
     setBusy(true);
     try {
-      await bookingService.counterOffer(job._id, offer._id, amount);
+      const { secondsLeft } = await bookingService.counterOffer(job._id, offer._id, amount);
       setOpen(false);
       setCustom('');
-      onSent(amount);
+      onSent(amount, secondsLeft);
     } catch (e) {
       showToast(e.message, 'error');
     } finally {

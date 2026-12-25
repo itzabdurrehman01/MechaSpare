@@ -266,3 +266,6 @@
 
 .req__answer { margin: 0; font-weight: 600; line-height: 1.5; }
 .req__other { padding: 0.5rem; border: 0; background: none; color: var(--primary); font: inherit; font-weight: 600; cursor: pointer; &:hover { text-decoration: underline; } }
+.req__first { display: flex; align-items: center; gap: 0.45rem; margin: 0; font-weight: 600; line-height: 1.45; svg { flex-shrink: 0; color: var(--status-success); } }
+.req__skip { display: block; margin: 0.4rem auto 0; min-height: 40px; padding: 0 1rem; border: 0; background: none; color: var(--text-secondary); font: inherit; font-weight: 600; cursor: pointer; &:hover { color: var(--text-primary); text-decoration: underline; } }
+.req__waiting { flex-wrap: wrap; }

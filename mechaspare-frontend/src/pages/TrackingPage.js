@@ -3,7 +3,7 @@
 // status, call / chat, cancel, then pay and rate when the job is done.
 
 import React, { useEffect, useMemo, useState } from 'react';
-import { Navigate, useParams, Link } from 'react-router-dom';
+import { Navigate, useNavigate, useParams, Link } from 'react-router-dom';
 import { MessageCircle, Star, MapPin, Car, Loader2, CheckCircle2, Wrench, Heart, CalendarClock, Share2, Flag } from 'lucide-react';
 import api from '../services/apiService';
 import { customerService } from '../services/customerService';
@@ -13,7 +13,8 @@ import MechanicProfileModal from '../components/Mechanic/MechanicProfileModal';
 import JobPhotos from '../components/Booking/JobPhotos';
 import JobCall from '../components/Booking/JobCall';
 import Emergency from '../components/Booking/Emergency';
-import { ExtraCosts, Guarantee, StartCode, cancelQuestion } from '../components/Booking/JobRules';
+import CancelJob from '../components/Booking/CancelJob';
+import { ExtraCosts, Guarantee, StartCode } from '../components/Booking/JobRules';
 import { useT } from '../i18n';
 import { resolveAssetUrl } from '../services/sparePartsService';
 import '../components/Booking/Booking.scss';
@@ -42,6 +43,7 @@ const SHEET_PADDING = () => (window.innerWidth > 860 ? { topLeft: [470, 80], bot
 
 const TrackingPage = () => {
   const { serviceId } = useParams();
+  const navigate = useNavigate();
   const { user } = useAuth();
   const { showToast } = useToast();
   const t = useT();
@@ -52,6 +54,8 @@ const TrackingPage = () => {
   const [rateOpen, setRateOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [cancelling, setCancelling] = useState(false);
+  const [cancelOpen, setCancelOpen] = useState(false);
+  const [sending, setSending] = useState(false);
   const [isFav, setIsFav] = useState(null);
 
   const mech = job?.mechanic;
@@ -103,43 +107,57 @@ const TrackingPage = () => {
   }, [job, mechanicPos, status, firstName]);
   const fit = useMemo(() => markers.map((m) => m.position), [markers]);
 
+  // The mechanic pulled out: the same request goes out again, without filling it in twice.
+  const canSendAgain = status === 'cancelled' && job?.cancellation?.by === 'mechanic' && !job.guaranteeOf && !job.fitOrder
+    && Date.now() - new Date(job.cancellation.at) < 24 * 3600_000 && user?.role === 'customer';
   const eta = route?.durationMin;
   const headline = (() => {
     switch (status) {
       case 'assigned':
-      case 'accepted': return `${firstName} accepted your request`;
-      case 'on_the_way': return eta ? `${firstName} arrives in ${eta} min` : `${firstName} is on the way`;
-      case 'arrived': return `${firstName} has arrived`;
-      case 'in_progress': return 'Work in progress';
-      case 'completed': return isPaid && !free ? 'Job done and paid' : 'Job done';
-      case 'cancelled': return 'This request was cancelled';
-      case 'pending': return 'Still waiting for offers';
-      default: return 'Loading…';
+      case 'accepted': return t('{name} accepted your request', { name: firstName });
+      case 'on_the_way': return eta ? t('{name} arrives in {min} min', { name: firstName, min: eta }) : t('{name} is on the way', { name: firstName });
+      case 'arrived': return t('{name} has arrived', { name: firstName });
+      case 'in_progress': return t('Work in progress');
+      case 'completed': return t(isPaid && !free ? 'Job done and paid' : 'Job done');
+      case 'cancelled': return t('This request was cancelled');
+      case 'pending': return t('Still waiting for offers');
+      default: return t('Loading…');
     }
   })();
   const subline = (() => {
     switch (status) {
-      case 'accepted': return 'They’re getting ready to leave. You’ll see them move on the map.';
-      case 'on_the_way': return route ? `${route.distanceKm} km away by road.` : 'Live location appears once they start driving.';
-      case 'arrived': return 'Meet them at your car.';
-      case 'in_progress': return 'They’ll mark the job done when it’s fixed.';
-      case 'completed': return free ? t('This repair was free.') : isPaid ? (isRated ? 'Thanks for rating your mechanic.' : 'How did it go?') : `Pay ${pkr(price)} to finish.`;
-      case 'cancelled': return ['open', 'confirmed'].includes(job.fakeReport?.status) ? t('{name} waited at the pin but couldn’t find you. If you were there, contact us from the Help page.', { name: firstName }) : '';
+      case 'accepted': return t('They’re getting ready to leave. You’ll see them move on the map.');
+      case 'on_the_way': return route ? t('{km} km away by road.', { km: route.distanceKm }) : t('Live location appears once they start driving.');
+      case 'arrived': return t('Meet them at your car.');
+      case 'in_progress': return t('They’ll mark the job done when it’s fixed.');
+      case 'completed': return free ? t('This repair was free.') : isPaid ? t(isRated ? 'Thanks for rating your mechanic.' : 'How did it go?') : t('Pay {price} to finish.', { price: pkr(price) });
+      case 'cancelled': return ['open', 'confirmed'].includes(job.fakeReport?.status) ? t('{name} waited at the pin but couldn’t find you. If you were there, contact us from the Help page.', { name: firstName }) : canSendAgain ? t('{name} can’t come. Send your request again and other mechanics nearby will see it straight away.', { name: firstName }) : '';
       default: return '';
     }
   })();
 
-  const cancel = async () => {
-    if (!window.confirm(cancelQuestion(t, job, { name: firstName }))) return;
+  const cancel = async (reason) => {
     setCancelling(true);
     try {
-      const { warning } = await bookingService.cancel(serviceId, 'Cancelled by customer');
+      const { warning } = await bookingService.cancel(serviceId, reason);
+      setCancelOpen(false);
       showToast(warning ? t('Job cancelled. {warning}', { warning }) : 'Job cancelled.', 'info');
       refresh();
     } catch (e) {
       showToast(e.message, 'error');
     } finally {
       setCancelling(false);
+    }
+  };
+
+  const sendAgain = async () => {
+    setSending(true);
+    try {
+      await bookingService.again(serviceId);
+      navigate('/request-service');
+    } catch (e) {
+      showToast(e.message, 'error');
+      setSending(false);
     }
   };
 
@@ -255,11 +273,14 @@ const TrackingPage = () => {
             </button>
           )}
           {status === 'completed' && user?.role === 'customer' && <Guarantee job={job} name={firstName} onDone={refresh} />}
+          {canSendAgain && (
+            <button type="button" className="book__cta" onClick={sendAgain} disabled={sending}>{sending ? <Loader2 className="spin" size={20} /> : t('Find another mechanic for {price}', { price: pkr(job.pricing.customerOffer) })}</button>
+          )}
           {['completed', 'cancelled'].includes(status) && (
             <div className="trip-after">
               <Link
                 to="/request-service"
-                className={`book__raise-btn trip-after__btn${status === 'completed' && !(isPaid && (isRated || job.guaranteeOf)) ? ' is-secondary' : ''}`}
+                className={`book__raise-btn trip-after__btn${(status === 'completed' && !(isPaid && (isRated || job.guaranteeOf))) || canSendAgain ? ' is-secondary' : ''}`}
               >
                 {t('Book another mechanic')}
               </Link>
@@ -277,7 +298,7 @@ const TrackingPage = () => {
           )}
 
           {canCancel && (
-            <button type="button" className="trip-cancel" onClick={cancel} disabled={cancelling}>
+            <button type="button" className="trip-cancel" onClick={() => setCancelOpen(true)} disabled={cancelling}>
               {cancelling ? t('Cancelling…') : t('Cancel job')}
             </button>
           )}
@@ -291,9 +312,10 @@ const TrackingPage = () => {
         otherName={firstName}
         open={chatOpen}
         onClose={() => setChatOpen(false)}
-        onUnread={() => setUnread((n) => n + 1)}
+        onUnread={setUnread}
       />
 
+      <CancelJob job={job} name={firstName} open={cancelOpen} onClose={() => setCancelOpen(false)} onCancel={cancel} />
       <MechanicProfileModal mechanicId={profileOpen ? mechId : null} onClose={() => setProfileOpen(false)} />
       <PaymentModal
         isOpen={payOpen}

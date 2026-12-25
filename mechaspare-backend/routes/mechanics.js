@@ -16,6 +16,7 @@ const areaPrices = require('../services/areaPrices');
 const rules = require('../utils/jobRules');
 const { sendCsv, readPeriod, pkDate } = require('../utils/csv');
 const { REQUEST_TTL_MS, ACTIVE_STATUSES, jobSummary, formatOffer, hasActiveJob, canTake, broadcastJob } = require('../utils/jobDispatch');
+const { offerEnds, isLive, secondsLeft, withdrawOffers, book } = require('../utils/offers');
 // Customers and mechanics reach each other through in-app calls and chat, so
 // their phone numbers aren't shared (MASK_PHONE_NUMBERS=false to share them).
 const PHONE = process.env.MASK_PHONE_NUMBERS === 'false' ? ' phone' : '';
@@ -146,6 +147,7 @@ router.put('/availability', [
   if (!mechanic) {
     return res.status(404).json({ message: 'Mechanic profile not found' });
   }
+  if (isAvailable === false) await withdrawOffers(req.app.get('io'), mechanic._id);
 
   res.json({
     message: 'Availability updated successfully',
@@ -184,6 +186,8 @@ router.put('/bank-details', [
   });
 }));
 
+const ALMOST_THERE_KM = 1;
+
 // @route   GET /api/mechanics/available-jobs
 // @desc    Get available (pending) jobs nearby
 // @access  Private (Mechanic only)
@@ -203,8 +207,9 @@ router.get('/available-jobs', verifyToken, authorize('mechanic'), asyncHandler(a
       { createdAt: { $gte: new Date(Date.now() - REQUEST_TTL_MS) } },
       { isScheduled: true, scheduleDate: { $gte: new Date() } }
     ],
-    location: roughlyNear(mechanic.user.location.coordinates, Math.max(Number(maxDistance), 100))
-  }).populate('customer', 'name customerRating');
+    location: roughlyNear(mechanic.user.location.coordinates, Math.max(Number(maxDistance), 100)),
+    skippedBy: { $ne: mechanic._id }
+  }).sort({ createdAt: -1 }).populate('customer', 'name customerRating');
 
   // Calculate distance for each job
   const here = mechanic.user.location.coordinates;
@@ -221,14 +226,46 @@ router.get('/available-jobs', verifyToken, authorize('mechanic'), asyncHandler(a
         customerName: job.customer?.name,
         customerRating: job.customer?.customerRating?.count ? { average: Math.round(job.customer.customerRating.average * 10) / 10, count: job.customer.customerRating.count } : null,
         myBid: myBid ? myBid.price : null,
-        myCounter: myBid?.counter || null,
-        myBidStatus: myBid ? myBid.status : null
+        myCounter: isLive(myBid) ? myBid.counter || null : null,
+        // 'expired': nobody answered in time, so they can offer again.
+        myBidStatus: !myBid ? null : myBid.status === 'pending' && !isLive(myBid) ? 'expired' : myBid.status,
+        myBidSeconds: isLive(myBid) ? secondsLeft(myBid) : null
       };
     })
     // A customer who declined this mechanic's offer doesn't see them again on that job.
     .filter((job) => job.myBidStatus !== 'rejected');
 
   res.json({ jobs: jobsWithDistance });
+}));
+
+// @route   POST /api/mechanics/jobs/:jobId/seen
+// @desc    This mechanic has the request on their screen, so the customer knows someone is looking
+// @access  Private (Mechanic only)
+router.post('/jobs/:jobId/seen', verifyToken, authorize('mechanic'), asyncHandler(async (req, res) => {
+  const mechanic = await Mechanic.findOne({ user: req.user._id, verificationStatus: 'approved', isActive: true }).select('_id');
+  if (!mechanic) return res.json({ counted: false });
+  const job = await ServiceRequest.findOneAndUpdate(
+    { _id: req.params.jobId, status: 'pending', seenBy: { $ne: mechanic._id } }, { $addToSet: { seenBy: mechanic._id } }, { returnDocument: 'after' }
+  ).select('+seenBy customer');
+  const io = req.app.get('io');
+  if (job && io) io.to(`user-${job.customer}`).emit('request-seen', { serviceRequestId: job._id, seen: job.seenBy.length });
+  res.json({ counted: !!job });
+}));
+
+// @route   POST /api/mechanics/jobs/:jobId/skip
+// @desc    Don't show this request to me again; an offer on it is taken back. No penalty.
+// @access  Private (Mechanic only)
+router.post('/jobs/:jobId/skip', verifyToken, authorize('mechanic'), asyncHandler(async (req, res) => {
+  const mechanic = await Mechanic.findOne({ user: req.user._id }).select('_id');
+  if (!mechanic) return res.status(404).json({ message: 'Mechanic profile not found' });
+  const job = await ServiceRequest.findOneAndUpdate({ _id: req.params.jobId, status: 'pending' }, { $addToSet: { skippedBy: mechanic._id } }).select('customer');
+  if (job) {
+    const mine = { _id: job._id, status: 'pending', bids: { $elemMatch: { mechanic: mechanic._id, status: 'pending' } } };
+    const { modifiedCount } = await ServiceRequest.updateOne(mine, { $set: { 'bids.$.status': 'withdrawn' } });
+    const io = req.app.get('io');
+    if (io && modifiedCount) io.to(`user-${job.customer}`).emit('offer-withdrawn', { serviceRequestId: job._id, mechanicId: mechanic._id });
+  }
+  res.json({ message: 'Request skipped' });
 }));
 
 // @route   POST /api/mechanics/jobs/:jobId/bid
@@ -271,72 +308,47 @@ router.post('/jobs/:jobId/bid', [
     return res.status(403).json({ message: job.serviceType === 'tow' ? 'Only mechanics with a tow truck can take this. Add Towing to your profile if you have one.' : 'Your profile only lists towing. Add what you repair to take this job.' });
   }
 
-  // A set price: the first mechanic to take it is booked straight away.
-  if (job.fixedJob) {
-    const price = job.pricing.customerOffer;
-    if (Number(amount) !== price) return res.status(400).json({ message: `This job has a set price of ${pkr(price)}` });
-    const taken = await ServiceRequest.findOneAndUpdate(
-      { _id: job._id, status: 'pending' },
-      { $set: { status: 'accepted', mechanic: mechanic._id, 'pricing.mechanicPrice': price, 'pricing.finalPrice': price },
-        $push: { bids: { mechanic: mechanic._id, price, status: 'accepted', createdAt: new Date() } } },
-      { returnDocument: 'after' }
-    );
-    if (!taken) return res.status(409).json({ message: 'Another mechanic just took this job' });
-    const live = req.app.get('io');
-    if (live) {
-      const payload = { serviceRequestId: job._id, status: 'accepted', timestamp: new Date() };
-      live.to(`user-${job.customer}`).emit('service-status-updated', payload);
-      live.to(`service-${job._id}`).emit('service-status-updated', payload);
-      live.to(`mechanic-${mechanic._id}`).emit('offer-accepted', { serviceRequestId: job._id, price });
-      broadcastJob(live, taken, 'job-removed').catch(() => {});
-    }
+  const bookNow = async (price, tooLate, only) => {
+    const taken = await book(req.app.get('io'), job, mechanic._id, price, only);
+    if (!taken) return res.status(409).json({ message: tooLate });
     push.toUser(job.customer, {
       title: say('Your mechanic is booked'), body: say('{name} took the job for {price}. Watch them come to you on the map.', { name: firstName(req.user.name, 'Your mechanic'), price: pkr(price) }),
       url: `/track/${job._id}`, tag: `offers-${job._id}`
     });
     return res.json({ message: 'The job is yours', booked: true, job: taken });
+  };
+
+  // A set price: the first mechanic to take it is booked straight away.
+  if (job.fixedJob) {
+    const price = job.pricing.customerOffer;
+    if (Number(amount) !== price) return res.status(400).json({ message: `This job has a set price of ${pkr(price)}` });
+    return bookNow(price, 'Another mechanic just took this job');
   }
 
-  // Taking the price the customer sent to this mechanic: both agree, so it's booked.
   const mine = job.bids.find((b) => String(b.mechanic) === String(mechanic._id));
-  if (mine?.status === 'pending' && mine.counter && Number(amount) === mine.counter) {
-    const agreed = mine.counter;
-    const taken = await ServiceRequest.findOneAndUpdate(
-      { _id: job._id, status: 'pending', bids: { $elemMatch: { _id: mine._id, status: 'pending', counter: agreed } } },
-      { $set: { status: 'accepted', mechanic: mechanic._id, 'pricing.mechanicPrice': agreed, 'pricing.finalPrice': agreed,
-        'bids.$[me].status': 'accepted', 'bids.$[me].price': agreed, 'bids.$[others].status': 'rejected' } },
-      { arrayFilters: [{ 'me._id': mine._id }, { 'others._id': { $ne: mine._id } }], returnDocument: 'after' }
-    );
-    if (!taken) return res.status(409).json({ message: 'This request is no longer open' });
-    const live = req.app.get('io');
-    if (live) {
-      const payload = { serviceRequestId: job._id, status: 'accepted', timestamp: new Date() };
-      live.to(`user-${job.customer}`).to(`service-${job._id}`).emit('service-status-updated', payload);
-      live.to(`mechanic-${mechanic._id}`).emit('offer-accepted', { serviceRequestId: job._id, price: agreed });
-      broadcastJob(live, taken, 'job-removed').catch(() => {});
-    }
-    push.toUser(job.customer, {
-      title: say('Your mechanic is booked'), body: say('{name} took the job for {price}. Watch them come to you on the map.', { name: firstName(req.user.name, 'Your mechanic'), price: pkr(agreed) }),
-      url: `/track/${job._id}`, tag: `offers-${job._id}`
-    });
-    return res.json({ message: 'The job is yours', booked: true, job: taken });
+  if (mine?.status === 'rejected') return res.status(409).json({ message: 'The customer declined your offer on this job' });
+  // Taking the price the customer sent to this mechanic: both agree, so it's booked.
+  if (isLive(mine) && mine.counter && Number(amount) === mine.counter) {
+    return bookNow(mine.counter, 'This request is no longer open', { bids: { $elemMatch: { _id: mine._id, status: 'pending', counter: mine.counter } } });
+  }
+  // The customer asked for whoever agrees to their price first.
+  if (job.autoAccept && Number(amount) === job.pricing.customerOffer) {
+    return bookNow(job.pricing.customerOffer, 'Another mechanic just took this job', { autoAccept: true, 'pricing.customerOffer': job.pricing.customerOffer });
   }
 
   // Every other offer waits for the customer to choose (they may get several).
   const price = Math.round(Number(amount));
   const refused = price === job.pricing.customerOffer ? null : areaPrices.outside(job.pricing.range, price);
   if (refused) return res.status(400).json({ message: refused });
-  const existing = job.bids.find((b) => String(b.mechanic) === String(mechanic._id));
-  if (existing && existing.status === 'rejected') {
-    return res.status(409).json({ message: 'The customer declined your offer on this job' });
-  }
-  if (existing) {
+  if (mine) {
+    const existing = mine;
+    existing.expiresAt = offerEnds(job);
     existing.price = price;
     existing.counter = undefined; // a new price answers the customer's
     existing.status = 'pending';
     existing.createdAt = new Date();
   } else {
-    job.bids.push({ mechanic: mechanic._id, price, status: 'pending', createdAt: new Date() });
+    job.bids.push({ mechanic: mechanic._id, price, status: 'pending', createdAt: new Date(), expiresAt: offerEnds(job) });
   }
   await job.save();
 
@@ -660,17 +672,35 @@ router.put('/location', [
   const active = mechanic && await ServiceRequest.findOne({
     mechanic: mechanic._id,
     status: { $in: ACTIVE_STATUSES }
-  }).select('_id');
+  }).select('_id status customer location nearAt');
   const io = req.app.get('io');
   if (io && active) {
-    io.to(`service-${active._id}`).emit('location-updated', {
+    // Only the customer: the job's room can also hold mechanics whose offer wasn't chosen.
+    io.to(`user-${active.customer}`).emit('location-updated', {
+      serviceId: active._id,
       mechanicId: mechanic._id,
       location: { lat: coords[0], lng: coords[1] },
       timestamp: new Date()
     });
   }
 
-  res.json({ message: 'Location updated' });
+  const driving = active?.status === 'on_the_way';
+  const km = driving ? distanceKm(coords, active.location.coordinates) : null;
+  if (driving && !active.nearAt && km <= ALMOST_THERE_KM) {
+    // Two positions can arrive together; only one sends the alert.
+    const first = await ServiceRequest.updateOne({ _id: active._id, status: 'on_the_way', nearAt: null }, { $set: { nearAt: new Date() } });
+    if (first.modifiedCount) {
+      push.toUser(active.customer, {
+        title: say('{name} is almost there', { name: firstName(req.user.name, 'Your mechanic') }),
+        body: say('Less than 1 km away. Please wait next to your car.'),
+        url: `/track/${active._id}`,
+        tag: `job-${active._id}`
+      });
+    }
+  }
+
+  // The app stops sharing by itself once this is false.
+  res.json({ message: 'Location updated', driving });
 }));
 
 // @route   GET /api/mechanics/active-job

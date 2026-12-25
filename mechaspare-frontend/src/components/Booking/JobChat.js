@@ -1,10 +1,11 @@
 // src/components/Booking/JobChat.js
 // Live chat between the customer and the mechanic on one job (Socket.io).
-// Messages are kept for the browser session so a refresh doesn't wipe them.
+// The server keeps the messages, so nothing is lost while the other person's app is closed.
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Send, X, Mic, Square, Trash2, Loader2 } from 'lucide-react';
+import { bookingService } from '../../services/bookingService';
 import { customerService } from '../../services/customerService';
 import { resolveAssetUrl } from '../../services/sparePartsService';
 import { emit, useRealtime } from '../../services/realtime';
@@ -71,10 +72,8 @@ const useVoiceRecorder = (onDone) => {
 
 const JobChat = ({ serviceId, selfId, role, otherName, open, onClose, onUnread }) => {
   const t = useT();
-  const key = `mechaspare-chat-${serviceId}`;
-  const [messages, setMessages] = useState(() => {
-    try { return JSON.parse(sessionStorage.getItem(key)) || []; } catch { return []; }
-  });
+  const [messages, setMessages] = useState([]);
+  const readKey = `mechaspare-chat-read-${serviceId}`;
   const [text, setText] = useState('');
   const [voiceError, setVoiceError] = useState('');
   const listRef = useRef(null);
@@ -87,13 +86,26 @@ const JobChat = ({ serviceId, selfId, role, otherName, open, onClose, onUnread }
     }
   });
 
-  useEffect(() => { sessionStorage.setItem(key, JSON.stringify(messages.slice(-100))); }, [key, messages]);
+  const isMine = useCallback((m) => String(m.senderId) === String(selfId), [selfId]);
+  const load = useCallback(async () => {
+    const list = await bookingService.messages(serviceId).catch(() => null);
+    if (list) setMessages((now) => [...list, ...now.filter((m) => !list.some((x) => x._id === m._id))].sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp)));
+  }, [serviceId]);
+  useEffect(() => { load(); }, [load]);
+  useRealtime('connect', load); // whatever came while the connection was down
+
+  // What this person has already looked at, kept on this device.
+  const last = messages[messages.length - 1]?.timestamp;
+  useEffect(() => {
+    if (open && last) localStorage.setItem(readKey, new Date(last).toISOString());
+    const read = new Date(localStorage.getItem(readKey) || 0);
+    if (onUnread) onUnread(open ? 0 : messages.filter((m) => !isMine(m) && new Date(m.timestamp) > read).length);
+  }, [open, last, messages, isMine, readKey]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (open && listRef.current) listRef.current.scrollTop = listRef.current.scrollHeight; }, [open, messages]);
 
   useRealtime('new-message', (m) => {
-    if (!m) return;
-    setMessages((list) => [...list, m]);
-    if (!open && String(m.senderId) !== String(selfId) && onUnread) onUnread();
+    if (!m || String(m.serviceId) !== String(serviceId)) return;
+    setMessages((list) => (list.some((x) => x._id === m._id) ? list : [...list, m]));
   });
 
   const send = (body) => {
@@ -121,10 +133,10 @@ const JobChat = ({ serviceId, selfId, role, otherName, open, onClose, onUnread }
           </header>
           <div className="job-chat__list" ref={listRef}>
             {messages.length === 0 && <p className="job-chat__empty">{t('Messages you send here go straight to {name}.', { name: otherName })}</p>}
-            {messages.map((m, i) => {
-              const mine = String(m.senderId) === String(selfId);
+            {messages.map((m) => {
+              const mine = isMine(m);
               return (
-                <div key={`${m.timestamp}-${i}`} className={`job-chat__msg ${mine ? 'is-mine' : ''}`}>
+                <div key={m._id} className={`job-chat__msg ${mine ? 'is-mine' : ''}`}>
                   {m.voice ? (
                     <audio className="job-chat__voice" controls preload="none" src={resolveAssetUrl(m.voice.url)} aria-label={t('Voice message, {n} seconds', { n: m.voice.duration })} />
                   ) : <span>{m.message}</span>}

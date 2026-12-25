@@ -1,12 +1,13 @@
 // src/components/Booking/JobCard.js
 // One request as a mechanic sees it: take the customer's price or send another.
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
-import { MapPin, Clock, Car, Users, Loader2, Navigation, AlertTriangle, Star, Truck, UserCheck } from 'lucide-react';
-import { pkr } from '../../services/bookingService';
+import { MapPin, Clock, Car, Users, Loader2, Navigation, AlertTriangle, Star, Truck, UserCheck, Zap } from 'lucide-react';
+import { bookingService, pkr } from '../../services/bookingService';
 import { resolveAssetUrl } from '../../services/sparePartsService';
 import { useT } from '../../i18n';
 import { issueText } from '../../i18n/issue';
+import OfferTimer from './OfferTimer';
 import PricePlate from '../Cards/PricePlate';
 import './Booking.scss';
 import '../../pages/mechanic/MechanicJobsPage.scss';
@@ -18,12 +19,20 @@ const ago = (date, t) => {
   return t('{n} h ago', { n: Math.round(s / 3600) });
 };
 
-const JobCard = ({ job, selected, onSelect = () => {}, onOffer, busy }) => {
+const told = new Set(); // requests the customer already knows this mechanic has seen
+
+const JobCard = ({ job, selected, onSelect = () => {}, onOffer, onSkip, onExpire, busy }) => {
   const t = useT();
   const [custom, setCustom] = useState('');
   const [editing, setEditing] = useState(false);
   const waiting = job.myBidStatus === 'pending';
   const counter = waiting && job.myCounter; // the customer's own price for this mechanic
+
+  useEffect(() => {
+    if (told.has(job._id)) return;
+    told.add(job._id);
+    bookingService.markSeen(job._id).catch(() => told.delete(job._id));
+  }, [job._id]);
 
   const send = (amount) => { onOffer(job, amount); setEditing(false); setCustom(''); };
 
@@ -72,9 +81,12 @@ const JobCard = ({ job, selected, onSelect = () => {}, onOffer, busy }) => {
         {job.offersCount > 0 && <li><Users size={14} /> {t(job.offersCount === 1 ? '{n} offer so far' : '{n} offers so far', { n: job.offersCount })}</li>}
       </ul>
 
+      {job.autoAccept && !waiting && <p className="req__first"><Zap size={16} aria-hidden="true" /> {t('The first to accept this price gets the job straight away.')}</p>}
+      {job.myBidStatus === 'expired' && <p className="req__answer">{t('Your offer of {price} ran out without an answer. You can offer again.', { price: pkr(job.myBid) })}</p>}
+
       {counter && !editing ? (
         <div className="req__actions" onClick={(e) => e.stopPropagation()}>
-          <p className="req__answer">{t('You asked for {mine}. The customer offers you {price}.', { mine: pkr(job.myBid), price: pkr(counter) })}</p>
+          <p className="req__answer">{t('You asked for {mine}. The customer offers you {price}.', { mine: pkr(job.myBid), price: pkr(counter) })} <OfferTimer until={job.until} onEnd={() => onExpire?.(job)} /></p>
           <button type="button" className="req__accept" disabled={busy} onClick={() => send(counter)}>
             {busy ? <Loader2 className="spin" size={18} /> : t('Take it for {price}', { price: pkr(counter) })}
           </button>
@@ -83,6 +95,7 @@ const JobCard = ({ job, selected, onSelect = () => {}, onOffer, busy }) => {
       ) : waiting && !editing ? (
         <div className="req__waiting" onClick={(e) => e.stopPropagation()}>
           <span><Loader2 className="spin" size={15} /> {t('You offered {price}. Waiting for the customer.', { price: pkr(job.myBid) })}</span>
+          <OfferTimer until={job.until} onEnd={() => onExpire?.(job)} />
           {job.customerOffer !== job.myBid && <button type="button" disabled={busy} onClick={() => send(job.customerOffer)}>{t('Take {price}', { price: pkr(job.customerOffer) })}</button>}
           <button type="button" onClick={() => setEditing(true)}>{t('Change')}</button>
         </div>
@@ -110,6 +123,7 @@ const JobCard = ({ job, selected, onSelect = () => {}, onOffer, busy }) => {
           </div>}
         </div>
       )}
+      {onSkip && <button type="button" className="req__skip" onClick={(e) => { e.stopPropagation(); onSkip(job); }}>{waiting ? t('Take back my offer') : t('Skip this request')}</button>}
     </motion.li>
   );
 };

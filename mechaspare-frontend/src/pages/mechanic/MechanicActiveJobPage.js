@@ -22,8 +22,10 @@ import './MechanicActiveJobPage.scss';
 import api from '../../services/apiService';
 import PhotoPicker from '../../components/Booking/PhotoPicker';
 import JobCall from '../../components/Booking/JobCall';
-import { AskExtra, NobodyHere, cancelQuestion } from '../../components/Booking/JobRules';
+import CancelJob from '../../components/Booking/CancelJob';
+import { AskExtra, NobodyHere } from '../../components/Booking/JobRules';
 import Emergency from '../../components/Booking/Emergency';
+import { shareWithScreenOff, stopSharing } from '../../native';
 import { useT } from '../../i18n';
 import { issueText } from '../../i18n/issue';
 
@@ -106,6 +108,7 @@ const MechanicActiveJobPage = () => {
   const { showToast } = useToast();
   const { job, error, refresh } = useLiveJob(jobId, { trackMechanic: false });
   const [busy, setBusy] = useState(false);
+  const [cancelOpen, setCancelOpen] = useState(false);
   const [code, setCode] = useState('');
   const t = useT();
   const [chatOpen, setChatOpen] = useState(false);
@@ -122,12 +125,20 @@ const MechanicActiveJobPage = () => {
     }).catch(() => {});
   }, []);
   // Share position often while driving, rarely otherwise.
-  const { position, denied, live: hasGps } = useMechanicLocation(live, status === 'on_the_way'
+  const towing = status === 'in_progress' && !!job?.tow?.destination; // with the car on the truck
+  const { position, denied, live: hasGps } = useMechanicLocation(live, status === 'on_the_way' || towing
     ? { minSeconds: 5, minMetres: 25, fallback: savedPos }
     : { minSeconds: 30, minMetres: 80, fallback: savedPos });
 
   const target = job?.location?.coordinates;
   const driving = ['accepted', 'assigned', 'on_the_way'].includes(status);
+
+  // In the Android app, sharing goes on while the screen is off or another app is open.
+  const shareNow = status === 'on_the_way' && hasGps;
+  React.useEffect(() => {
+    if (shareNow) shareWithScreenOff({ title: t('MechaSpare is sharing your location'), text: t('Your customer can see you coming. It stops when you arrive.') });
+    else if (status && status !== 'on_the_way') stopSharing();
+  }, [shareNow, status]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const agreed = job?.pricing?.finalPrice ?? job?.pricing?.customerOffer ?? 0;
   const customerName = job?.customer?.name || 'Customer';
@@ -161,10 +172,10 @@ const MechanicActiveJobPage = () => {
     }
   };
 
-  const cancel = async () => {
-    if (!window.confirm(cancelQuestion(t, job, { mechanic: true }))) return;
+  const cancel = async (reason) => {
     try {
-      const { warning } = await bookingService.cancel(jobId, 'Cancelled by mechanic');
+      const { warning } = await bookingService.cancel(jobId, reason);
+      setCancelOpen(false);
       if (warning) showToast(warning, 'info');
       refresh();
     } catch (e) {
@@ -188,9 +199,9 @@ const MechanicActiveJobPage = () => {
 
   return (
     <div className="mjob">
-      <div className={`mjob__map ${driving ? 'is-driving' : ''}`}>
-        {driving
-          ? <NavigationMap position={position} target={target} live={hasGps} markers={others} />
+      <div className={`mjob__map ${driving || towing ? 'is-driving' : ''}`}>
+        {driving || towing
+          ? <NavigationMap key={towing ? 'tow' : 'go'} position={position} target={towing ? job.tow.destination.coordinates : target} live={hasGps} markers={others} dropOff={towing} />
           : <LiveMap center={target} centerKey={0} markers={markers} fit={fit} />}
       </div>
 
@@ -260,10 +271,11 @@ const MechanicActiveJobPage = () => {
         {status === 'arrived' && !job.guaranteeOf && <NobodyHere job={job} name={firstName} onDone={refresh} />}
         {live && <div className="mjob__sos"><Emergency job={job} /></div>}
         {['assigned', 'accepted', 'on_the_way', 'arrived'].includes(status) && (
-          <button type="button" className="trip-cancel" onClick={cancel}>{t('Cancel job')}</button>
+          <button type="button" className="trip-cancel" onClick={() => setCancelOpen(true)}>{t('Cancel job')}</button>
         )}
       </section>
 
+      <CancelJob job={job} name={firstName} mechanic open={cancelOpen} onClose={() => setCancelOpen(false)} onCancel={cancel} />
       <JobChat
         serviceId={jobId}
         selfId={user?.id || user?._id}
@@ -271,7 +283,7 @@ const MechanicActiveJobPage = () => {
         otherName={firstName}
         open={chatOpen}
         onClose={() => setChatOpen(false)}
-        onUnread={() => setUnread((n) => n + 1)}
+        onUnread={setUnread}
       />
     </div>
   );

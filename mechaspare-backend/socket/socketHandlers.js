@@ -2,6 +2,7 @@ const jwt = require('jsonwebtoken');
 const User = require('../models/User');
 const Mechanic = require('../models/Mechanic');
 const ServiceRequest = require('../models/ServiceRequest');
+const ChatMessage = require('../models/ChatMessage');
 const { say, firstName } = require('../utils/messages');
 const { isStale } = require('../middleware/auth');
 
@@ -51,18 +52,19 @@ const canAccessService = (user, service) => {
   return (service.bids || []).some((bid) => sameId(bid.mechanic, user.mechanicId));
 };
 
-// Push the message to the other person, unless they have this job open right now.
-const notifyChatRecipient = async (io, serviceId, sender, text) => {
+// The two people who can chat on a job: not the other mechanics who made an offer.
+const chatPartners = async (serviceId, user) => {
   const service = await ServiceRequest.findById(serviceId).select('customer mechanic').lean();
-  if (!service) return;
-  const fromCustomer = sameId(service.customer, sender.id);
-  let recipientUserId = null;
-  if (fromCustomer && service.mechanic) {
-    const m = await Mechanic.findById(service.mechanic).select('user').lean();
-    recipientUserId = m?.user;
-  } else if (!fromCustomer) {
-    recipientUserId = service.customer;
-  }
+  if (!service?.mechanic) return null;
+  const isCustomer = sameId(service.customer, user.id);
+  if (!isCustomer && !(user.mechanicId && sameId(service.mechanic, user.mechanicId))) return null;
+  return { service, isCustomer };
+};
+
+// Push the message to the other person, unless they have this job open right now.
+const notifyChatRecipient = async (io, { service, isCustomer: fromCustomer }, sender, text) => {
+  const serviceId = String(service._id);
+  const recipientUserId = fromCustomer ? (await Mechanic.findById(service.mechanic).select('user').lean())?.user : service.customer;
   if (!recipientUserId) return;
 
   // If another copy of the server doesn't answer in time, notify anyway.
@@ -75,7 +77,7 @@ const notifyChatRecipient = async (io, serviceId, sender, text) => {
   push.toUser(recipientUserId, {
     title: say('Message from {name}', { name: firstName(senderDoc?.name, fromCustomer ? 'your customer' : 'your mechanic') }),
     body: text.length > 140 ? `${text.slice(0, 137)}…` : text,
-    url: fromCustomer ? '/mechanic/jobs' : `/track/${serviceId}`,
+    url: fromCustomer ? `/mechanic/job/${serviceId}` : `/track/${serviceId}`,
     tag: `chat-${serviceId}`
   });
 };
@@ -168,7 +170,7 @@ const registerSocketHandlers = (io, logger) => {
       });
     });
 
-    socket.on('chat-message', (data) => {
+    socket.on('chat-message', async (data) => {
       // At most 20 messages per 10 seconds per connection.
       const now = Date.now();
       socket.data.chatTimes = (socket.data.chatTimes || []).filter((t) => now - t < 10000);
@@ -183,15 +185,21 @@ const registerSocketHandlers = (io, logger) => {
       if (!inService(serviceId) || (!message && !voiceOk)) {
         return socket.emit('socket-error', { event: 'chat-message', message: 'Forbidden' });
       }
-      const text = message ? String(message).slice(0, 2000) : '';
-      io.to(`service-${serviceId}`).emit('new-message', {
-        senderId: user.id,
-        senderType: user.role,
-        message: text,
-        ...(voiceOk ? { voice: { url: voice.url, duration: Math.round(Number(voice.duration)) } } : {}),
-        timestamp: new Date()
-      });
-      notifyChatRecipient(io, serviceId, user, text || `🎤 Voice message (${Math.round(Number(voice.duration))}s)`).catch(() => {});
+      try {
+        const partners = await chatPartners(serviceId, user);
+        if (!partners) return socket.emit('socket-error', { event: 'chat-message', message: 'Forbidden' });
+        const text = message ? String(message).slice(0, 2000) : '';
+        const saved = await ChatMessage.create({
+          service: serviceId, sender: user.id, senderType: user.role, message: text,
+          ...(voiceOk ? { voice: { url: voice.url, duration: Math.round(Number(voice.duration)) } } : {})
+        });
+        io.to(`user-${partners.service.customer}`).to(`mechanic-${partners.service.mechanic}`).emit('new-message', saved.forChat());
+        notifyChatRecipient(io, partners, user, text || `🎤 Voice message (${Math.round(Number(voice.duration))}s)`).catch(() => {});
+      } catch (error) {
+        logger.error(`Chat message not saved: ${error.message}`);
+        socket.emit('socket-error', { event: 'chat-message', message: 'Could not send your message' });
+      }
+      return undefined;
     });
 
     // ---- In-app voice calls (WebRTC). The server only passes messages between

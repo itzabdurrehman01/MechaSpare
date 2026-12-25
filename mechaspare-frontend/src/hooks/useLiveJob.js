@@ -54,7 +54,7 @@ const useLiveJob = (serviceId, { trackMechanic = true } = {}) => {
     if (p && String(p.serviceId) === String(serviceId)) refresh();
   });
   useRealtime('location-updated', (p) => {
-    if (!trackMechanic || !p?.location) return;
+    if (!trackMechanic || !p?.location || (p.serviceId && String(p.serviceId) !== String(serviceId))) return;
     const { lat, lng } = p.location;
     if (Number.isFinite(lat) && Number.isFinite(lng)) setMechanicPos([lat, lng]);
   });

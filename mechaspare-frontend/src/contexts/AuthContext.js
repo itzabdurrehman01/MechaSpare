@@ -1,5 +1,6 @@
 // src/contexts/AuthContext.js
 
+import { stopSharing } from '../native';
 import React, { createContext, useState, useEffect } from 'react';
 import { authService } from '../services/authService';
 import { syncLanguage } from '../services/accountService';
@@ -107,6 +108,7 @@ export const AuthProvider = ({ children }) => {
     const token = localStorage.getItem('token');
     import('../services/notifications').then((n) => n.forgetThisDevice(token)).catch(() => {});
     authService.logout(token);
+    stopSharing();
     setUser(null);
     localStorage.removeItem('token');
     localStorage.removeItem('user');

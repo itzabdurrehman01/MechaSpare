@@ -48,7 +48,7 @@ describe('Prices going back and forth', () => {
   test('the mechanic sees the customer’s answer at once, and taking it books them', async () => {
     await bid('zain', 3000); await bid('bilal', 2900);
     expect((await counter('zain', 2500)).status).toBe(200);
-    expect(events('customer-counter')).toEqual([{ rooms: [`mechanic-${mech.zain._id}`], event: 'customer-counter', body: { serviceRequestId: job._id, price: 2500, myBid: 3000 } }]);
+    expect(events('customer-counter')).toEqual([{ rooms: [`mechanic-${mech.zain._id}`], event: 'customer-counter', body: { serviceRequestId: job._id, price: 2500, myBid: 3000, secondsLeft: 300 } }]);
     const mine = (await call('get', '/mechanics/available-jobs', 'zain')).body.jobs[0];
     expect(mine).toMatchObject({ myBid: 3000, myCounter: 2500 });
     expect((await call('get', '/mechanics/available-jobs', 'bilal')).body.jobs[0].myCounter).toBeNull(); // only theirs

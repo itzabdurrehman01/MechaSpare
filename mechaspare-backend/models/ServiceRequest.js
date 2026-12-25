@@ -65,9 +65,17 @@ const serviceRequestSchema = new mongoose.Schema({
     mechanic: { type: mongoose.Schema.Types.ObjectId, ref: 'Mechanic' },
     price: Number,
     counter: Number, // the customer's answer to this price; the mechanic can take it straight away
-    status: { type: String, enum: ['pending', 'accepted', 'rejected'], default: 'pending' },
-    createdAt: { type: Date, default: Date.now }
+    // rejected: the customer said no. withdrawn: the mechanic skipped it, went offline or got another job.
+    status: { type: String, enum: ['pending', 'accepted', 'rejected', 'withdrawn'], default: 'pending' },
+    createdAt: { type: Date, default: Date.now },
+    expiresAt: Date // a pending offer counts only until then (utils/offers.js)
   }],
+  // Book the first mechanic who agrees to the customer's price, without asking again.
+  autoAccept: { type: Boolean, default: false },
+  // Mechanics who don't want this one.
+  skippedBy: { type: [mongoose.Schema.Types.ObjectId], select: false, default: undefined },
+  // Mechanics who have had this request on their screen; the customer sees how many.
+  seenBy: { type: [mongoose.Schema.Types.ObjectId], select: false, default: undefined },
   scheduleDate: {
     type: Date,
     default: Date.now
@@ -103,7 +111,7 @@ const serviceRequestSchema = new mongoose.Schema({
     answeredAt: Date
   }],
   // Late = the other side was already counting on it.
-  cancellation: { by: { type: String, enum: ['customer', 'mechanic', 'admin'] }, at: Date, late: Boolean },
+  cancellation: { by: { type: String, enum: ['customer', 'mechanic', 'admin', 'system'] }, at: Date, late: Boolean },
   // The mechanic waited at the car and nobody was there. An admin decides if it was fake.
   fakeReport: { status: { type: String, enum: ['open', 'confirmed', 'dismissed'] }, at: Date, note: { type: String, maxlength: 300 } },
   // How far mechanics are asked, once it's further than usual (utils/jobDispatch.js).
@@ -123,6 +131,7 @@ const serviceRequestSchema = new mongoose.Schema({
   // This job is that free repair, for the job named here.
   guaranteeOf: { type: mongoose.Schema.Types.ObjectId, ref: 'ServiceRequest' },
   leftAt: Date, // when the mechanic set off
+  nearAt: Date, // when the customer was told they're almost there
   estimatedArrival: Date,
   actualArrival: Date,
   completionTime: Date,

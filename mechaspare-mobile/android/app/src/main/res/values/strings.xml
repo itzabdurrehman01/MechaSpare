@@ -4,4 +4,5 @@
     <string name="title_activity_main">MechaSpare</string>
     <string name="package_name">com.mechaspare.app</string>
     <string name="custom_url_scheme">com.mechaspare.app</string>
+    <string name="location_sharing_channel">Sharing your location while you drive</string>
 </resources>

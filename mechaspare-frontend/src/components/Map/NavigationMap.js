@@ -33,7 +33,7 @@ const useKeepScreenOn = () => {
   }, []);
 };
 
-const NavigationMap = ({ position, target, live, markers = [] }) => {
+const NavigationMap = ({ position, target, live, markers = [], dropOff = false }) => {
   const t = useT();
   const lang = useLanguageStore((s) => s.lang);
   const { route, now, lost } = useNavigation(true, position, target);
@@ -54,7 +54,7 @@ const NavigationMap = ({ position, target, live, markers = [] }) => {
   }, [lang]);
 
   const near = !!now && now.left < HERE && !lost;
-  const text = near ? t('You’re at the customer’s place') : lost ? t('Finding a new way…') : turnText(t, now?.turn);
+  const text = near ? (dropOff ? t('You’re at the drop-off') : t('You’re at the customer’s place')) : lost ? t('Finding a new way…') : turnText(t, now?.turn, dropOff);
   const turnIn = !near && !lost && now?.turn ? roadDistance(t, now.turnIn) : null;
 
   // Said once ahead of a turn and once at it.

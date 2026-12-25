@@ -48,3 +48,15 @@ export const setupNativeApp = ({ getTheme, subscribeTheme } = {}) => {
   if (getTheme) applyTheme(getTheme());
   if (subscribeTheme) subscribeTheme(applyTheme);
 };
+
+const API_URL = process.env.REACT_APP_API_BASE_URL || 'http://localhost:5000/api';
+
+/**
+ * The mechanic's position keeps going to the customer with the screen off (Android app only;
+ * android/.../LocationSharingService.java). It ends by itself when the server says the drive is over.
+ */
+export const shareWithScreenOff = ({ title, text }) => {
+  const token = localStorage.getItem('token');
+  if (token) plugin('LocationSharing')?.start?.({ url: `${API_URL}/mechanics/location`, token, title, text })?.catch?.(() => {});
+};
+export const stopSharing = () => { plugin('LocationSharing')?.stop?.()?.catch?.(() => {}); };

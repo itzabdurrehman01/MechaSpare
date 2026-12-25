@@ -24,8 +24,12 @@ export const bookingService = {
   acceptOffer: (id, offerId) => call(() => api.post(`/services/${id}/offers/${offerId}/accept`), 'Could not accept this offer'),
   counterOffer: (id, offerId, amount) => call(() => api.put(`/services/${id}/offers/${offerId}/counter`, { amount }), 'Could not send your price'),
   declineOffer: (id, offerId) => call(() => api.post(`/services/${id}/offers/${offerId}/decline`), 'Could not decline this offer'),
+  setAutoAccept: (id, on) => call(() => api.put(`/services/${id}/auto-accept`, { on }), 'Could not change this'),
+  again: (id) => call(() => api.post(`/services/${id}/again`), 'Could not send your request'),
   cancel: (id, reason) => call(() => api.put(`/services/${id}/cancel`, { reason }), 'Could not cancel'),
   getStatus: (id) => call(() => api.get(`/services/${id}/status`), 'Could not load this job').then((d) => d.serviceRequest),
+
+  messages: (id) => call(() => api.get(`/services/${id}/messages`), 'Could not load the chat').then((d) => d.messages),
 
   // When a job doesn't go to plan (routes/jobRules.js)
   answerExtra: (id, extraId, approve) => call(() => api.post(`/job-rules/jobs/${id}/extras/${extraId}/answer`, { approve }), 'Could not send your answer'),
@@ -44,6 +48,8 @@ export const bookingService = {
   // Mechanic
   savePhotos: (jobId, photos) => call(() => api.put(`/mechanics/jobs/${jobId}/photos`, photos), 'Could not save the photos').then((d) => d.photos),
   availableJobs: (maxDistance = 25) => call(() => api.get('/mechanics/available-jobs', { params: { maxDistance } }), 'Could not load requests').then((d) => d.jobs || []),
+  skipJob: (jobId) => call(() => api.post(`/mechanics/jobs/${jobId}/skip`), 'Could not skip this request'),
+  markSeen: (jobId) => call(() => api.post(`/mechanics/jobs/${jobId}/seen`), 'Could not reach the server'),
   makeOffer: (jobId, amount) => call(() => api.post(`/mechanics/jobs/${jobId}/bid`, { amount }), 'Could not send your offer'),
   activeJob: () => call(() => api.get('/mechanics/active-job'), 'Could not load your job').then((d) => d.job),
   updateLocation: (lat, lng) => call(() => api.put('/mechanics/location', { lat, lng }), 'Could not update location'),

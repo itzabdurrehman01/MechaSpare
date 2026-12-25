@@ -20,7 +20,7 @@
       content: '';
       position: absolute;
       top: 6px;
-      right: 50%;
+      inset-inline-end: 50%;
       width: 100%;
       height: 3px;
       background: var(--border-light);

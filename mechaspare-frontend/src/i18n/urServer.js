@@ -216,6 +216,12 @@ const urServer = {
   'Could not send your price': 'آپ کی قیمت نہیں بھیجی جا سکی',
   'Your price must be lower than theirs. To take their price, press Accept.': 'آپ کی قیمت ان کی قیمت سے کم ہونی چاہیے۔ ان کی قیمت منظور ہے تو قبول کریں دبائیں۔',
   'This offer just changed. Look at the new price first.': 'یہ آفر ابھی بدلی ہے۔ پہلے نئی قیمت دیکھیں۔',
+  'Could not load the chat': 'چیٹ لوڈ نہیں ہو سکی',
+  'Could not change this': 'یہ تبدیل نہیں ہو سکا',
+  'Could not send your request': 'آپ کی درخواست نہیں بھیجی جا سکی',
+  'Could not skip this request': 'یہ درخواست چھوڑی نہیں جا سکی',
+  'You already have a request open': 'آپ کی ایک درخواست پہلے سے کھلی ہے',
+  'Make a new request for this one': 'اس کے لیے نئی درخواست بنائیں',
 };
 
 export default urServer;

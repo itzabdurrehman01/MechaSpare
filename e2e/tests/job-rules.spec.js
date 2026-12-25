@@ -103,11 +103,14 @@ test('three late cancellations pause booking, and an admin can end it', async ({
     if (i < 2) await api('PUT', `/services/${id}/cancel`, c, {});
   }
   await page.goto(`/track/${id}`);
-  let question = '';
-  page.on('dialog', (d) => { question = d.message(); d.accept(); });
   await page.getByRole('button', { name: 'Cancel job' }).click();
+  const why = page.getByRole('dialog', { name: 'Why are you cancelling?' });
+  await expect(why.getByText(/number 3 of 3 in 30 days/)).toBeVisible();
+  await expect(why.getByRole('button', { name: 'Yes, cancel' })).toBeDisabled();
+  await why.getByText('My car works again').click();
+  await shot(page, 'rules-why-cancel');
+  await why.getByRole('button', { name: 'Yes, cancel' }).click();
   await expect(page.getByText(/You’ve cancelled late 3 times/)).toBeVisible();
-  expect(question).toMatch(/number 3 of 3 in 30 days/);
   await page.goto('/request-service');
   await expect(page.getByRole('heading', { name: /You can’t book until/ })).toBeVisible();
   await shot(page, 'rules-paused');

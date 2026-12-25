@@ -9,6 +9,7 @@ const Mechanic = require('../models/Mechanic');
 const ServiceRequest = require('../models/ServiceRequest');
 const { distanceKm, roughlyNear } = require('./serviceLifecycle');
 const { say, sayIssue } = require('./messages');
+const { isLive, secondsLeft } = require('./offers');
 
 // Tow trucks are few, so a tow request goes out further.
 const TOW_RADIUS_KM = 60;
@@ -84,6 +85,7 @@ const jobSummary = (job, mechanicCoords, customer) => {
     vehicle: `${job.vehicle.make} ${job.vehicle.model}${job.vehicle.year ? ` (${job.vehicle.year})` : ''}`,
     details: job.details,
     fixedJob: job.fixedJob,
+    autoAccept: !!job.autoAccept,
     tow: job.tow?.km ? { address: job.tow.destination?.address || 'Pinned location', km: job.tow.km } : undefined,
     location: job.location.address || 'Pinned location',
     coordinates: job.location.coordinates,
@@ -92,7 +94,7 @@ const jobSummary = (job, mechanicCoords, customer) => {
     isScheduled: !!job.isScheduled,
     scheduleDate: job.isScheduled ? job.scheduleDate : undefined,
     images: job.images || [],
-    offersCount: (job.bids || []).filter((b) => b.status !== 'rejected').length,
+    offersCount: (job.bids || []).filter((b) => isLive(b)).length,
     distance: km == null ? null : roundKm(km),
     eta: km == null ? null : etaMinutes(km),
     createdAt: job.createdAt,
@@ -107,8 +109,10 @@ const jobSummary = (job, mechanicCoords, customer) => {
  */
 const broadcastJob = async (io, job, event = 'new-job', { beyondKm = 0 } = {}) => {
   const isNew = event === 'new-job';
+  const skipped = new Set(((await ServiceRequest.findById(job._id).select('skippedBy').lean())?.skippedBy || []).map(String));
   const mechanics = (await findNearbyMechanics(job.location.coordinates, radiusOf(job))).filter((m) => canTake(m, job)
     && (!isNew || worksAt(m, job.isScheduled ? job.scheduleDate : undefined))
+    && !skipped.has(String(m._id))
     && !(beyondKm && distanceKm(m.user.location.coordinates, job.location.coordinates) <= beyondKm));
   const customer = isNew && mechanics.length ? (await require('./jobRules').customerRecords([job.customer]))[String(job.customer._id || job.customer)] : undefined;
   mechanics.forEach((m) => {
@@ -150,12 +154,42 @@ const widenSearch = async (io, job) => {
 
 /** Has an open request waited long enough without an offer to ask further away? */
 const shouldWiden = (job, now = Date.now()) => job.status === 'pending' && !job.mechanic && !!nextRadius(job)
-  && !job.bids.some((b) => b.status === 'pending')
+  && !job.bids.some((b) => isLive(b))
   && now - Math.max(+job.createdAt, +(job.searchWidenedAt || 0)) > (job.isScheduled ? WIDEN_BOOKING_AFTER_MS : WIDEN_AFTER_MS)
   && (job.isScheduled ? job.scheduleDate > now : now - job.createdAt < REQUEST_TTL_MS);
 
+/** Nobody took it in time (or the booked time has passed), and mechanics no longer see it. */
+const isOver = (job, now = Date.now()) => job.status === 'pending' && !job.mechanic
+  && (job.isScheduled ? +job.scheduleDate < now : now - job.createdAt > REQUEST_TTL_MS);
+
+/** Close such a request and tell the customer. True if this call closed it. */
+const closeOver = async (io, job) => {
+  const done = await ServiceRequest.updateOne(
+    { _id: job._id, status: 'pending' },
+    { $set: { status: 'cancelled', cancellation: { by: 'system', at: new Date(), late: false }, cancellationReason: 'No mechanic took it in time' } }
+  );
+  if (!done.modifiedCount) return false;
+  const customer = job.customer._id || job.customer;
+  if (io) {
+    io.to(`user-${customer}`).emit('service-status-updated', { serviceRequestId: job._id, status: 'cancelled', timestamp: new Date() });
+    notifyBidders(io, job, 'job-removed', { reason: 'expired' });
+  }
+  require('../services/pushService').toUser(customer, {
+    title: say('No mechanic took your request'),
+    body: say('Your request has ended. You can send it again, maybe with a higher price.'),
+    url: '/request-service',
+    tag: `offers-${job._id}`
+  });
+  return true;
+};
+
 /** For customers who closed the page while waiting. */
 const widenWaiting = async (io = null, now = Date.now()) => {
+  const over = await ServiceRequest.find({
+    status: 'pending', mechanic: null,
+    $or: [{ isScheduled: { $ne: true }, createdAt: { $lt: new Date(now - REQUEST_TTL_MS) } }, { isScheduled: true, scheduleDate: { $lt: new Date(now) } }]
+  }).limit(100);
+  for (const job of over) await closeOver(io, job);
   const jobs = await ServiceRequest.find({
     status: 'pending', mechanic: null, createdAt: { $lt: new Date(now - WIDEN_AFTER_MS) },
     $or: [{ createdAt: { $gt: new Date(now - REQUEST_TTL_MS) } }, { isScheduled: true, scheduleDate: { $gt: new Date(now) } }]
@@ -184,6 +218,7 @@ const formatOffer = (bid, job) => {
     _id: bid._id,
     status: bid.status,
     price: bid.price,
+    secondsLeft: secondsLeft(bid),
     counter: bid.counter || null,
     isCustomerPrice: bid.price === job.pricing.customerOffer,
     createdAt: bid.createdAt,
@@ -242,5 +277,7 @@ module.exports = {
   widenSearch,
   shouldWiden,
   widenWaiting,
+  isOver,
+  closeOver,
   radiusOf
 };

@@ -18,6 +18,7 @@ import { issueText } from '../../i18n/issue';
 import { useToast } from '../../contexts/ToastContext';
 import { useMechanicStore } from '../../stores/mechanicStore';
 import PhoneVerify from '../../components/Auth/PhoneVerify';
+import { untilOf } from '../../components/Booking/OfferTimer';
 import JobCard from '../../components/Booking/JobCard';
 import { FreeRepairs, PauseNotice } from '../../components/Booking/JobRules';
 import './MechanicJobsPage.scss';
@@ -89,7 +90,7 @@ const MechanicJobsPage = () => {
     try {
       const res = await bookingService.makeOffer(job._id, amount);
       if (res.booked) { navigate(`/mechanic/job/${job._id}`); return; }
-      patch(job._id, { myBid: amount, myBidStatus: 'pending', myCounter: null });
+      patch(job._id, { myBid: amount, myBidStatus: 'pending', myCounter: null, until: untilOf(res.offer?.secondsLeft) });
       showToast(res.message || 'Offer sent', 'success');
     } catch (e) {
       showToast(e.message, 'error');
@@ -97,6 +98,11 @@ const MechanicJobsPage = () => {
     } finally {
       setBusyId(null);
     }
+  };
+
+  const skip = async (job) => {
+    drop(job._id);
+    try { await bookingService.skipJob(job._id); } catch (e) { showToast(e.message, 'error'); load(); }
   };
 
   const markers = useMemo(() => [
@@ -172,6 +178,8 @@ const MechanicJobsPage = () => {
                     selected={String(selectedId) === String(job._id)}
                     onSelect={(j) => setSelectedId(j._id)}
                     onOffer={makeOffer}
+                    onSkip={skip}
+                    onExpire={(j) => patch(j._id, { myBidStatus: 'expired', myCounter: null, until: null })}
                     busy={busyId === job._id || !approved || !!activeJob || !!paused}
                   />
                 ))}

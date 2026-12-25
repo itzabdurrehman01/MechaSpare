@@ -550,6 +550,21 @@ const urMechanic = {
   'Turn sharp right onto {road}': '{road} پر تیزی سے دائیں مڑیں',
   'Make a U-turn': 'یو ٹرن لیں',
   'Go straight on': 'سیدھا چلیں',
+  'MechaSpare is sharing your location': 'میکاسپیئر آپ کی لوکیشن شیئر کر رہا ہے',
+  'Your customer can see you coming. It stops when you arrive.': 'گاہک آپ کو آتا دیکھ سکتا ہے۔ پہنچنے پر یہ بند ہو جاتا ہے۔',
+  'The first to accept this price gets the job straight away.': 'جو پہلے یہ قیمت قبول کرے گا، کام فوراً اس کا ہو گا۔',
+  'Your offer of {price} ran out without an answer. You can offer again.': 'آپ کی {price} کی آفر کا وقت جواب کے بغیر ختم ہو گیا۔ آپ دوبارہ آفر دے سکتے ہیں۔',
+  'Take back my offer': 'میری آفر واپس لیں',
+  'Skip this request': 'یہ درخواست چھوڑیں',
+  'Offer ends in {time}': 'آفر {time} میں ختم ہو گی',
+  'You’re at the drop-off': 'آپ گاڑی چھوڑنے کی جگہ پر ہیں',
+  'Follow the line to the drop-off': 'لائن کے ساتھ گاڑی چھوڑنے کی جگہ تک چلیں',
+  'You reach the drop-off': 'آپ گاڑی چھوڑنے کی جگہ پہنچ جائیں گے',
+  'I can’t reach the customer': 'گاہک سے رابطہ نہیں ہو رہا',
+  'The customer asked me to cancel': 'گاہک نے منسوخ کرنے کو کہا',
+  'My vehicle broke down': 'میری گاڑی خراب ہو گئی',
+  'I don’t have the right tools or parts': 'میرے پاس صحیح اوزار یا پرزے نہیں ہیں',
+  'It’s too far or not safe': 'جگہ بہت دور ہے یا محفوظ نہیں',
 };
 
 export default urMechanic;

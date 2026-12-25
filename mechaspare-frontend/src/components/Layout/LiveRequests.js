@@ -14,6 +14,7 @@ import { useToast } from '../../contexts/ToastContext';
 import useMechanicLocation from '../../hooks/useMechanicLocation';
 import { useT } from '../../i18n';
 import { beep } from '../../utils/beep';
+import { untilOf } from '../Booking/OfferTimer';
 import JobCard from '../Booking/JobCard';
 import './LiveRequests.scss';
 
@@ -55,7 +56,7 @@ const LiveRequests = () => {
     if (onList) { beep(); showToast(t('The customer offers you {price}', { price: pkr(price) }), 'info'); return; }
     const list = await bookingService.availableJobs(100).catch(() => []);
     const mine = list.find((j) => String(j._id) === String(serviceRequestId));
-    if (mine) popUp(mine);
+    if (mine) popUp({ ...mine, until: untilOf(mine.myBidSeconds) });
   });
   useRealtime('job-updated', (changed) => setWaiting((list) => list.map((j) => (String(j._id) === String(changed._id) ? { ...j, customerOffer: changed.customerOffer, offersCount: changed.offersCount } : j))));
   useRealtime('job-taken', (p) => drop(p.serviceRequestId));
@@ -68,6 +69,11 @@ const LiveRequests = () => {
     showToast(t('The job is yours for {price}. Head to the customer.', { price: pkr(price) }), 'success');
     navigate(`/mechanic/job/${serviceRequestId}`);
   });
+
+  const skip = (target) => {
+    drop(target._id);
+    bookingService.skipJob(target._id).catch(() => {});
+  };
 
   const offer = async (target, amount) => {
     setBusy(true);
@@ -102,7 +108,7 @@ const LiveRequests = () => {
             <h2>{t(job.myCounter ? 'The customer answered your price' : 'New request near you')}</h2>
             <button type="button" onClick={() => drop(job._id)} aria-label={t('Close')}><X size={20} /></button>
           </header>
-          <ul><JobCard job={job} onOffer={offer} busy={busy || !approved} /></ul>
+          <ul><JobCard job={job} onOffer={offer} onSkip={skip} busy={busy || !approved} /></ul>
           <Link to="/mechanic/jobs">{waiting.length > 1 ? t('See all {n} new requests', { n: waiting.length }) : t('See it on the map')}</Link>
         </motion.section>
       )}

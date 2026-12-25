@@ -10,8 +10,9 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   BatteryWarning, CircleDot, KeyRound, Thermometer, Cog, Disc3, Zap, Fuel, Truck, Wrench,
-  LocateFixed, Search, Minus, Droplets, ClipboardCheck, BatteryCharging, Plus, Star, X, Loader2, MapPin, ShieldCheck, Award
-} from 'lucide-react';
+  LocateFixed, Search, Minus, Droplets, ClipboardCheck, BatteryCharging, Plus, Star, X, Loader2, MapPin, ShieldCheck, Award, Eye } from 'lucide-react';
+import AutoAccept from '../components/Booking/AutoAccept';
+import OfferTimer, { untilOf } from '../components/Booking/OfferTimer';
 import CounterOffer from '../components/Booking/CounterOffer';
 import LiveMap from '../components/Map/LiveMap';
 import { bookingService, pkr } from '../services/bookingService';
@@ -107,6 +108,7 @@ const RequestServicePage = () => {
   const savedCars = useGarageStore((st) => st.vehicles);
   const [offer, setOffer] = useState(presetProblem ? presetProblem.price : 2000);
   const [offerTouched, setOfferTouched] = useState(false);
+  const [autoAccept, setAutoAccept] = useState(false); // book the first mechanic who agrees to this price
   const [submitting, setSubmitting] = useState(false);
 
   // ---- searching ----
@@ -127,6 +129,7 @@ const RequestServicePage = () => {
         if (active.status === 'pending') {
           setJob(active);
           setOffer(active.pricing.customerOffer);
+          setAutoAccept(!!active.autoAccept);
           const c = active.location.coordinates;
           setCenter(c);
           setFlyTo({ to: c, key: Date.now() });
@@ -296,6 +299,7 @@ const RequestServicePage = () => {
         details: notes.trim() || undefined,
         location: { coordinates: center, address: place.address, city: place.city, province: place.province },
         pricing: { customerOffer: Math.round(offer) },
+        autoAccept: autoAccept && !problem.fixedJob,
         scheduleDate: when || undefined,
         images: photos.length ? photos : undefined,
         fitOrder: fitOrderId || undefined,
@@ -329,19 +333,25 @@ const RequestServicePage = () => {
   // ---- live offers ----
   const jobId = job?._id;
   const [widerKm, setWiderKm] = useState(null); // nobody closer answered, so mechanics this far away are asked too
+  const [seen, setSeen] = useState(0); // mechanics who have looked at the request
   const loadOffers = useCallback(async () => {
     if (!jobId) return;
     try {
       const data = await bookingService.getOffers(jobId);
       if (data.status !== 'pending') {
-        if (data.status === 'cancelled') { setJob(null); return; }
+        if (data.status === 'cancelled') {
+          setJob(null);
+          if (data.expired) showToast('No mechanic took your request in time. You can send it again, maybe with a higher price.', 'info');
+          return;
+        }
         navigate(`/track/${jobId}`, { replace: true });
         return;
       }
-      setOffers(data.offers);
+      setOffers(data.offers.map((o) => ({ ...o, until: untilOf(o.secondsLeft) })));
+      setSeen(data.seen || 0);
       setWiderKm(data.widened ? data.searchKm : null);
     } catch { /* keep the list we have */ }
-  }, [jobId, navigate]);
+  }, [jobId, navigate, showToast]);
 
   useEffect(() => {
     if (!jobId) return undefined;
@@ -356,10 +366,14 @@ const RequestServicePage = () => {
     if (!payload || String(payload.serviceRequestId) !== String(jobId)) return;
     setOffers((list) => {
       const rest = list.filter((o) => String(o._id) !== String(payload.offer._id) && String(o.mechanic._id) !== String(payload.offer.mechanic._id));
-      return [...rest.map(({ best, bestFor, ...o }) => o), payload.offer].sort((a, b) => (!!b.isFavorite - !!a.isFavorite) || a.price - b.price);
+      return [...rest.map(({ best, bestFor, ...o }) => o), { ...payload.offer, until: untilOf(payload.offer.secondsLeft) }].sort((a, b) => (!!b.isFavorite - !!a.isFavorite) || a.price - b.price);
     });
     loadOffers(); // the server knows which mechanics are favourites
   });
+
+  // Skipped, offline, or busy with another job.
+  useRealtime('offer-withdrawn', (p) => { if (jobId && String(p?.serviceRequestId) === String(jobId)) setOffers((list) => list.filter((o) => String(o.mechanic._id) !== String(p.mechanicId))); });
+  useRealtime('request-seen', (p) => { if (jobId && String(p?.serviceRequestId) === String(jobId)) setSeen((n) => Math.max(n, p.seen)); });
 
   // Booked from the mechanic's side (they took your price), or cancelled.
   useRealtime('service-status-updated', (p) => { if (jobId && String(p?.serviceRequestId) === String(jobId)) loadOffers(); });
@@ -376,6 +390,12 @@ const RequestServicePage = () => {
     } finally {
       setBusyOffer(null);
     }
+  };
+
+  const changeAutoAccept = async (on) => {
+    setAutoAccept(on);
+    if (!jobId) return;
+    try { await bookingService.setAutoAccept(jobId, on); } catch (e) { setAutoAccept(!on); showToast(e.message, 'error'); }
   };
 
   const declineOffer = async (o) => {
@@ -608,6 +628,7 @@ const RequestServicePage = () => {
                     : problem ? t('A fair starting offer is about {price}. Parts are extra.', { price: pkr(problem.price) }) : t('Pick a problem to see a fair starting offer.')}
                   {' '}{range && t('Parts are extra.')} {t('Mechanics can accept your price or offer their own.')}
                 </p>
+                <AutoAccept checked={autoAccept} onChange={changeAutoAccept} price={offer} />
                 </>)}
               </section>
 
@@ -619,7 +640,7 @@ const RequestServicePage = () => {
 
               <button type="button" className="book__cta" disabled={submitting || queued} onClick={() => { if (!placeLoading) submit(); else if (ready()) setQueued(true); }}>
                 {submitting || queued ? <Loader2 className="spin" size={20} /> : when
-                  ? `Book for ${new Date(when).toLocaleString('en-PK', { weekday: 'short', hour: 'numeric', minute: '2-digit' })}, ${pkr(offer)}`
+                  ? t('Book for {time}, {price}', { time: new Date(when).toLocaleString('en-PK', { weekday: 'short', hour: 'numeric', minute: '2-digit' }), price: pkr(offer) })
                   : t('Find a mechanic for {price}', { price: pkr(offer) })}
               </button>
               <p className="book__safety"><ShieldCheck size={15} /> {t('You only pay once the job is done.')}</p>
@@ -628,7 +649,7 @@ const RequestServicePage = () => {
             <motion.div key="search" className="book__panel" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -12 }} transition={{ duration: 0.2 }}>
               <div className="book__search-head">
                 <div>
-                  <h1 className="book__title">{offers.length ? `${offers.length} ${offers.length === 1 ? 'offer' : 'offers'}` : t('Finding mechanics')}</h1>
+                  <h1 className="book__title">{offers.length ? t(offers.length === 1 ? '{n} offer' : '{n} offers', { n: offers.length }) : t('Finding mechanics')}</h1>
                   <p className="book__sub">{job.fixedJob ? t('Set price') : t('Your offer')} {pkr(job.pricing.customerOffer)} <span className="book__timer">{fmtElapsed(elapsed)}</span></p>
                 </div>
                 <button type="button" className="book__cancel" onClick={cancelRequest}>{t('Cancel')}</button>
@@ -638,7 +659,7 @@ const RequestServicePage = () => {
                 <span>{t('Raise your offer')}</span>
                 <div className="book__raise-chips">
                   {[50, 100, 200, 500].filter((d) => !job.pricing.range?.max || job.pricing.customerOffer + d <= job.pricing.range.max).map((d) => (
-                    <button type="button" key={d} className={`chip ${raiseBy === d ? 'is-on' : ''}`} onClick={() => setRaiseBy(raiseBy === d ? 0 : d)}>+{d}</button>
+                    <button type="button" key={d} className={`chip ${raiseBy === d ? 'is-on' : ''}`} onClick={() => setRaiseBy(raiseBy === d ? 0 : d)}><span dir="ltr">+{d}</span></button>
                   ))}
                 </div>
                 {raiseBy > 0 && (
@@ -647,6 +668,9 @@ const RequestServicePage = () => {
                   </button>
                 )}
               </div>}
+
+              {!job.fixedJob && <AutoAccept checked={autoAccept} onChange={changeAutoAccept} price={job.pricing.customerOffer} />}
+              {seen > 0 && <p className="book__seen" role="status"><Eye size={18} aria-hidden="true" /> {t(seen === 1 ? '{n} mechanic has looked at your request' : '{n} mechanics have looked at your request', { n: seen })}</p>}
 
               <ul className="offers">
                 <AnimatePresence initial={false}>
@@ -678,6 +702,7 @@ const RequestServicePage = () => {
                       </div>
                       <div className="offer__eta">
                         {o.eta != null ? t('Arrives in about {min} min ({km} km away)', { min: o.eta, km: o.distance }) : t('Distance unknown')}
+                        {' '}<OfferTimer until={o.until} onEnd={loadOffers} />
                       </div>
                       <div className="offer__actions">
                         <button type="button" className="offer__decline" onClick={() => declineOffer(o)} disabled={busyOffer === o._id}>{t('Decline')}</button>
@@ -685,7 +710,7 @@ const RequestServicePage = () => {
                           {busyOffer === o._id ? <Loader2 className="spin" size={18} /> : t('Accept {price}', { price: pkr(o.price) })}
                         </button>
                       </div>
-                      {!o.isCustomerPrice && !job.fixedJob && <CounterOffer job={job} offer={o} onSent={(counter) => setOffers((list) => list.map((x) => (x._id === o._id ? { ...x, counter } : x)))} />}
+                      {!o.isCustomerPrice && !job.fixedJob && <CounterOffer job={job} offer={o} onSent={(counter, seconds) => setOffers((list) => list.map((x) => (x._id === o._id ? { ...x, counter, until: untilOf(seconds) } : x)))} />}
                     </motion.li>
                   ))}
                 </AnimatePresence>
