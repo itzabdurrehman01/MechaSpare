@@ -35,7 +35,10 @@ describe('New features', () => {
     serviceType: 'repair', vehicle: { make: 'Suzuki', model: 'Mehran', year: 2015 }, issue: 'Something needs fixing',
     location: { coordinates: HERE, address: 'F-7, Islamabad' }, pricing: { customerOffer: 1500 }, ...extra
   });
-  const move = async (id, steps, who = 'zain') => { for (const status of steps) expect((await call('put', `/mechanics/jobs/${id}/status`, who, { status })).status).toBe(200); };
+  const move = async (id, steps, who = 'zain') => {
+    const code = steps.includes('in_progress') ? (await call('get', `/services/${id}/status`, 'customer')).body.serviceRequest.startCode : undefined;
+    for (const status of steps) expect((await call('put', `/mechanics/jobs/${id}/status`, who, { status, code })).status).toBe(200);
+  };
   const DONE = ['on_the_way', 'arrived', 'in_progress', 'completed'];
   const upload = async (kind, who) => {
     const res = await call('post', `/uploads/${kind}`, who).attach('file', JPG, 'p.jpg');

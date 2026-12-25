@@ -26,6 +26,7 @@ import { orderService } from '../services/orderService';
 import { useT } from '../i18n';
 import PricePlate from '../components/Cards/PricePlate';
 import PriceRange from '../components/Booking/PriceRange';
+import { PauseNotice } from '../components/Booking/JobRules';
 import TowPlace from '../components/Booking/TowPlace';
 import MechanicProfileModal from '../components/Mechanic/MechanicProfileModal';
 import { loadSite, usePrices } from '../stores/siteStore';
@@ -442,6 +443,7 @@ const RequestServicePage = () => {
           {!job ? (
             <motion.div key="compose" className="book__panel" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -12 }} transition={{ duration: 0.2 }}>
               <h1 className="book__title">{t('Get a mechanic')}</h1>
+              <PauseNotice />
 
               {/* Where */}
               <section className="book__block">

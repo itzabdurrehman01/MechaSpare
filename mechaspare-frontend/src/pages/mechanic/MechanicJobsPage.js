@@ -19,6 +19,7 @@ import PhoneVerify from '../../components/Auth/PhoneVerify';
 import { resolveAssetUrl } from '../../services/sparePartsService';
 import '../../components/Booking/Booking.scss';
 import PricePlate from '../../components/Cards/PricePlate';
+import { FreeRepairs, PauseNotice } from '../../components/Booking/JobRules';
 import './MechanicJobsPage.scss';
 
 const ago = (date) => {
@@ -145,6 +146,7 @@ const MechanicJobsPage = () => {
     }
   };
   const [activeJob, setActiveJob] = useState(null);
+  const [paused, setPaused] = useState(null);
   const knownIds = useRef(new Set());
 
   const fallback = useMemo(() => {
@@ -272,6 +274,8 @@ const MechanicJobsPage = () => {
           You have a job in progress: {activeJob.issue}. Open it
         </Link>
       )}
+      <PauseNotice mechanic onPause={setPaused} />
+      <FreeRepairs busyWithJob={!!activeJob} />
       {profile && !approved && (
         <div className="jobs-feed__notice">Your profile is waiting for admin approval. You can see requests but can’t send offers yet.</div>
       )}
@@ -308,7 +312,7 @@ const MechanicJobsPage = () => {
                     selected={String(selectedId) === String(job._id)}
                     onSelect={(j) => setSelectedId(j._id)}
                     onOffer={makeOffer}
-                    busy={busyId === job._id || !approved || !!activeJob}
+                    busy={busyId === job._id || !approved || !!activeJob || !!paused}
                   />
                 ))}
               </AnimatePresence>

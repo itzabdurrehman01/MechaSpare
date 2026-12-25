@@ -751,7 +751,7 @@ router.post('/backups', asyncHandler(async (req, res) => {
 const SETTING_RULES = {
   commissionPercent: [0, 50], shippingFee: [0, 10000], freeShippingOver: [0, 1000000], referralReward: [0, 5000], minCustomerOffer: [0, 100000],
   priceJumpStart: [0, 100000], priceTyreChange: [0, 100000], priceOilChange: [0, 100000], priceCheckup: [0, 100000], priceFitting: [0, 100000],
-  towBase: [0, 100000], towPerKm: [0, 5000]
+  towBase: [0, 100000], towPerKm: [0, 5000], cancelLimit: [0, 20], guaranteeDays: [0, 90]
 };
 
 router.get('/settings', asyncHandler(async (req, res) => {

@@ -252,3 +252,4 @@ button.dispute__summary { cursor: pointer; &:hover { background: var(--bg-surfac
   label { display: inline-flex; align-items: center; gap: 0.4rem; color: var(--text-secondary); font-size: 0.92rem; }
   input { min-height: 40px; padding: 0 0.6rem; border: 1px solid var(--border-medium); border-radius: 9px; background: var(--input-bg); color: var(--text-primary); font: inherit; }
   p { flex-basis: 100%; margin: 0; color: var(--status-danger); } }
+.adm-paused { margin-bottom: 1.25rem; ul { list-style: none; margin: 0; padding: 0; } li { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 0.7rem 0; } li + li { border-top: 1px solid var(--border-light); } span { display: grid; gap: 0.15rem; min-width: 0; } small { color: var(--text-secondary); overflow-wrap: anywhere; } button { flex-shrink: 0; } }

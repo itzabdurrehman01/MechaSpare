@@ -32,6 +32,7 @@ const findNearbyMechanics = async (coords, radiusKm = DISPATCH_RADIUS_KM) => {
   const users = await User.find({
     role: 'mechanic',
     isActive: true,
+    ...(await require('./jobRules').notPaused()),
     location: {
       $near: {
         $geometry: { type: 'Point', coordinates: coords },

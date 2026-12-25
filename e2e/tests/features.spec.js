@@ -2,7 +2,7 @@
 // back-in-stock alerts; kilometre reminders; Excel downloads; and signing in on the phone app.
 const path = require('path');
 const { test, expect, devices } = require('@playwright/test');
-const { api, loginApi, signInAs, clearActiveRequest, shot } = require('./helpers');
+const { api, loginApi, signInAs, clearActiveRequest, shot, startWork } = require('./helpers');
 
 const PHOTO = path.join(__dirname, '..', '..', 'mechaspare-frontend', 'public', 'logo192.png');
 const near = { permissions: ['geolocation'], geolocation: { latitude: 33.7230, longitude: 73.0450 } };
@@ -101,7 +101,7 @@ test('a set-price job with photos, a tip and a receipt', async ({ browser, page:
   await mechanic.getByRole('button', { name: "I've arrived" }).click();
   await mechanic.locator('.mjob__photos input[type=file]').first().setInputFiles(PHOTO);
   await expect(mechanic.getByRole('img', { name: 'Before the work' })).toBeVisible();
-  await mechanic.getByRole('button', { name: 'Start work' }).click();
+  await startWork(customer, mechanic);
   await mechanic.locator('.mjob__photos input[type=file]').nth(1).setInputFiles(PHOTO);
   await expect(mechanic.getByRole('img', { name: 'After the work' })).toBeVisible();
   await shot(mechanic, 'mech-active', { fullPage: true });

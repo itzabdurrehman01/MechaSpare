@@ -28,6 +28,7 @@ const {
 
 const { FIXED_JOBS, priceList } = require('../utils/fixedJobs');
 const areaPrices = require('../services/areaPrices');
+const rules = require('../utils/jobRules');
 
 const router = express.Router();
 
@@ -84,6 +85,8 @@ const serviceRequestValidation = [
 router.post('/request', serviceRequestValidation, validate, verifyToken, authorize('customer'), requirePhoneVerified, asyncHandler(async (req, res) => {
   const { vehicle, issue, details, location, pricing, scheduleDate, images, isEmergency, fitOrder, fixedJob } = req.body;
   const serviceType = fixedJob ? FIXED_JOBS[fixedJob].serviceType : req.body.serviceType;
+  const paused = await rules.pausedUntil(req.user._id);
+  if (paused) return res.status(403).json({ message: rules.pauseMessage(paused, 'customer'), pausedUntil: paused });
   let linkedOrder = null;
   if (fitOrder) {
     linkedOrder = await require('../models/Order').findOne({ _id: fitOrder, user: req.user._id, orderStatus: { $ne: 'cancelled' } });
@@ -152,7 +155,7 @@ router.post('/request', serviceRequestValidation, validate, verifyToken, authori
       verificationStatus: 'approved',
       isActive: true
     });
-    if (!mechanic) {
+    if (!mechanic || await rules.pausedUntil(mechanic.user)) {
       return res.status(400).json({ message: 'Selected mechanic is not available' });
     }
     // Price is the customer's offer if it meets the mechanic's minimum, otherwise the
@@ -219,6 +222,7 @@ router.post('/nearby-mechanics', [
   // 1. Find users (mechanics) nearby using the geospatial index on User model
   const nearbyUsers = await User.find({
     role: 'mechanic',
+    ...(await rules.notPaused()),
     location: {
       $near: {
         $geometry: {
@@ -397,7 +401,13 @@ router.get('/:serviceId/status', verifyToken, asyncHandler(async (req, res) => {
     return res.status(403).json({ message: 'Access denied' });
   }
 
-  res.json({ serviceRequest });
+  const seen = serviceRequest.toObject();
+  const booked = ACTIVE_STATUSES.includes(serviceRequest.status);
+  const side = access.isCustomer ? 'customer' : access.isAssignedMechanic ? 'mechanic' : 'admin';
+  // The mechanic has to get the code from the customer, at the car.
+  if (booked && serviceRequest.status !== 'in_progress' && side !== 'mechanic' && (access.isCustomer || access.isAdmin)) seen.startCode = await rules.startCodeOf(serviceRequest._id);
+  if (booked && (access.isCustomer || access.isAssignedMechanic)) seen.cancelling = await rules.cancelPreview(serviceRequest, side, req.user._id, mechanicId);
+  res.json({ serviceRequest: seen });
 }));
 
 // ---------------------------------------------------------------------------
@@ -555,9 +565,15 @@ router.put('/:serviceId/cancel', [
     return res.status(400).json({ message: 'Service request cannot be cancelled' });
   }
 
+  const by = access.isCustomer ? 'customer' : access.isAssignedMechanic ? 'mechanic' : 'admin';
+  const late = rules.isLateCancel(serviceRequest, by);
   serviceRequest.status = 'cancelled';
+  serviceRequest.cancellation = { by, at: new Date(), late };
   serviceRequest.cancellationReason = req.body.reason || 'No reason provided';
   await serviceRequest.save();
+  const warning = late ? await rules.afterLateCancel(req.user._id, by, mechanicId) : '';
+  // The free repair still has to happen.
+  if (serviceRequest.guaranteeOf) await ServiceRequest.updateOne({ _id: serviceRequest.guaranteeOf }, { $set: { 'guarantee.claim.status': 'open' }, $unset: { 'guarantee.claim.visit': 1 } });
 
   const io = req.app.get('io');
   if (io) {
@@ -587,6 +603,7 @@ router.put('/:serviceId/cancel', [
 
   res.json({
     message: 'Service request cancelled successfully',
+    warning,
     serviceRequest
   });
 }));
@@ -603,7 +620,7 @@ router.put('/:serviceId/update-status', [
     .isFloat({ min: 0 })
     .withMessage('Final price must be a positive number')
 ], validate, verifyToken, authorize('mechanic'), asyncHandler(async (req, res) => {
-  const { status, finalPrice } = req.body;
+  const { status, finalPrice, code } = req.body;
 
   const mechanicId = await findMechanicIdForUser(req.user);
   if (!mechanicId) {
@@ -616,7 +633,7 @@ router.put('/:serviceId/update-status', [
     return res.status(404).json({ message: 'Service request not found' });
   }
 
-  const error = await applyStatusChange(serviceRequest, status, { finalPrice });
+  const error = await applyStatusChange(serviceRequest, status, { finalPrice, code });
   if (error) {
     return res.status(400).json({ message: error });
   }

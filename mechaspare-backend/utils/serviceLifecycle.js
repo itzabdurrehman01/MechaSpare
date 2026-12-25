@@ -31,33 +31,48 @@ const findMechanicIdForUser = async (user) => {
 
 // Apply a status change; on completion credit the mechanic exactly once.
 // Returns an error message string, or null on success. Caller saves `service`.
-const applyStatusChange = async (service, status, { finalPrice, notes } = {}) => {
+const applyStatusChange = async (service, status, { finalPrice, notes, code } = {}) => {
   if (service.status === status) return null; // idempotent re-send
   if (!canTransition(service.status, status)) {
     return `Invalid status transition from ${service.status} to ${status}`;
   }
 
+  const rules = require('./jobRules'); // here, so the models load first
+  if (status === 'in_progress') {
+    const wrong = await rules.checkStartCode(service._id, code);
+    if (wrong) return wrong;
+  }
+  if (status === 'completed') {
+    if (service.extras?.some((e) => e.status === 'pending')) return 'The customer hasn’t answered your extra cost yet. Wait for them, or take it back.';
+    // The price only changes when the customer agrees to an extra cost.
+    if (finalPrice != null && Number(finalPrice) !== Number(service.pricing.finalPrice)) return 'The price can’t be changed here. Send the extra cost to the customer first. If you can’t see how, update your MechaSpare app.';
+  }
+
   service.status = status;
   if (notes) service.notes = notes;
+
+  if (status === 'on_the_way') service.leftAt = new Date();
 
   if (status === 'arrived' && !service.actualArrival) {
     service.actualArrival = new Date();
   }
 
   if (status === 'completed') {
-    if (finalPrice !== undefined && finalPrice !== null) {
-      service.pricing.finalPrice = finalPrice;
-      service.pricing.mechanicPrice = finalPrice;
-    }
     service.completionTime = new Date();
     if (service.actualArrival) {
       service.duration = Math.round((service.completionTime - service.actualArrival) / 60000);
     }
 
     const amount = Number(service.pricing.finalPrice) || 0;
+    const until = await rules.guaranteeUntil(service);
+    if (until) service.guarantee = { until };
+    if (service.guaranteeOf) {
+      await service.constructor.updateOne({ _id: service.guaranteeOf }, { $set: { 'guarantee.claim.status': 'done' } });
+      if (!amount) service.payment = { method: 'cash', status: 'paid', amount: 0, paidAt: new Date() }; // nothing to pay
+    }
     await Mechanic.updateOne(
       { _id: service.mechanic._id || service.mechanic },
-      { $inc: { totalJobs: 1, completedJobs: 1, 'earnings.total': amount, 'earnings.pending': amount } }
+      { $inc: { ...(service.guaranteeOf ? {} : { totalJobs: 1, completedJobs: 1 }), 'earnings.total': amount, 'earnings.pending': amount } }
     );
   }
 

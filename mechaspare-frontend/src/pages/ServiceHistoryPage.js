@@ -74,7 +74,7 @@ const ServiceHistoryPage = () => {
                   {j.rating?.customerRating && <span className="hist-item__rated"><Star size={13} /> You rated {j.rating.customerRating}</span>}
                 </div>
                 <div className="hist-item__end">
-                  <strong>{pkr(j.pricing?.finalPrice ?? j.pricing?.customerOffer)}</strong>
+                  <strong>{j.guaranteeOf && !j.pricing?.finalPrice ? t('Free') : pkr(j.pricing?.finalPrice ?? j.pricing?.customerOffer)}</strong>
                   <span className={`status-badge status-${unpaid ? 'pending' : j.status}`}>{unpaid ? 'to pay' : label(j.status)}</span>
                 </div>
                 <ChevronRight size={18} className="hist-item__chev" />

@@ -8,7 +8,7 @@ import { useToast } from '../../contexts/ToastContext';
 import './Booking.scss';
 import { useT } from '../../i18n';
 
-const MAX = 4;
+const MOST = 4;
 
 // Phone photos are big; shrink to ~1600px JPEG before uploading.
 export const shrink = (file) => new Promise((resolve) => {
@@ -27,7 +27,7 @@ export const shrink = (file) => new Promise((resolve) => {
   img.src = URL.createObjectURL(file);
 });
 
-const PhotoPicker = ({ value = [], onChange, kind = 'request-photo', alt = 'Problem', addLabel = 'Add photos', canRemove = true }) => {
+const PhotoPicker = ({ value = [], onChange, kind = 'request-photo', alt = 'Problem', addLabel = 'Add photos', canRemove = true, max: MAX = MOST }) => {
   const t = useT();
   const input = useRef(null);
   const [busy, setBusy] = useState(false);
@@ -65,7 +65,7 @@ const PhotoPicker = ({ value = [], onChange, kind = 'request-photo', alt = 'Prob
           <span>{value.length ? t('Add') : t(addLabel)}</span>
         </button>
       )}
-      <input ref={input} type="file" accept="image/jpeg,image/png,image/webp" capture="environment" multiple hidden onChange={(e) => { add(e.target.files); e.target.value = ''; }} />
+      <input ref={input} type="file" accept="image/jpeg,image/png,image/webp" capture="environment" multiple={MAX > 1} hidden onChange={(e) => { add(e.target.files); e.target.value = ''; }} />
     </div>
   );
 };

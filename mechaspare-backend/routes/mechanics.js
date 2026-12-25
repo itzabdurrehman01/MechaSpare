@@ -12,6 +12,7 @@ const ServiceRequest = require('../models/ServiceRequest');
 const { applyStatusChange, distanceKm } = require('../utils/serviceLifecycle');
 const storage = require('../services/storage');
 const areaPrices = require('../services/areaPrices');
+const rules = require('../utils/jobRules');
 const { sendCsv, readPeriod, pkDate } = require('../utils/csv');
 const { REQUEST_TTL_MS, ACTIVE_STATUSES, jobSummary, formatOffer, hasActiveJob, canTake, broadcastJob } = require('../utils/jobDispatch');
 // Customers and mechanics reach each other through in-app calls and chat, so
@@ -247,6 +248,8 @@ router.post('/jobs/:jobId/bid', [
   if (Number(amount) < 100) {
     return res.status(400).json({ message: 'Offers start at PKR 100' });
   }
+  const paused = await rules.pausedUntil(req.user._id);
+  if (paused) return res.status(403).json({ message: rules.pauseMessage(paused, 'mechanic'), pausedUntil: paused });
   if (await hasActiveJob(mechanic._id)) {
     return res.status(409).json({ message: 'Finish your current job before making new offers' });
   }
@@ -504,10 +507,10 @@ router.put('/jobs/:jobId/status', [
     return res.status(404).json({ message: 'Job not found' });
   }
 
-  const { status, notes, finalPrice } = req.body;
+  const { status, notes, finalPrice, code } = req.body;
 
   // Enforces the step order and credits earnings once, on completion.
-  const error = await applyStatusChange(job, status, { finalPrice, notes });
+  const error = await applyStatusChange(job, status, { finalPrice, notes, code });
   if (error) {
     return res.status(400).json({ message: error });
   }
@@ -520,9 +523,9 @@ router.put('/jobs/:jobId/status', [
   const who = (req.user.name || 'Your mechanic').split(' ')[0];
   const statusNote = {
     on_the_way: { title: `${who} is on the way`, body: 'Watch them come to you on the map.' },
-    arrived: { title: `${who} has arrived`, body: 'Your mechanic is at your car.' },
+    arrived: { title: `${who} has arrived`, body: status === 'arrived' ? `Give them your start code: ${await rules.startCodeOf(job._id)}.` : '' },
     in_progress: { title: 'Work has started', body: `${who} is working on your car.` },
-    completed: { title: 'Job done', body: `Pay ${pkr(job.pricing?.finalPrice)} to finish, then rate ${who}.` },
+    completed: { title: 'Job done', body: job.pricing?.finalPrice > 0 ? `Pay ${pkr(job.pricing.finalPrice)} to finish, then rate ${who}.` : 'There is nothing to pay.' },
     cancelled: { title: 'Your job was cancelled', body: `${who} can't make it. Request again to get new offers.` }
   }[status];
   if (statusNote) push.toUser(job.customer, { ...statusNote, url: `/track/${job._id}`, tag: `job-${job._id}` });

@@ -92,6 +92,8 @@ const userSchema = new mongoose.Schema({
     average: { type: Number, default: 0 },
     count: { type: Number, default: 0 }
   },
+  // After several late cancellations (utils/jobRules.js).
+  bookingPause: { until: Date, forgivenAt: Date },
   preferences: {
     notifications: {
       email: { type: Boolean, default: true },

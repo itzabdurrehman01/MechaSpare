@@ -35,9 +35,16 @@ const clearActiveRequest = async () => {
   if (active) await api('PUT', `/services/${active._id}/cancel`, token, { reason: 'test cleanup' });
 };
 
+/** The customer reads the start code from their screen; the mechanic types it and starts. */
+const startWork = async (customer, mechanic) => {
+  const code = (await customer.locator('.start-code > strong').innerText()).trim();
+  await mechanic.getByLabel('Start code').fill(code);
+  await mechanic.getByRole('button', { name: 'Start work' }).click();
+};
+
 /** Save a picture to look at, only when E2E_SHOTS names a folder. */
 const shot = async (page, name, options) => {
   if (process.env.E2E_SHOTS) { await page.waitForTimeout(500); await page.screenshot({ path: `${process.env.E2E_SHOTS}/${name}.png`, ...options }); }
 };
 
-module.exports = { shot, API, api, loginApi, signInAs, clearActiveRequest };
+module.exports = { shot, startWork, API, api, loginApi, signInAs, clearActiveRequest };

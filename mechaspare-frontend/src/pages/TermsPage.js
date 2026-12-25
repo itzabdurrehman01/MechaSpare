@@ -8,7 +8,7 @@ const TermsPage = () => {
         <div className="legal-page">
             <div className="page-header">
                 <h1>Terms of Service</h1>
-                <p>Last updated 18 December 2026</p>
+                <p>Last updated 25 December 2026</p>
             </div>
 
             <LegalNav />
@@ -34,8 +34,13 @@ const TermsPage = () => {
                     <p>You agree to not use the Services to cause nuisance, annoyance, inconvenience, or property damage, whether to the Third-Party Provider or any other party. In certain instances, you may be asked to provide proof of identity to access or use the Services, and you agree that you may be denied access to or use of the Services if you refuse to provide proof of identity.</p>
                 </section>
 
+                <section>
+                    <h2>5. Extra Costs, Cancelling and Repair Guarantee</h2>
+                    <p>The agreed price changes only if the customer approves an extra cost in the app. Work starts when the customer gives the mechanic the start code. A cancellation is late if a customer cancels after the mechanic has set off, or a mechanic cancels after taking the job. After several late cancellations in 30 days an account is paused for a day, and for longer if it happens again. If the same problem comes back within the guarantee period shown on the job, the mechanic who did the repair is expected to fix it again free of charge. Jump starts, check-ups, fuel delivery and towing are not covered, and new faults are not part of the guarantee.</p>
+                </section>
+
                  <section>
-                    <h2>5. Disclaimer</h2>
+                    <h2>6. Disclaimer</h2>
                     <p>The services are provided "as is" and "as available." MechaSpare disclaims all representations and warranties, express, implied, or statutory, not expressly set out in these terms, including the implied warranties of merchantability, fitness for a particular purpose, and non-infringement. In addition, MechaSpare makes no representation, warranty, or guarantee regarding the reliability, timeliness, quality, suitability, or availability of the services or any services requested through the use of the platform.</p>
                 </section>
             </div>

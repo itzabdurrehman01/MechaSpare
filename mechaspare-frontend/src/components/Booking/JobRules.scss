@@ -1,0 +1,46 @@
+// Boxes for the start code, extra costs, guarantee and pauses.
+.rule {
+  display: flex; align-items: center; gap: 0.75rem; padding: 0.95rem; border: 1px solid var(--border-light); border-radius: var(--radius-lg); background: var(--bg-surface-secondary); color: var(--text-primary);
+  > svg { flex-shrink: 0; }
+  > div { flex: 1; min-width: 0; }
+  h2 { display: flex; align-items: center; gap: 0.45rem; margin: 0; font-size: 1.02rem; line-height: 1.35; svg { flex-shrink: 0; } }
+  p { margin: 0.2rem 0 0; font-size: 0.9rem; line-height: 1.5; color: var(--text-secondary); overflow-wrap: anywhere; }
+  &--stack { display: grid; align-items: stretch; gap: 0.7rem; p { margin: 0; } }
+  &.is-now { border: 2px solid var(--safety); background: var(--bg-surface); }
+  &.is-paused { border-color: transparent; background: var(--status-warning-bg); p { color: var(--text-primary); } }
+}
+.start-code > strong { font-family: var(--font-display); font-size: 1.7rem; letter-spacing: 0.08em; font-variant-numeric: tabular-nums; }
+.start-code.is-now > strong { font-size: 2.1rem; }
+
+.rule__actions { display: flex; flex-wrap: wrap; gap: 0.6rem; > button { flex: 1 1 10.5rem; } svg { flex-shrink: 0; } }
+.rule__yes, .rule__no {
+  display: inline-flex; align-items: center; justify-content: center; gap: 0.4rem; min-height: 46px; padding: 0 1rem; border: 1.5px solid var(--border-medium); border-radius: var(--radius-md); background: var(--bg-surface); color: var(--text-primary); font: inherit; font-weight: 700; cursor: pointer;
+  &:hover:not(:disabled) { border-color: var(--text-primary); }
+  &:disabled { opacity: 0.55; cursor: default; }
+  &:focus-visible { outline: 3px solid var(--signal); outline-offset: 2px; }
+}
+.rule__yes { border-color: var(--safety); background: var(--safety); color: var(--safety-ink); &:hover:not(:disabled) { border-color: var(--safety-hover); background: var(--safety-hover); } }
+.rule__form {
+  display: grid; gap: 0.75rem;
+  > label, .extra-photo { display: grid; gap: 0.35rem; > span { font-weight: 600; font-size: 0.92rem; } }
+  input:not([type='radio']):not([type='file']), textarea { width: 100%; min-height: 46px; padding: 0.6rem 0.8rem; border: 1px solid var(--border-medium); border-radius: var(--radius-md); background: var(--input-bg); color: var(--text-primary); font: inherit; &:focus { outline: none; border-color: var(--signal); box-shadow: var(--shadow-glow); } }
+  fieldset { display: grid; margin: 0; padding: 0; border: 0; legend { padding: 0; font-weight: 600; font-size: 0.92rem; } label { display: flex; align-items: center; gap: 0.55rem; min-height: 44px; cursor: pointer; } input { width: 20px; height: 20px; accent-color: var(--signal); } }
+}
+
+.extras {
+  list-style: none; margin: 0; padding: 0; display: grid; gap: 0.6rem;
+  li { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; }
+  img { display: block; width: 56px; height: 56px; border-radius: 10px; object-fit: cover; }
+  span { flex: 1; min-width: 8rem; display: grid; gap: 0.1rem; overflow-wrap: anywhere; }
+  small { color: var(--text-secondary); font-size: 0.86rem; }
+  b { white-space: nowrap; }
+  .is-declined b { text-decoration: line-through; color: var(--text-tertiary); }
+  button { min-height: 44px; padding: 0 0.4rem; border: 0; background: none; color: var(--primary); font: inherit; font-weight: 600; cursor: pointer; &:hover { text-decoration: underline; } }
+}
+.free-repairs { border: 2px solid var(--safety); ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 1rem; } li { display: grid; gap: 0.4rem; } li + li { padding-top: 1rem; border-top: 1px solid var(--border-light); } .rule__actions { max-width: 26rem; margin-top: 0.3rem; } }
+
+.code-entry {
+  display: grid; gap: 0.4rem;
+  > span { font-weight: 600; } small { color: var(--text-secondary); line-height: 1.45; }
+  input { width: 100%; min-height: 58px; border: 1.5px solid var(--border-medium); border-radius: var(--radius-md); background: var(--input-bg); color: var(--text-primary); font-family: var(--font-display); font-size: 1.6rem; letter-spacing: 0.35em; text-align: center; &:focus { outline: none; border-color: var(--signal); box-shadow: var(--shadow-glow); } }
+}

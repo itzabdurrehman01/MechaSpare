@@ -1,7 +1,7 @@
 // A whole job in two browsers: the customer asks, a mechanic does the work, the
 // customer pays online, both leave ratings, and the mechanic gets paid out.
 const { test, expect } = require('@playwright/test');
-const { api, loginApi, signInAs, clearActiveRequest } = require('./helpers');
+const { api, loginApi, signInAs, clearActiveRequest, startWork } = require('./helpers');
 
 test('a job from request to rating and payout', async ({ browser, page: customer }) => {
   test.setTimeout(120_000);
@@ -32,9 +32,9 @@ test('a job from request to rating and payout', async ({ browser, page: customer
 
   // The mechanic does the work, and the customer's page follows along.
   await expect(mechanic).toHaveURL(/\/mechanic\/job\//);
-  for (const step of ['Start driving to the customer', "I've arrived", 'Start work', 'Mark job done']) {
-    await mechanic.getByRole('button', { name: step }).click();
-  }
+  for (const step of ['Start driving to the customer', "I've arrived"]) await mechanic.getByRole('button', { name: step }).click();
+  await startWork(customer, mechanic);
+  await mechanic.getByRole('button', { name: 'Mark job done' }).click();
   await expect(mechanic.getByRole('heading', { name: 'Job done' })).toBeVisible();
 
   // The customer pays online on the test payment page, then rates.

@@ -12,6 +12,7 @@ import ReceiptButton from '../components/UI/ReceiptButton';
 import MechanicProfileModal from '../components/Mechanic/MechanicProfileModal';
 import JobPhotos from '../components/Booking/JobPhotos';
 import JobCall from '../components/Booking/JobCall';
+import { ExtraCosts, Guarantee, StartCode, cancelQuestion } from '../components/Booking/JobRules';
 import { useT } from '../i18n';
 import { resolveAssetUrl } from '../services/sparePartsService';
 import '../components/Booking/Booking.scss';
@@ -88,6 +89,7 @@ const TrackingPage = () => {
   const status = job?.status;
   const isPaid = job?.payment?.status === 'paid';
   const isRated = !!job?.rating?.customerRating;
+  const free = !!job?.guaranteeOf && !price; // a repair under the guarantee
 
   const markers = useMemo(() => {
     if (!job) return [];
@@ -108,7 +110,7 @@ const TrackingPage = () => {
       case 'on_the_way': return eta ? `${firstName} arrives in ${eta} min` : `${firstName} is on the way`;
       case 'arrived': return `${firstName} has arrived`;
       case 'in_progress': return 'Work in progress';
-      case 'completed': return isPaid ? 'Job done and paid' : 'Job done';
+      case 'completed': return isPaid && !free ? 'Job done and paid' : 'Job done';
       case 'cancelled': return 'This request was cancelled';
       case 'pending': return 'Still waiting for offers';
       default: return 'Loading…';
@@ -120,17 +122,17 @@ const TrackingPage = () => {
       case 'on_the_way': return route ? `${route.distanceKm} km away by road.` : 'Live location appears once they start driving.';
       case 'arrived': return 'Meet them at your car.';
       case 'in_progress': return 'They’ll mark the job done when it’s fixed.';
-      case 'completed': return isPaid ? (isRated ? 'Thanks for rating your mechanic.' : 'How did it go?') : `Pay ${pkr(price)} to finish.`;
+      case 'completed': return free ? t('This repair was free.') : isPaid ? (isRated ? 'Thanks for rating your mechanic.' : 'How did it go?') : `Pay ${pkr(price)} to finish.`;
       default: return '';
     }
   })();
 
   const cancel = async () => {
-    if (!window.confirm(`Cancel this job? ${firstName} will be told straight away.`)) return;
+    if (!window.confirm(cancelQuestion(t, job, { name: firstName }))) return;
     setCancelling(true);
     try {
-      await bookingService.cancel(serviceId, 'Cancelled by customer');
-      showToast('Job cancelled.', 'info');
+      const { warning } = await bookingService.cancel(serviceId, 'Cancelled by customer');
+      showToast(warning ? `Job cancelled. ${warning}` : 'Job cancelled.', 'info');
       refresh();
     } catch (e) {
       showToast(e.message, 'error');
@@ -213,8 +215,11 @@ const TrackingPage = () => {
             </div>
           )}
 
+          {user?.role === 'customer' && <StartCode code={job.startCode} name={firstName} arrived={status === 'arrived'} />}
+          {user?.role === 'customer' && <ExtraCosts job={job} name={firstName} onDone={refresh} />}
+
           <dl className="trip-facts">
-            <div><dt>{job.notes?.startsWith('Parts:') ? 'Total (with parts)' : t('Agreed price')}</dt><dd className="trip-facts__price">{pkr(price)}</dd></div>
+            <div><dt>{job.notes?.startsWith('Parts:') || job.extras?.some((e) => e.status === 'approved') ? t('Total with extra costs') : t('Agreed price')}</dt><dd className="trip-facts__price">{free ? t('Free') : pkr(price)}</dd></div>
             <div><dt><Wrench size={14} /> {t('Problem')}</dt><dd>{job.issue}</dd></div>
             <div><dt><Car size={14} /> {t('Car')}</dt><dd>{job.vehicle.make} {job.vehicle.model} {job.vehicle.year}</dd></div>
             <div><dt><MapPin size={14} /> {t('Location')}</dt><dd>{job.location.address || 'Pinned location'}</dd></div>
@@ -233,7 +238,7 @@ const TrackingPage = () => {
           {status === 'completed' && !isPaid && (
             <button type="button" className="book__cta" onClick={() => setPayOpen(true)}>Pay {pkr(price)}</button>
           )}
-          {status === 'completed' && isPaid && !isRated && (
+          {status === 'completed' && isPaid && !isRated && !job.guaranteeOf && (
             <button type="button" className="book__cta" onClick={() => setRateOpen(true)}>Rate {firstName}</button>
           )}
           {status === 'completed' && isPaid && isRated && (
@@ -247,11 +252,12 @@ const TrackingPage = () => {
               <Heart size={17} fill={isFav ? 'currentColor' : 'none'} /> {isFav ? `${firstName} is a favourite` : `Add ${firstName} to favourites`}
             </button>
           )}
+          {status === 'completed' && user?.role === 'customer' && <Guarantee job={job} name={firstName} onDone={refresh} />}
           {['completed', 'cancelled'].includes(status) && (
             <div className="trip-after">
               <Link
                 to="/request-service"
-                className={`book__raise-btn trip-after__btn${status === 'completed' && !(isPaid && isRated) ? ' is-secondary' : ''}`}
+                className={`book__raise-btn trip-after__btn${status === 'completed' && !(isPaid && (isRated || job.guaranteeOf)) ? ' is-secondary' : ''}`}
               >
                 {t('Book another mechanic')}
               </Link>

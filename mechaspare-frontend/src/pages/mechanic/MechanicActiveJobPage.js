@@ -21,6 +21,8 @@ import './MechanicActiveJobPage.scss';
 import api from '../../services/apiService';
 import PhotoPicker from '../../components/Booking/PhotoPicker';
 import JobCall from '../../components/Booking/JobCall';
+import { AskExtra, cancelQuestion } from '../../components/Booking/JobRules';
+import { useT } from '../../i18n';
 
 // Mechanics rate customers too, so other mechanics know who they're working for.
 const RateCustomer = ({ jobId, firstName, already }) => {
@@ -99,7 +101,8 @@ const MechanicActiveJobPage = () => {
   const { showToast } = useToast();
   const { job, error, refresh, route, setRoute } = useLiveJob(jobId, { trackMechanic: false });
   const [busy, setBusy] = useState(false);
-  const [parts, setParts] = useState('');
+  const [code, setCode] = useState('');
+  const t = useT();
   const [chatOpen, setChatOpen] = useState(false);
   const [unread, setUnread] = useState(0);
 
@@ -127,7 +130,6 @@ const MechanicActiveJobPage = () => {
   }, [status, target && target.join(','), position && position.map((n) => n.toFixed(3)).join(',')]);
 
   const agreed = job?.pricing?.finalPrice ?? job?.pricing?.customerOffer ?? 0;
-  const partsCost = Number(parts) || 0;
   const customerName = job?.customer?.name || 'Customer';
   const firstName = customerName.split(' ')[0];
 
@@ -144,10 +146,11 @@ const MechanicActiveJobPage = () => {
   const advance = async () => {
     const next = NEXT[status];
     if (!next) return;
-    if (next.status === 'completed' && !window.confirm(`Mark the job done? ${firstName} will be asked to pay ${pkr(agreed + partsCost)}.`)) return;
+    if (next.status === 'completed' && !window.confirm(agreed > 0 ? `Mark the job done? ${firstName} will be asked to pay ${pkr(agreed)}.` : 'Mark the free repair done?')) return;
     setBusy(true);
     try {
-      await bookingService.setStatus(jobId, next.status, next.status === 'completed' && partsCost > 0 ? { finalPrice: agreed + partsCost, notes: `Parts: ${pkr(partsCost)}` } : {});
+      await bookingService.setStatus(jobId, next.status, next.status === 'in_progress' ? { code } : {});
+      setCode('');
       await refresh();
     } catch (e) {
       showToast(e.message, 'error');
@@ -157,9 +160,10 @@ const MechanicActiveJobPage = () => {
   };
 
   const cancel = async () => {
-    if (!window.confirm('Cancel this job? The customer will be told and can book someone else.')) return;
+    if (!window.confirm(cancelQuestion(t, job, { mechanic: true }))) return;
     try {
-      await bookingService.cancel(jobId, 'Cancelled by mechanic');
+      const { warning } = await bookingService.cancel(jobId, 'Cancelled by mechanic');
+      if (warning) showToast(warning, 'info');
       refresh();
     } catch (e) {
       showToast(e.message, 'error');
@@ -205,7 +209,7 @@ const MechanicActiveJobPage = () => {
         </div>
 
         <dl className="trip-facts">
-          <div><dt>{job.notes?.startsWith('Parts:') ? 'Total (with parts)' : 'Agreed price'}</dt><dd className="trip-facts__price">{pkr(agreed)}</dd></div>
+          <div><dt>{job.notes?.startsWith('Parts:') || job.extras?.some((e) => e.status === 'approved') ? 'Total with extra costs' : 'Agreed price'}</dt><dd className="trip-facts__price">{job.guaranteeOf && !agreed ? 'Free repair' : pkr(agreed)}</dd></div>
           <div><dt><Wrench size={14} /> Problem</dt><dd>{job.issue}</dd></div>
           <div><dt><Car size={14} /> Car</dt><dd>{job.vehicle.make} {job.vehicle.model} {job.vehicle.year}</dd></div>
           <div><dt><MapPin size={14} /> Location</dt><dd>{job.location.address || 'Pinned location'}</dd></div>
@@ -221,25 +225,24 @@ const MechanicActiveJobPage = () => {
 
         {['arrived', 'in_progress', 'completed'].includes(status) && <WorkPhotos jobId={jobId} status={status} photos={job.photos} onSaved={refresh} />}
 
-        {status === 'in_progress' && (
-          <label className="mjob__parts">
-            <span>Parts used (optional)</span>
-            <div>
-              <em>PKR</em>
-              <input inputMode="numeric" aria-label="Parts cost in PKR" value={parts} onChange={(e) => setParts(e.target.value.replace(/\D/g, ''))} placeholder="0" />
-            </div>
-            <small>Customer pays {pkr(agreed + partsCost)} in total.</small>
+        {['arrived', 'in_progress'].includes(status) && !isPaid && <AskExtra job={job} name={firstName} onDone={refresh} />}
+
+        {status === 'arrived' && (
+          <label className="code-entry">
+            <span>Start code</span>
+            <input inputMode="numeric" autoComplete="off" maxLength={4} value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 4))} />
+            <small>Ask {firstName} for the 4 numbers on their screen.</small>
           </label>
         )}
 
         {next && (
-          <button type="button" className="book__cta mjob__next" onClick={advance} disabled={busy}>
+          <button type="button" className="book__cta mjob__next" onClick={advance} disabled={busy || (status === 'arrived' && code.length !== 4)}>
             {busy ? <Loader2 className="spin" size={20} /> : next.label}
           </button>
         )}
 
         {status === 'completed' && (
-          isPaid ? (
+          job.guaranteeOf && !agreed ? <div className="trip-done"><CheckCircle2 size={22} /> <span>Free repair done. Thanks for putting it right.</span></div> : isPaid ? (
             <div className="trip-done"><CheckCircle2 size={22} /> <span>Paid {pkr(job.payment.amount || agreed)} by {job.payment.method}{job.payment.tip ? `, plus a ${pkr(job.payment.tip)} tip for you` : ''}. Nice work!</span></div>
           ) : (
             <div className="mjob__collect">Collect <strong>{pkr(agreed)}</strong> from {firstName}, or wait for them to pay in the app.</div>

@@ -79,26 +79,6 @@
   &:hover { background: var(--primary-light); text-decoration: none; }
 }
 
-.mjob__parts {
-  display: grid;
-  gap: 0.4rem;
-  > span { font-weight: 600; }
-  div {
-    display: flex;
-    align-items: center;
-    gap: 0.4rem;
-    padding: 0 0.8rem;
-    min-height: 48px;
-    border-radius: var(--radius-md);
-    border: 1px solid var(--border-medium);
-    background: var(--input-bg);
-    &:focus-within { border-color: var(--signal); }
-  }
-  em { font-style: normal; color: var(--text-tertiary); font-weight: 600; }
-  input { flex: 1; border: 0; outline: 0; background: transparent; color: var(--text-primary); font: inherit; font-size: 1.1rem; font-weight: 700; }
-  small { color: var(--text-tertiary); }
-}
-
 .mjob__next { min-height: 60px; font-size: 1.1rem; }
 
 .mjob__collect {

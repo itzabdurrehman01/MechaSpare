@@ -88,6 +88,35 @@ const serviceRequestSchema = new mongoose.Schema({
   },
   // Fitting parts bought in this order.
   fitOrder: { type: mongoose.Schema.Types.ObjectId, ref: 'Order' },
+  // The customer gives this to the mechanic at the car (utils/jobRules.js). Never sent to the mechanic.
+  startCode: { type: String, select: false },
+  startCodeFails: { type: Number, select: false },
+  startCodeLockedUntil: { type: Date, select: false },
+  // Costs found during the job. Approved ones are already in pricing.finalPrice.
+  extras: [{
+    label: { type: String, required: true, maxlength: 100 },
+    amount: { type: Number, required: true, min: 0 },
+    photo: String,
+    status: { type: String, enum: ['pending', 'approved', 'declined'], default: 'pending' },
+    createdAt: { type: Date, default: Date.now },
+    answeredAt: Date
+  }],
+  // Late = the other side was already counting on it.
+  cancellation: { by: { type: String, enum: ['customer', 'mechanic', 'admin'] }, at: Date, late: Boolean },
+  // Free repair if the same problem comes back before `until`.
+  guarantee: {
+    until: Date,
+    claim: {
+      status: { type: String, enum: ['open', 'visiting', 'done', 'with_admin'] },
+      details: String,
+      askedAt: Date,
+      location: { coordinates: { type: [Number], default: undefined }, address: String },
+      visit: { type: mongoose.Schema.Types.ObjectId, ref: 'ServiceRequest' }
+    }
+  },
+  // This job is that free repair, for the job named here.
+  guaranteeOf: { type: mongoose.Schema.Types.ObjectId, ref: 'ServiceRequest' },
+  leftAt: Date, // when the mechanic set off
   estimatedArrival: Date,
   actualArrival: Date,
   completionTime: Date,

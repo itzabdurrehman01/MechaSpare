@@ -2,6 +2,8 @@
 // A one-page PDF receipt for a mechanic job or a parts order.
 const PDFDocument = require('pdfkit');
 
+const { approvedExtras, extrasTotal } = require('./jobRules');
+
 const INK = '#15191e';
 const SOFT = '#59626c';
 const LINE = '#dbe1e6';
@@ -31,10 +33,10 @@ const jobReceipt = (job) => {
       ['Car', [job.vehicle?.make, job.vehicle?.model, job.vehicle?.year].filter(Boolean).join(' ')],
       ['Place', job.location?.address]
     ],
-    lines: [[job.issue, '', price]],
+    lines: [[job.issue, '', price - extrasTotal(job)], ...approvedExtras(job).map((e) => [e.label, '', e.amount])],
     sums: tip ? [['Tip for the mechanic', tip]] : [],
     total: price + tip,
-    status: paid ? `Paid by ${method} on ${when(job.payment.paidAt || job.updatedAt)}.` : 'Not paid yet.',
+    status: job.guaranteeOf && !price ? 'Free under the repair guarantee.' : paid ? `Paid by ${method} on ${when(job.payment.paidAt || job.updatedAt)}.` : 'Not paid yet.',
     refund: job.payment?.refundAmount ? `Refunded ${pkr(job.payment.refundAmount)} on ${when(job.payment.refundedAt)}.` : ''
   };
 };

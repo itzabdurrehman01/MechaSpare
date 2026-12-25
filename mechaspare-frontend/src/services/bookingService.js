@@ -26,6 +26,16 @@ export const bookingService = {
   cancel: (id, reason) => call(() => api.put(`/services/${id}/cancel`, { reason }), 'Could not cancel'),
   getStatus: (id) => call(() => api.get(`/services/${id}/status`), 'Could not load this job').then((d) => d.serviceRequest),
 
+  // When a job doesn't go to plan (routes/jobRules.js)
+  answerExtra: (id, extraId, approve) => call(() => api.post(`/job-rules/jobs/${id}/extras/${extraId}/answer`, { approve }), 'Could not send your answer'),
+  askExtra: (id, extra) => call(() => api.post(`/job-rules/jobs/${id}/extras`, extra), 'Could not send the extra cost'),
+  takeBackExtra: (id, extraId) => call(() => api.delete(`/job-rules/jobs/${id}/extras/${extraId}`), 'Could not take it back'),
+  askGuarantee: (id, body) => call(() => api.post(`/job-rules/jobs/${id}/guarantee`, body), 'Could not ask for a free repair'),
+  guarantees: () => call(() => api.get('/job-rules/guarantees'), 'Could not load free repairs').then((d) => d.guarantees),
+  startGuarantee: (id) => call(() => api.post(`/job-rules/guarantees/${id}/start`), 'Could not start this').then((d) => d.job),
+  refuseGuarantee: (id, reason) => call(() => api.post(`/job-rules/guarantees/${id}/decline`, { reason }), 'Could not send this'),
+  pause: () => call(() => api.get('/job-rules/pause'), 'Could not check your account'),
+
   // Mechanic
   savePhotos: (jobId, photos) => call(() => api.put(`/mechanics/jobs/${jobId}/photos`, photos), 'Could not save the photos').then((d) => d.photos),
   availableJobs: (maxDistance = 25) => call(() => api.get('/mechanics/available-jobs', { params: { maxDistance } }), 'Could not load requests').then((d) => d.jobs || []),

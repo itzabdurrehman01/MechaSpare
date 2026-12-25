@@ -29,4 +29,10 @@ const scheduleReminders = (logger = console) => {
   return setInterval(() => remindUpcoming().catch((err) => logger.error(`Booking reminders failed: ${err.message}`)), 5 * 60_000);
 };
 
-module.exports = { remindUpcoming, scheduleReminders };
+/** Free repairs nobody answered go to an admin. */
+const scheduleGuarantees = (logger = console) => {
+  if (process.env.NODE_ENV === 'test') return null;
+  return setInterval(() => require('./jobRules').escalateGuarantees().catch((err) => logger.error(`Checking free repairs failed: ${err.message}`)), 60 * 60_000);
+};
+
+module.exports = { remindUpcoming, scheduleReminders, scheduleGuarantees };

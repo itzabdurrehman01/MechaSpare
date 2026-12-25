@@ -40,14 +40,14 @@ router.get('/', verifyToken, authorize('admin'), [query('status').optional().isI
   const disputes = await Dispute.find(filter).populate('customer', 'name email phone').sort({ createdAt: -1 }).limit(200).lean();
   // Attach what each one is about.
   const jobs = await ServiceRequest.find({ _id: { $in: disputes.filter((d) => d.kind === 'service').map((d) => d.ref) } })
-    .select('issue pricing payment status mechanic images photos').populate({ path: 'mechanic', select: 'user', populate: { path: 'user', select: 'name' } }).lean();
+    .select('issue pricing payment status mechanic images photos extras').populate({ path: 'mechanic', select: 'user', populate: { path: 'user', select: 'name' } }).lean();
   const orders = await Order.find({ _id: { $in: disputes.filter((d) => d.kind === 'order').map((d) => d.ref) } }).select('items total paymentStatus paymentMethod orderStatus').lean();
   const byId = new Map([...jobs, ...orders].map((x) => [String(x._id), x]));
   res.json({
     disputes: disputes.map((d) => {
       const t = byId.get(String(d.ref));
       const about = !t ? null : d.kind === 'service'
-        ? { title: t.issue, amount: t.payment?.amount ?? t.pricing?.finalPrice, paid: t.payment?.status, method: t.payment?.method, mechanic: t.mechanic?.user?.name, photos: { problem: t.images || [], before: t.photos?.before || [], after: t.photos?.after || [] } }
+        ? { title: t.issue, amount: t.payment?.amount ?? t.pricing?.finalPrice, paid: t.payment?.status, method: t.payment?.method, mechanic: t.mechanic?.user?.name, extras: (t.extras || []).map(({ label, amount, status, photo }) => ({ label, amount, status, photo })), photos: { problem: t.images || [], before: t.photos?.before || [], after: t.photos?.after || [] } }
         : { title: t.items.map((i) => i.name).join(', '), amount: t.total, paid: t.paymentStatus, method: t.paymentMethod, status: t.orderStatus };
       return { ...d, about };
     })

@@ -118,6 +118,7 @@ const DisputeRow = ({ d, onDone }) => {
         <div className="dispute__body">
           <p className="dispute__details">“{d.details}”</p>
           <p className="admin-tool__muted">{[d.customer?.email, d.customer?.phone].filter(Boolean).join(', ')}. Payment: {d.about?.paid || 'unknown'}{d.about?.method ? ` (${d.about.method})` : ''}</p>
+          {d.about?.extras?.length > 0 && <p className="admin-tool__muted">Extra costs: {d.about.extras.map((x) => `${x.label}, ${pkr(x.amount)} (${{ approved: 'approved', declined: 'refused', pending: 'not answered' }[x.status]})`).join('; ')}</p>}
           {[['problem', 'Problem'], ['before', 'Before'], ['after', 'After']].map(([k, label]) => d.about?.photos?.[k]?.length > 0 && <PhotoRow key={k} label={label} photos={d.about.photos[k]} />)}
           <label className="adm-field"><span>What did you decide? The customer sees this.</span><textarea rows={2} value={resolution} onChange={(e) => setResolution(e.target.value)} maxLength={1000} /></label>
           <div className="dispute__refund">
@@ -137,6 +138,28 @@ const DisputeRow = ({ d, onDone }) => {
   );
 };
 
+// Accounts stopped for a while after several late cancellations.
+const PausedAccounts = () => {
+  const { showToast } = useToast();
+  const [list, setList] = useState([]);
+  const load = () => api.get('/job-rules/pauses').then((r) => setList(r.data.paused)).catch(() => {});
+  useEffect(() => { load(); }, []);
+  if (!list.length) return null;
+  const end = async (u) => {
+    try { await api.delete(`/job-rules/pauses/${u._id}`); showToast(`${u.name} can use MechaSpare again`, 'success'); } catch (e) { showToast(errMsg(e, 'Could not end the pause'), 'error'); }
+    load();
+  };
+  return (
+    <section className="admin-tool adm-paused">
+      <h2>Paused for late cancellations</h2>
+      <ul>{list.map((u) => (
+        <li key={u._id}><span><strong>{u.name}</strong><small>{u.role === 'mechanic' ? 'Mechanic' : 'Driver'}, {u.phone}, until {new Date(u.until).toLocaleString('en-PK', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}</small></span>
+          <button type="button" className="adm-btn" onClick={() => end(u)}>End pause</button></li>
+      ))}</ul>
+    </section>
+  );
+};
+
 export const DisputesPanel = () => {
   const [status, setStatus] = useState('open');
   const [list, setList] = useState(null);
@@ -145,6 +168,7 @@ export const DisputesPanel = () => {
   useEffect(() => { setList(null); load(); }, [status]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <>
+      <PausedAccounts />
       <div className="adm-bar"><Tabs label="Problems" value={status} onChange={setStatus} options={[['open', 'To settle'], ['resolved', 'Resolved'], ['rejected', 'Rejected']]} /></div>
       {list === null ? <Skeleton /> : list.length === 0 ? (
         <Empty icon={Scale} title={status === 'open' ? 'No problems to settle' : 'Nothing here'}>{status === 'open' ? 'When a customer reports a bad job or order, you decide it here.' : 'Choose another tab to see more.'}</Empty>
@@ -218,6 +242,8 @@ export const PromosPanel = () => {
 const FIELDS = [
   ['commissionPercent', 'MechaSpare fee on each job', '%', 'Shown on mechanics’ statements.'],
   ['minCustomerOffer', 'Lowest price a driver can offer', 'PKR', ''],
+  ['cancelLimit', 'Late cancellations before a pause', 'Times', 'In 30 days, for drivers and mechanics. Use 0 for no pauses.'],
+  ['guaranteeDays', 'Repair guarantee', 'Days', 'Free repair if the same problem comes back. Use 0 for no guarantee.'],
   ['priceJumpStart', 'Battery jump start', 'PKR', ''],
   ['priceTyreChange', 'Tyre change', 'PKR', ''],
   ['priceOilChange', 'Oil change', 'PKR', ''],
@@ -229,7 +255,7 @@ const FIELDS = [
   ['freeShippingOver', 'Free delivery on orders over', 'PKR', 'Use 0 to always charge for delivery.'],
   ['referralReward', 'Reward for each person', 'PKR', 'Credit for both people when an invited driver finishes their first booking.'],
 ];
-const SETTING_GROUPS = [['Mechanic jobs', ['commissionPercent', 'minCustomerOffer']], ['Set prices (0 hides the job)', ['priceJumpStart', 'priceTyreChange', 'priceOilChange', 'priceCheckup', 'priceFitting']], ['Suggested tow price', ['towBase', 'towPerKm']], ['Parts delivery', ['shippingFee', 'freeShippingOver']], ['Invite a friend', ['referralReward']]];
+const SETTING_GROUPS = [['Mechanic jobs', ['commissionPercent', 'minCustomerOffer', 'cancelLimit', 'guaranteeDays']], ['Set prices (0 hides the job)', ['priceJumpStart', 'priceTyreChange', 'priceOilChange', 'priceCheckup', 'priceFitting']], ['Suggested tow price', ['towBase', 'towPerKm']], ['Parts delivery', ['shippingFee', 'freeShippingOver']], ['Invite a friend', ['referralReward']]];
 export const SettingsPanel = () => {
   const { showToast } = useToast();
   const [values, setValues] = useState(null);
