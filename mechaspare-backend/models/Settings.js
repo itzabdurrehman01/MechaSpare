@@ -26,9 +26,12 @@ const Settings = mongoose.model('Settings', settingsSchema);
 
 let cache = null;
 let cachedAt = 0;
-/** Current settings (cached for 30 s). */
+// On Vercel several copies of the server run at once and can't clear each other's
+// cache, so there it's read every time: a changed price must show everywhere.
+const CACHE_FOR = process.env.VERCEL ? 0 : 30_000;
+/** Current settings (cached for 30 s, except on Vercel). */
 Settings.current = async () => {
-  if (cache && Date.now() - cachedAt < 30_000) return cache;
+  if (cache && Date.now() - cachedAt < CACHE_FOR) return cache;
   cache = (await Settings.findOne({ key: 'platform' }).lean()) || (await Settings.create({ key: 'platform' })).toObject();
   cachedAt = Date.now();
   return cache;

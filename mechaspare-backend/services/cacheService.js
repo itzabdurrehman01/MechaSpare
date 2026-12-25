@@ -20,7 +20,9 @@ class MemoryStore {
   }
   async set(key, value, ttl) {
     if (this.map.size >= this.max) this.map.delete(this.map.keys().next().value); // drop oldest
-    this.map.set(key, { value, expires: Date.now() + ttl * 1000 });
+    // On Vercel another copy of the server may have changed the data, so don't keep it long.
+    const seconds = process.env.VERCEL ? Math.min(ttl, 10) : ttl;
+    this.map.set(key, { value, expires: Date.now() + seconds * 1000 });
   }
   async del(keys) { keys.forEach((k) => this.map.delete(k)); }
   async delPrefix(prefix) { [...this.map.keys()].filter((k) => k.startsWith(prefix)).forEach((k) => this.map.delete(k)); }
