@@ -8,6 +8,7 @@ import { useMechanicStore } from '../../stores/mechanicStore';
 import { useThemeStore } from '../../stores/themeStore';
 import { LANGUAGES, useLanguageStore, useT } from '../../i18n';
 import { useToast } from '../../contexts/ToastContext';
+import LiveRequests from './LiveRequests';
 import logo from '../../assets/images/logo.PNG';
 import './MechanicLayout.scss';
 
@@ -110,6 +111,8 @@ const MechanicLayout = () => {
           <Outlet />
         </main>
       </div>
+
+      <LiveRequests />
 
       <nav className="portal__tabbar" aria-label={t('Mechanic portal')}>
         {allLinks.filter((l) => MOBILE.includes(l.to)).map(({ to, icon: Icon, label }) => (

@@ -4,14 +4,18 @@
 
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import Button from './Button';
 import { isNativeApp } from '../../native';
 import { useT } from '../../i18n';
 import './PrivacyBanner.scss';
 
+// On small phones it would cover the sign-in buttons; it shows on the next page instead.
+const SIGN_IN_PAGES = /^\/(auth|admin\/login|reset-password)/;
+
 const PrivacyBanner = () => {
   const t = useT();
+  const { pathname } = useLocation();
   const [isVisible, setIsVisible] = useState(() => !isNativeApp && !localStorage.getItem('cookie_consent'));
 
   const close = () => {
@@ -21,7 +25,7 @@ const PrivacyBanner = () => {
 
   return (
     <AnimatePresence>
-      {isVisible && (
+      {isVisible && !SIGN_IN_PAGES.test(pathname) && (
         <motion.div
           className="privacy-banner"
           role="region"

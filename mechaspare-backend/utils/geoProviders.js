@@ -95,20 +95,39 @@ const reverseGeocode = (lat, lng) => {
   }));
 };
 
-// Driving route between two [lat, lng] points. Returns the path as [lat, lng] pairs.
-const drivingRoute = (from, to) => {
-  const key = `o:${from.map((n) => n.toFixed(4))}>${to.map((n) => n.toFixed(4))}`;
+// One turn for the mechanic's directions. `at` is how far along the route it comes, in metres.
+const turnOf = ({ maneuver = {}, name = '', ref = '' }, at) => {
+  const { type, modifier = 'straight', exit } = maneuver;
+  const kind = /roundabout|rotary/.test(type) ? 'roundabout' : type === 'arrive' ? 'arrive' : modifier;
+  return { kind, road: name || ref || '', at: Math.round(at), ...(exit && kind === 'roundabout' ? { exit } : {}) };
+};
+const turnsOf = (route) => {
+  let at = 0;
+  return (route.legs || []).flatMap((l) => l.steps || []).flatMap((s) => {
+    const { type } = s.maneuver || {};
+    const turn = turnOf(s, at);
+    at += s.distance || 0;
+    // Nothing to do: setting off, leaving a roundabout, or a road that only changes its name.
+    return type === 'depart' || /^exit (roundabout|rotary)/.test(type) || turn.kind === 'straight' ? [] : [turn];
+  });
+};
+
+// Driving route between two [lat, lng] points. Returns the path as [lat, lng] pairs,
+// with every turn when `turns` is asked for.
+const drivingRoute = (from, to, { turns = false } = {}) => {
+  const key = `o${turns ? 't' : ''}:${from.map((n) => n.toFixed(4))}>${to.map((n) => n.toFixed(4))}`;
   return cached(key, async () => {
-    const url = `${OSRM}/route/v1/driving/${from[1]},${from[0]};${to[1]},${to[0]}?overview=full&geometries=geojson`;
+    const url = `${OSRM}/route/v1/driving/${from[1]},${from[0]};${to[1]},${to[0]}?overview=full&geometries=geojson${turns ? '&steps=true' : ''}`;
     const data = await getJson(url, 10000);
     const route = data.routes && data.routes[0];
     if (!route) throw new Error('No route');
     return {
       distanceKm: Math.round((route.distance / 1000) * 10) / 10,
       durationMin: Math.max(1, Math.round(route.duration / 60)),
-      path: route.geometry.coordinates.map(([lng, lat]) => [lat, lng])
+      path: route.geometry.coordinates.map(([lng, lat]) => [lat, lng]),
+      ...(turns ? { turns: turnsOf(route) } : {})
     };
   });
 };
 
-module.exports = { searchPlaces, reverseGeocode, drivingRoute };
+module.exports = { searchPlaces, reverseGeocode, drivingRoute, turnsOf };

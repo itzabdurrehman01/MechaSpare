@@ -221,6 +221,7 @@ router.get('/available-jobs', verifyToken, authorize('mechanic'), asyncHandler(a
         customerName: job.customer?.name,
         customerRating: job.customer?.customerRating?.count ? { average: Math.round(job.customer.customerRating.average * 10) / 10, count: job.customer.customerRating.count } : null,
         myBid: myBid ? myBid.price : null,
+        myCounter: myBid?.counter || null,
         myBidStatus: myBid ? myBid.status : null
       };
     })
@@ -296,6 +297,31 @@ router.post('/jobs/:jobId/bid', [
     return res.json({ message: 'The job is yours', booked: true, job: taken });
   }
 
+  // Taking the price the customer sent to this mechanic: both agree, so it's booked.
+  const mine = job.bids.find((b) => String(b.mechanic) === String(mechanic._id));
+  if (mine?.status === 'pending' && mine.counter && Number(amount) === mine.counter) {
+    const agreed = mine.counter;
+    const taken = await ServiceRequest.findOneAndUpdate(
+      { _id: job._id, status: 'pending', bids: { $elemMatch: { _id: mine._id, status: 'pending', counter: agreed } } },
+      { $set: { status: 'accepted', mechanic: mechanic._id, 'pricing.mechanicPrice': agreed, 'pricing.finalPrice': agreed,
+        'bids.$[me].status': 'accepted', 'bids.$[me].price': agreed, 'bids.$[others].status': 'rejected' } },
+      { arrayFilters: [{ 'me._id': mine._id }, { 'others._id': { $ne: mine._id } }], returnDocument: 'after' }
+    );
+    if (!taken) return res.status(409).json({ message: 'This request is no longer open' });
+    const live = req.app.get('io');
+    if (live) {
+      const payload = { serviceRequestId: job._id, status: 'accepted', timestamp: new Date() };
+      live.to(`user-${job.customer}`).to(`service-${job._id}`).emit('service-status-updated', payload);
+      live.to(`mechanic-${mechanic._id}`).emit('offer-accepted', { serviceRequestId: job._id, price: agreed });
+      broadcastJob(live, taken, 'job-removed').catch(() => {});
+    }
+    push.toUser(job.customer, {
+      title: say('Your mechanic is booked'), body: say('{name} took the job for {price}. Watch them come to you on the map.', { name: firstName(req.user.name, 'Your mechanic'), price: pkr(agreed) }),
+      url: `/track/${job._id}`, tag: `offers-${job._id}`
+    });
+    return res.json({ message: 'The job is yours', booked: true, job: taken });
+  }
+
   // Every other offer waits for the customer to choose (they may get several).
   const price = Math.round(Number(amount));
   const refused = price === job.pricing.customerOffer ? null : areaPrices.outside(job.pricing.range, price);
@@ -306,6 +332,7 @@ router.post('/jobs/:jobId/bid', [
   }
   if (existing) {
     existing.price = price;
+    existing.counter = undefined; // a new price answers the customer's
     existing.status = 'pending';
     existing.createdAt = new Date();
   } else {

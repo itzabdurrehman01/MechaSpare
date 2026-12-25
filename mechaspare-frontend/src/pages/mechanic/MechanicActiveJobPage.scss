@@ -26,24 +26,7 @@
   overflow: hidden;
   border: 1px solid var(--border-light);
 
-  @media (max-width: 1000px) { position: relative; top: 0; height: 340px; }
-}
-
-.mjob__eta {
-  position: absolute;
-  left: 16px;
-  top: 16px;
-  z-index: 600;
-  display: flex;
-  align-items: baseline;
-  gap: 0.5rem;
-  padding: 0.6rem 0.9rem;
-  border-radius: var(--radius-md);
-  background: var(--asphalt);
-  color: #ffffff;
-  box-shadow: var(--shadow-lg);
-  strong { font-family: var(--font-display); font-size: 1.3rem; color: var(--safety); }
-  span { color: rgba(238, 242, 245, 0.75); }
+  @media (max-width: 1000px) { position: relative; top: 0; height: 340px; &.is-driving { height: max(380px, calc(100dvh - 17rem)); } }
 }
 
 .mjob__panel {

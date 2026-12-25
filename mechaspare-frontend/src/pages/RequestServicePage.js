@@ -12,6 +12,7 @@ import {
   BatteryWarning, CircleDot, KeyRound, Thermometer, Cog, Disc3, Zap, Fuel, Truck, Wrench,
   LocateFixed, Search, Minus, Droplets, ClipboardCheck, BatteryCharging, Plus, Star, X, Loader2, MapPin, ShieldCheck, Award
 } from 'lucide-react';
+import CounterOffer from '../components/Booking/CounterOffer';
 import LiveMap from '../components/Map/LiveMap';
 import { bookingService, pkr } from '../services/bookingService';
 import { useRealtime, joinServiceRoom } from '../services/realtime';
@@ -360,6 +361,9 @@ const RequestServicePage = () => {
     loadOffers(); // the server knows which mechanics are favourites
   });
 
+  // Booked from the mechanic's side (they took your price), or cancelled.
+  useRealtime('service-status-updated', (p) => { if (jobId && String(p?.serviceRequestId) === String(jobId)) loadOffers(); });
+
   const acceptOffer = async (o) => {
     setBusyOffer(o._id);
     try {
@@ -681,6 +685,7 @@ const RequestServicePage = () => {
                           {busyOffer === o._id ? <Loader2 className="spin" size={18} /> : t('Accept {price}', { price: pkr(o.price) })}
                         </button>
                       </div>
+                      {!o.isCustomerPrice && !job.fixedJob && <CounterOffer job={job} offer={o} onSent={(counter) => setOffers((list) => list.map((x) => (x._id === o._id ? { ...x, counter } : x)))} />}
                     </motion.li>
                   ))}
                 </AnimatePresence>

@@ -829,6 +829,14 @@ const urCustomer = {
   'Test payment (no real money)': 'آزمائشی ادائیگی (اصل رقم نہیں)',
   'This page is in English. Send us a message from the Help page if anything isn’t clear.': 'یہ صفحہ انگریزی میں ہے۔ کچھ سمجھ نہ آئے تو مدد کے صفحے سے ہمیں پیغام بھیجیں۔',
 
+  'You offered {name} {price}. Waiting for the answer.': 'آپ نے {name} کو {price} کی پیشکش کی۔ جواب کا انتظار ہے۔',
+  'Change your price': 'اپنی قیمت بدلیں',
+  'Offer {name} another price': '{name} کو دوسری قیمت بتائیں',
+  'What will you pay {name}?': 'آپ {name} کو کتنا دیں گے؟',
+  'Your price for {name}': '{name} کے لیے آپ کی قیمت',
+  'Your price': 'آپ کی قیمت',
+  'Send': 'بھیجیں',
+  'Close': 'بند کریں',
 };
 
 export default urCustomer;

@@ -184,6 +184,7 @@ const formatOffer = (bid, job) => {
     _id: bid._id,
     status: bid.status,
     price: bid.price,
+    counter: bid.counter || null,
     isCustomerPrice: bid.price === job.pricing.customerOffer,
     createdAt: bid.createdAt,
     mechanic: {

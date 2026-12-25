@@ -524,6 +524,42 @@ router.post('/:serviceId/offers/:offerId/accept', verifyToken, authorize('custom
   res.json({ message: 'Mechanic booked', serviceRequest: job });
 }));
 
+// @route   PUT /api/services/:serviceId/offers/:offerId/counter
+// @desc    Customer answers one mechanic with their own price; taking it books the mechanic (POST /mechanics/jobs/:id/bid)
+// @access  Private (Customer who owns it)
+router.put('/:serviceId/offers/:offerId/counter', [
+  body('amount').isFloat({ min: 100, max: 500000 }).withMessage('Offer must be between PKR 100 and 500,000')
+], validate, verifyToken, authorize('customer'), asyncHandler(async (req, res) => {
+  const job = await ServiceRequest.findOne({ _id: req.params.serviceId, customer: req.user._id, status: 'pending' });
+  if (!job) return res.status(404).json({ message: 'This request is no longer open' });
+  const bid = job.bids.id(req.params.offerId);
+  if (!bid || bid.status !== 'pending') return res.status(404).json({ message: 'This offer is no longer available' });
+
+  const amount = Math.round(Number(req.body.amount));
+  if (amount >= bid.price) return res.status(400).json({ message: 'Your price must be lower than theirs. To take their price, press Accept.' });
+  const { minCustomerOffer } = await require('../models/Settings').current();
+  if (amount < minCustomerOffer) return res.status(400).json({ message: `The lowest offer is PKR ${minCustomerOffer.toLocaleString('en-US')}` });
+  const refused = areaPrices.outside(job.pricing.range, amount);
+  if (refused) return res.status(400).json({ message: refused });
+
+  // Only if the mechanic hasn't changed their price in the meantime.
+  const saved = await ServiceRequest.updateOne(
+    { _id: job._id, status: 'pending', bids: { $elemMatch: { _id: bid._id, status: 'pending', price: bid.price } } },
+    { $set: { 'bids.$.counter': amount } }
+  );
+  if (!saved.matchedCount) return res.status(409).json({ message: 'This offer just changed. Look at the new price first.' });
+
+  const io = req.app.get('io');
+  if (io) io.to(`mechanic-${bid.mechanic}`).emit('customer-counter', { serviceRequestId: job._id, price: amount, myBid: bid.price });
+  push.toMechanic(bid.mechanic, {
+    title: say('The customer offers you {price}', { price: pkr(amount) }),
+    body: say('You asked for {price}. Take it to get the job, or send another price.', { price: pkr(bid.price) }),
+    url: '/mechanic/jobs',
+    tag: `new-job-${job._id}`
+  });
+  return res.json({ message: 'Your price was sent to the mechanic', counter: amount });
+}));
+
 // @route   POST /api/services/:serviceId/offers/:offerId/decline
 // @desc    Customer declines one offer and keeps waiting for others
 // @access  Private (Customer who owns it)

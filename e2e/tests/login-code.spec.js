@@ -37,3 +37,13 @@ test('the code login page in Urdu', async ({ page }) => {
   await fits(page);
   await shot(page, 'otp-ur');
 });
+
+test('nothing covers the sign-in buttons on a small phone', async ({ page }) => {
+  await page.addInitScript(() => localStorage.removeItem('cookie_consent')); // a first visit
+  await page.setViewportSize({ width: 360, height: 640 });
+  await page.goto('/');
+  await expect(page.getByRole('region', { name: 'Privacy' })).toBeVisible();
+  await page.goto('/auth');
+  await expect(page.getByRole('button', { name: 'Email me a code instead' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Privacy' })).toHaveCount(0);
+});

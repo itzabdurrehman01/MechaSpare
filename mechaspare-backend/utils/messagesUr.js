@@ -34,6 +34,8 @@ module.exports = {
   '{name} can be with you in about {min} min. Open MechaSpare to accept.': '{name} تقریباً {min} منٹ میں آپ کے پاس پہنچ سکتے ہیں۔ قبول کرنے کے لیے میکاسپیئر کھولیں۔',
   '{name} can be with you soon. Open MechaSpare to accept.': '{name} جلد آپ کے پاس پہنچ سکتے ہیں۔ قبول کرنے کے لیے میکاسپیئر کھولیں۔',
   'Counter-offer: {price}': 'نئی قیمت کی پیشکش: {price}',
+  'The customer offers you {price}': 'گاہک آپ کو {price} کی پیشکش کر رہا ہے',
+  'You asked for {price}. Take it to get the job, or send another price.': 'آپ نے {price} مانگے تھے۔ کام لینے کے لیے قبول کریں، یا دوسری قیمت بھیجیں۔',
   '{name} offered a different price for your job.': '{name} نے آپ کے کام کے لیے الگ قیمت بتائی ہے۔',
   'Your mechanic is booked': 'آپ کا مکینک بک ہو گیا',
   '{name} took the job for {price}. Watch them come to you on the map.': '{name} نے {price} میں کام لے لیا ہے۔ انہیں نقشے پر آتا دیکھیں۔',

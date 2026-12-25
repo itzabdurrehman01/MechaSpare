@@ -5,6 +5,7 @@
 //  - markers: customer / mechanic / job markers (mechanic markers glide when they move)
 //  - route: [lat, lng] path drawn as a line
 //  - fit: positions the view should keep in frame
+//  - follow: a moving position to stay close to (turn-by-turn directions); dragging calls onUserMove
 // Tiles follow the app theme (OpenStreetMap, filtered for dark mode).
 
 import React, { useEffect, useMemo, useRef } from 'react';
@@ -22,7 +23,15 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 
 const radarIcon = L.divIcon({ className: 'mk mk-radar', html: '<span></span><span></span><span></span>', iconSize: [0, 0] });
 
-const icon = (type, label) => {
+const icon = (type, label, heading = 0) => {
+  if (type === 'driver') {
+    return L.divIcon({
+      className: 'mk mk-mech mk-driver',
+      html: `<span class="mk-driver__arrow"><svg viewBox="0 0 24 24" width="28" height="28" style="transform:rotate(${Number(heading) || 0}deg)"><path d="M12 2 19 21 12 17 5 21Z"/></svg></span>`,
+      iconSize: [44, 44],
+      iconAnchor: [22, 22],
+    });
+  }
   if (type === 'customer') {
     return L.divIcon({ className: 'mk mk-customer', html: '<span class="mk-customer__dot"></span>', iconSize: [26, 26], iconAnchor: [13, 13] });
   }
@@ -45,7 +54,7 @@ const icon = (type, label) => {
 
 // Moves the view when `center` is changed by the app (search, locate),
 // and reports the centre when the user pans in pick mode.
-const Controller = ({ center, centerKey, zoom, pickMode, onCenterChange, onDragStart, fit, fitKey, fitPadding }) => {
+const Controller = ({ center, centerKey, zoom, pickMode, onCenterChange, onDragStart, fit, fitKey, fitPadding, follow, onUserMove }) => {
   const map = useMap();
   const firstFit = useRef(true);
 
@@ -78,8 +87,18 @@ const Controller = ({ center, centerKey, zoom, pickMode, onCenterChange, onDragS
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fitKey]);
 
+  const followKey = follow ? follow.join(',') : '';
+  useEffect(() => {
+    if (!followKey) return;
+    const zoom = Math.max(map.getZoom(), 17);
+    // Keep the driver a little below the middle, to see more of the road ahead.
+    const spot = map.project(followKey.split(',').map(Number), zoom).subtract([0, map.getSize().y * 0.08]);
+    map.setView(map.unproject(spot, zoom), zoom, { animate: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [followKey]);
+
   useMapEvents({
-    dragstart: () => { if (pickMode && onDragStart) onDragStart(); },
+    dragstart: () => { if (pickMode && onDragStart) onDragStart(); if (onUserMove) onUserMove(); },
     moveend: () => {
       if (!pickMode || !onCenterChange) return;
       const c = map.getCenter();
@@ -104,6 +123,8 @@ const LiveMap = ({
   pulseAt,
   onMarkerClick,
   className = '',
+  follow,
+  onUserMove,
   layers, // extra Leaflet layers drawn inside the map (circles, polygons)
   children, // overlays drawn on top of the map (outside Leaflet)
 }) => {
@@ -132,6 +153,8 @@ const LiveMap = ({
           fit={fit}
           fitKey={fitKey}
           fitPadding={fitPadding}
+          follow={follow}
+          onUserMove={onUserMove}
         />
         {route && route.length > 1 && (
           <>
@@ -149,7 +172,7 @@ const LiveMap = ({
           <Marker
             key={m.id}
             position={m.position}
-            icon={icon(m.type, m.label)}
+            icon={icon(m.type, m.label, m.heading)}
             zIndexOffset={m.type === 'customer' ? 500 : 0}
             eventHandlers={onMarkerClick ? { click: () => onMarkerClick(m) } : undefined}
           />

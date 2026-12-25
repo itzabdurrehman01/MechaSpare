@@ -14,7 +14,7 @@ export const bookingService = {
   reverse: (lat, lng) => call(() => api.get('/locations/reverse', { params: { lat, lng } }), 'Could not find this address'),
   // { range: { min, fair, max, seen } or null, limited }
   priceRange: (params) => call(() => api.get('/area-prices/estimate', { params }), 'Could not load prices for this area'),
-  route: (from, to) => call(() => api.get('/locations/route', { params: { from: from.join(','), to: to.join(',') } }), 'No route'),
+  route: (from, to, { turns = false } = {}) => call(() => api.get('/locations/route', { params: { from: from.join(','), to: to.join(','), ...(turns ? { turns: 1 } : {}) } }), 'No route'),
 
   // Customer
   getActive: () => call(() => api.get('/services/active'), 'Could not load your request').then((d) => d.serviceRequest),
@@ -22,6 +22,7 @@ export const bookingService = {
   getOffers: (id) => call(() => api.get(`/services/${id}/offers`), 'Could not load offers'),
   changeOffer: (id, amount) => call(() => api.put(`/services/${id}/offer`, { amount }), 'Could not change your offer'),
   acceptOffer: (id, offerId) => call(() => api.post(`/services/${id}/offers/${offerId}/accept`), 'Could not accept this offer'),
+  counterOffer: (id, offerId, amount) => call(() => api.put(`/services/${id}/offers/${offerId}/counter`, { amount }), 'Could not send your price'),
   declineOffer: (id, offerId) => call(() => api.post(`/services/${id}/offers/${offerId}/decline`), 'Could not decline this offer'),
   cancel: (id, reason) => call(() => api.put(`/services/${id}/cancel`, { reason }), 'Could not cancel'),
   getStatus: (id) => call(() => api.get(`/services/${id}/status`), 'Could not load this job').then((d) => d.serviceRequest),

@@ -1,11 +1,13 @@
 // src/pages/mechanic/MechanicDashboardPage.js — the mechanic's overview
 
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Wallet, Wrench, Star, CheckCircle2, Radar, ChevronRight, MapPin, Navigation, AlertTriangle } from 'lucide-react';
 import useAuth from '../../hooks/useAuth';
 import { mechanicService } from '../../services/mechanicService';
 import { bookingService, pkr } from '../../services/bookingService';
+import useNearbyJobs from '../../hooks/useNearbyJobs';
+import { useRealtime } from '../../services/realtime';
 import { useMechanicStore } from '../../stores/mechanicStore';
 import { useT } from '../../i18n';
 import { issueText } from '../../i18n/issue';
@@ -28,19 +30,18 @@ const MechanicDashboardPage = () => {
   const [stats, setStats] = useState(null);
   const [activeJob, setActiveJob] = useState(null);
   const [booked, setBooked] = useState([]);
-  const [nearby, setNearby] = useState(null);
+  const { jobs, loading } = useNearbyJobs(online);
+  const nearby = jobs.slice(0, 3);
+  const loadBooked = useCallback(() => mechanicService.getMechanicJobs('assigned').then((d) => setBooked(d.jobs || [])).catch(() => {}), []);
 
   useEffect(() => {
     load();
     mechanicService.getEarnings().then(setStats).catch(() => setStats({}));
     bookingService.activeJob().then(setActiveJob).catch(() => {});
-    mechanicService.getMechanicJobs('assigned').then((d) => setBooked(d.jobs || [])).catch(() => {});
-  }, [load]);
+    loadBooked();
+  }, [load, loadBooked]);
 
-  useEffect(() => {
-    if (!online) { setNearby([]); return; }
-    bookingService.availableJobs(25).then((j) => setNearby(j.slice(0, 3))).catch(() => setNearby([]));
-  }, [online]);
+  useRealtime('new-service-request', loadBooked);
 
   const accept = async (jobId) => {
     try {
@@ -104,7 +105,7 @@ const MechanicDashboardPage = () => {
           </div>
           {!online ? (
             <p className="no-data">{t('Go online to see requests.')}</p>
-          ) : nearby === null ? (
+          ) : loading && !nearby.length ? (
             <p className="no-data">{t('Looking…')}</p>
           ) : nearby.length === 0 ? (
             <p className="no-data">{t('No open requests within 25 km right now.')}</p>

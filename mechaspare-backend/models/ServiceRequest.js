@@ -64,6 +64,7 @@ const serviceRequestSchema = new mongoose.Schema({
   bids: [{
     mechanic: { type: mongoose.Schema.Types.ObjectId, ref: 'Mechanic' },
     price: Number,
+    counter: Number, // the customer's answer to this price; the mechanic can take it straight away
     status: { type: String, enum: ['pending', 'accepted', 'rejected'], default: 'pending' },
     createdAt: { type: Date, default: Date.now }
   }],

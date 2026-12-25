@@ -8,6 +8,7 @@ import React, { useMemo, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { MessageCircle, Navigation, MapPin, Car, Wrench, Loader2, CheckCircle2, Flag } from 'lucide-react';
 import LiveMap from '../../components/Map/LiveMap';
+import NavigationMap from '../../components/Map/NavigationMap';
 import JobChat from '../../components/Booking/JobChat';
 import useLiveJob from '../../hooks/useLiveJob';
 import useMechanicLocation from '../../hooks/useMechanicLocation';
@@ -103,7 +104,7 @@ const MechanicActiveJobPage = () => {
   const { jobId } = useParams();
   const { user } = useAuth();
   const { showToast } = useToast();
-  const { job, error, refresh, route, setRoute } = useLiveJob(jobId, { trackMechanic: false });
+  const { job, error, refresh } = useLiveJob(jobId, { trackMechanic: false });
   const [busy, setBusy] = useState(false);
   const [code, setCode] = useState('');
   const t = useT();
@@ -121,17 +122,12 @@ const MechanicActiveJobPage = () => {
     }).catch(() => {});
   }, []);
   // Share position often while driving, rarely otherwise.
-  const { position, denied } = useMechanicLocation(live, status === 'on_the_way'
+  const { position, denied, live: hasGps } = useMechanicLocation(live, status === 'on_the_way'
     ? { minSeconds: 5, minMetres: 25, fallback: savedPos }
     : { minSeconds: 30, minMetres: 80, fallback: savedPos });
 
   const target = job?.location?.coordinates;
-  React.useEffect(() => {
-    if (!position || !target || !['accepted', 'assigned', 'on_the_way'].includes(status)) return;
-    bookingService.route(position, target).then(setRoute).catch(() => {});
-    // Re-route roughly every 100 m of movement.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [status, target && target.join(','), position && position.map((n) => n.toFixed(3)).join(',')]);
+  const driving = ['accepted', 'assigned', 'on_the_way'].includes(status);
 
   const agreed = job?.pricing?.finalPrice ?? job?.pricing?.customerOffer ?? 0;
   const customerName = job?.customer?.name || 'Customer';
@@ -147,6 +143,7 @@ const MechanicActiveJobPage = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [job, position]);
   const fit = useMemo(() => markers.map((m) => m.position), [markers]);
+  const others = useMemo(() => markers.filter((m) => m.id !== 'me'), [markers]);
 
   const advance = async () => {
     const next = NEXT[status];
@@ -182,19 +179,25 @@ const MechanicActiveJobPage = () => {
   const directions = (to) => `https://www.google.com/maps/dir/?api=1&destination=${to[0]},${to[1]}&travelmode=driving`;
   const towTo = job.tow?.destination;
   const isPaid = job.payment?.status === 'paid';
+  // On the way it comes first, so it's right under the map.
+  const nextButton = next && (
+    <button type="button" className="book__cta mjob__next" onClick={advance} disabled={busy || (status === 'arrived' && code.length !== 4)}>
+      {busy ? <Loader2 className="spin" size={20} /> : t(next.label)}
+    </button>
+  );
 
   return (
     <div className="mjob">
-      <div className="mjob__map">
-        <LiveMap center={target} centerKey={0} markers={markers} route={route?.path} fit={fit} />
-        {route && ['accepted', 'assigned', 'on_the_way'].includes(status) && (
-          <div className="mjob__eta"><strong>{t('{n} min', { n: route.durationMin })}</strong> <span>{t('{km} km', { km: route.distanceKm })}</span></div>
-        )}
+      <div className={`mjob__map ${driving ? 'is-driving' : ''}`}>
+        {driving
+          ? <NavigationMap position={position} target={target} live={hasGps} markers={others} />
+          : <LiveMap center={target} centerKey={0} markers={markers} fit={fit} />}
       </div>
 
       <section className="mjob__panel">
         <h1>{t(TITLES[status] || 'Job')}</h1>
-        {denied && live && <p className="mjob__warn">{t('Location is blocked, so the customer can’t see you moving. Allow location access in your browser.')}</p>}
+        {driving && nextButton}
+        {denied && live && <p className="mjob__warn">{t('Location is blocked, so the map can’t guide you and the customer can’t see you moving. Allow location access for MechaSpare.')}</p>}
 
         <div className="trip-mech">
           <span className="offer__avatar">{firstName.slice(0, 1)}</span>
@@ -221,7 +224,7 @@ const MechanicActiveJobPage = () => {
           {towTo && <div><dt><Flag size={14} /> {t('Take the car to')}</dt><dd>{towTo.address || t('Pinned location')}</dd></div>}
         </dl>
 
-        {['accepted', 'assigned', 'on_the_way'].includes(status) && (
+        {driving && (
           <a className="mjob__nav" href={directions(target)} target="_blank" rel="noreferrer"><Navigation size={18} /> {t('Open directions in Google Maps')}</a>
         )}
         {towTo && ['arrived', 'in_progress'].includes(status) && (
@@ -240,11 +243,7 @@ const MechanicActiveJobPage = () => {
           </label>
         )}
 
-        {next && (
-          <button type="button" className="book__cta mjob__next" onClick={advance} disabled={busy || (status === 'arrived' && code.length !== 4)}>
-            {busy ? <Loader2 className="spin" size={20} /> : t(next.label)}
-          </button>
-        )}
+        {!driving && nextButton}
 
         {status === 'completed' && (
           job.guaranteeOf && !agreed ? <div className="trip-done"><CheckCircle2 size={22} /> <span>{t('Free repair done. Thanks for putting it right.')}</span></div> : isPaid ? (

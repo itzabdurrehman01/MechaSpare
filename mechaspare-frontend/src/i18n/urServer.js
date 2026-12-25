@@ -213,6 +213,9 @@ const urServer = {
   'Account title is required': 'اکاؤنٹ کا نام لکھیں',
   'Account number is required': 'اکاؤنٹ نمبر لکھیں',
 
+  'Could not send your price': 'آپ کی قیمت نہیں بھیجی جا سکی',
+  'Your price must be lower than theirs. To take their price, press Accept.': 'آپ کی قیمت ان کی قیمت سے کم ہونی چاہیے۔ ان کی قیمت منظور ہے تو قبول کریں دبائیں۔',
+  'This offer just changed. Look at the new price first.': 'یہ آفر ابھی بدلی ہے۔ پہلے نئی قیمت دیکھیں۔',
 };
 
 export default urServer;

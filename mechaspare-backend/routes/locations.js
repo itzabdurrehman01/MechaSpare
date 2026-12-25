@@ -53,7 +53,7 @@ router.get('/reverse', [
   }
 }));
 
-// @route   GET /api/locations/route?from=lat,lng&to=lat,lng
+// @route   GET /api/locations/route?from=lat,lng&to=lat,lng&turns=1
 // @desc    Driving route for the map; falls back to a straight line
 // @access  Public
 router.get('/route', [
@@ -63,7 +63,7 @@ router.get('/route', [
   const from = req.query.from.split(',').map(Number);
   const to = req.query.to.split(',').map(Number);
   try {
-    res.json(await geo.drivingRoute(from, to));
+    res.json(await geo.drivingRoute(from, to, { turns: req.query.turns === '1' }));
   } catch (error) {
     const km = calculateDistance(from, to);
     res.json({
