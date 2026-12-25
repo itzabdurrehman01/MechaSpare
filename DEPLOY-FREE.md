@@ -12,7 +12,8 @@ works, but may ask for a card. For a paid server with no such limits, see [DEPLO
   gets what it missed.
 - **A monthly allowance** of running time. If it runs out, Vercel pauses the API until it resets.
 - **No texts.** There is no free SMS service, so phone numbers aren't confirmed.
-- **512 MB** for the whole database, including uploaded photos and voice notes.
+- **512 MB** for the whole database, including uploaded photos and voice notes, unless you
+  keep files in [Supabase](#more-room-for-files-supabase) (1 GB more).
 - **No automatic backups.** Make them yourself, see below.
 - Payment is cash only until you add provider keys.
 
@@ -52,6 +53,26 @@ with `MONGODB_URI`, `ADMIN_EMAIL` and `ADMIN_PASSWORD` set: `npm run prepare-hos
 2. Add `REACT_APP_API_BASE_URL` = `https://<your API address>/api`, then deploy.
 
 Every push to `main` on GitHub then updates both by itself.
+
+## More room for files: Supabase
+Optional. Photos, voice notes, documents and videos then go to [Supabase](https://supabase.com)
+instead of the database. Files uploaded before the switch keep working. Supabase pauses a free
+project after a week without use; files can't be opened until you resume it.
+1. In a Supabase project, open **Storage** and make two buckets: `mechaspare-public`
+   (**Public** on) and `mechaspare-private` (**Public** off, for ID documents).
+2. **Storage → S3 → New access key**. The secret is shown only once.
+3. Add these to the API's settings, then redeploy:
+
+   | Setting | Value |
+   | --- | --- |
+   | `STORAGE_DRIVER` | `s3` |
+   | `S3_BUCKET` | `mechaspare-public` |
+   | `S3_PRIVATE_BUCKET` | `mechaspare-private` |
+   | `S3_ENDPOINT`, `S3_REGION` | As shown on the S3 page |
+   | `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | The access key from step 2 |
+   | `S3_PUBLIC_URL` | `https://<project>.supabase.co/storage/v1/object/public/mechaspare-public` |
+
+The backups below cover the database only, not files kept in Supabase.
 
 ## Instead of Vercel: Render
 One service for both the website and API. It sleeps after 15 minutes without visitors.

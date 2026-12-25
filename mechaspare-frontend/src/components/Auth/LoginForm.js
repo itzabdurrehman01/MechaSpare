@@ -44,16 +44,10 @@ const LoginForm = ({ adminOnly = false, next = '/' }) => {
       if (data && data.user) {
         showToast('Login successful!', 'success');
         
-        // Small delay for better UX
-        setTimeout(() => {
-          if (data.user.role === 'mechanic') {
-            navigate('/mechanic/dashboard');
-          } else if (data.user.role === 'admin') {
-            navigate('/admin');
-          } else {
-            navigate(next);
-          }
-        }, 500);
+        // At once: a later move could undo a click made in the meantime.
+        if (data.user.role === 'mechanic') navigate('/mechanic/dashboard');
+        else if (data.user.role === 'admin') navigate('/admin');
+        else navigate(next);
       } else {
         throw new Error('Invalid response from server');
       }

@@ -66,11 +66,8 @@ const RegisterForm = ({ referralCode, next = '/' }) => {
       if (data && data.user) {
         showToast('Account created successfully!', 'success');
         
-        // Small delay for better UX
-        setTimeout(() => {
-          // Confirm the phone number next, then carry on where they were going.
-          navigate(data.user.phoneVerified || data.user.phoneRequired === false ? next : `/verify-phone?next=${encodeURIComponent(next)}`);
-        }, 500);
+        // Confirm the phone number next, then carry on where they were going.
+        navigate(data.user.phoneVerified || data.user.phoneRequired === false ? next : `/verify-phone?next=${encodeURIComponent(next)}`);
       } else {
         throw new Error('Invalid response from server');
       }

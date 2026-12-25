@@ -10,7 +10,10 @@
 //                                   Same addresses as local; counts towards the database's size.
 //   STORAGE_DRIVER=s3               any S3-compatible store (AWS S3, Cloudflare R2, Backblaze, MinIO):
 //                                   S3_BUCKET, S3_REGION, S3_ENDPOINT (non-AWS), S3_ACCESS_KEY_ID,
-//                                   S3_SECRET_ACCESS_KEY, S3_PUBLIC_URL (public base URL for public files)
+//                                   S3_SECRET_ACCESS_KEY, S3_PUBLIC_URL (public base URL for public files),
+//                                   S3_PRIVATE_BUCKET (a bucket that isn't public, for private files; needed
+//                                   where a whole bucket is either public or private, as on Supabase)
+//                                   Files saved in the database before switching to s3 keep working.
 
 const fs = require('fs');
 const path = require('path');
@@ -51,10 +54,14 @@ const s3Client = () => {
     region: process.env.S3_REGION || 'auto',
     endpoint: process.env.S3_ENDPOINT || undefined,
     forcePathStyle: !!process.env.S3_ENDPOINT,
+    // Not every S3-compatible store knows Amazon's newer checksums.
+    requestChecksumCalculation: 'WHEN_REQUIRED',
+    responseChecksumValidation: 'WHEN_REQUIRED',
     credentials: { accessKeyId: process.env.S3_ACCESS_KEY_ID, secretAccessKey: process.env.S3_SECRET_ACCESS_KEY }
   });
   return s3;
 };
+const s3Bucket = (key) => (key.startsWith('private/') && process.env.S3_PRIVATE_BUCKET) || process.env.S3_BUCKET;
 
 // ---- Files kept in the database ----
 const bucket = () => {
@@ -65,7 +72,7 @@ const findInDb = async (key) => (await bucket().find({ filename: key }).limit(1)
 
 /** Serves /uploads/<folder>/<name> when files live in the database. */
 const serveFromDb = async (req, res, next) => {
-  if (driver() !== 'mongo' || !['GET', 'HEAD'].includes(req.method)) return next();
+  if (driver() === 'local' || !['GET', 'HEAD'].includes(req.method)) return next();
   const m = /^\/([a-z-]+)\/([\w.-]+)$/.exec(req.path);
   try {
     const file = m && await findInDb(`public/${m[1]}/${m[2]}`);
@@ -95,7 +102,7 @@ const save = async ({ buffer, folder, ext, contentType, isPrivate = false, owner
   const key = `${isPrivate ? 'private' : 'public'}/${folder}/${name}`;
   if (driver() === 's3') {
     const { PutObjectCommand } = require('@aws-sdk/client-s3');
-    await s3Client().send(new PutObjectCommand({ Bucket: process.env.S3_BUCKET, Key: key, Body: buffer, ContentType: contentType, CacheControl: isPrivate ? 'private, no-store' : 'public, max-age=604800' }));
+    await s3Client().send(new PutObjectCommand({ Bucket: s3Bucket(key), Key: key, Body: buffer, ContentType: contentType, CacheControl: isPrivate ? 'private, no-store' : 'public, max-age=604800' }));
     return { key, url: isPrivate ? undefined : `${(process.env.S3_PUBLIC_URL || '').replace(/\/$/, '')}/${key}` };
   }
   if (driver() === 'mongo') {
@@ -118,10 +125,14 @@ const read = async (key) => {
   const contentType = video || (SIGNATURES.find((s) => s.ext === ext) || {}).mime || 'application/octet-stream';
   if (driver() === 's3') {
     const { GetObjectCommand } = require('@aws-sdk/client-s3');
-    const out = await s3Client().send(new GetObjectCommand({ Bucket: process.env.S3_BUCKET, Key: key }));
-    return { stream: out.Body, contentType };
+    try {
+      const out = await s3Client().send(new GetObjectCommand({ Bucket: s3Bucket(key), Key: key }));
+      return { stream: out.Body, contentType };
+    } catch (err) {
+      if (err.$metadata?.httpStatusCode !== 404) throw err; // else it may still be in the database
+    }
   }
-  if (driver() === 'mongo') {
+  if (driver() !== 'local') {
     const file = await findInDb(key);
     return file ? { stream: bucket().openDownloadStream(file._id), contentType } : null;
   }
@@ -135,10 +146,9 @@ const remove = async (key) => {
   if (!/^(public|private)\/[a-z-]+\/[\w.-]+$/.test(key || '')) return;
   if (driver() === 's3') {
     const { DeleteObjectCommand } = require('@aws-sdk/client-s3');
-    await s3Client().send(new DeleteObjectCommand({ Bucket: process.env.S3_BUCKET, Key: key })).catch(() => {});
-    return;
+    await s3Client().send(new DeleteObjectCommand({ Bucket: s3Bucket(key), Key: key })).catch(() => {});
   }
-  if (driver() === 'mongo') {
+  if (driver() !== 'local') {
     const file = await findInDb(key).catch(() => null);
     if (file) await bucket().delete(file._id).catch(() => {});
     return;
