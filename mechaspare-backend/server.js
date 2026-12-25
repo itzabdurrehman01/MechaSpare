@@ -311,11 +311,12 @@ app.get('/api/settings/public', async (req, res, next) => {
   } catch (err) { next(err); }
 });
 // Spare parts for Google. The website serves it at /sitemap-parts.xml.
+// Vercel keeps a copy and refreshes it in the background: a waking server is too slow for Google.
 app.get('/api/sitemap-parts.xml', async (req, res, next) => {
   try {
     const site = (process.env.FRONTEND_URL || 'http://localhost:3000').split(',')[0].trim().replace(/\/$/, '');
     const parts = await require('./models/SparePart').find({ isActive: true }).select('updatedAt').sort({ _id: 1 }).limit(45000).lean();
-    res.set({ 'Content-Type': 'application/xml', 'Cache-Control': 'public, max-age=3600' }).send(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${parts.map((p) => `  <url><loc>${site}/spare-parts/${p._id}</loc>${p.updatedAt ? `<lastmod>${p.updatedAt.toISOString().slice(0, 10)}</lastmod>` : ''}</url>`).join('\n')}\n</urlset>\n`);
+    res.set({ 'Content-Type': 'application/xml', 'Cache-Control': 'public, max-age=3600, s-maxage=3600, stale-while-revalidate=604800' }).send(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${parts.map((p) => `  <url><loc>${site}/spare-parts/${p._id}</loc>${p.updatedAt ? `<lastmod>${p.updatedAt.toISOString().slice(0, 10)}</lastmod>` : ''}</url>`).join('\n')}\n</urlset>\n`);
   } catch (err) { next(err); }
 });
 // The app compares this with its own build to offer an update.
