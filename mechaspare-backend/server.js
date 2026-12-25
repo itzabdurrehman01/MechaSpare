@@ -410,11 +410,14 @@ if (redisClient) {
 
 const PORT = process.env.PORT || 5000;
 
-server.listen(PORT, () => {
-  logger.info(`Server is running on port ${PORT}`);
-  logger.info(`Environment: ${process.env.NODE_ENV}`);
-  logger.info(`Socket.io server initialized`);
-});
+// Vercel opens the port itself, on the server exported below.
+if (!serverless.enabled()) {
+  server.listen(PORT, () => {
+    logger.info(`Server is running on port ${PORT}`);
+    logger.info(`Environment: ${process.env.NODE_ENV}`);
+    logger.info(`Socket.io server initialized`);
+  });
+}
 
 // Handle server errors
 server.on('error', (error) => {
@@ -426,8 +429,7 @@ server.on('error', (error) => {
   process.exit(1);
 });
 
-// Vercel wants the server itself; the tests use its parts.
-module.exports = Object.assign(server, { app, server, io });
+module.exports = serverless.enabled() ? server : { app, server, io };
 
 // Global error safety nets
 process.on('unhandledRejection', (reason) => {
