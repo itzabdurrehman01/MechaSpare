@@ -24,7 +24,7 @@ const MechanicProfileModal = ({ mechanicId, onClose }) => {
 
   return (
     <Modal isOpen={!!mechanicId} onClose={onClose} title={m?.name || t('Your mechanic')}>
-      {error ? <p role="alert">{error}</p> : !m ? <p className="mprofile__loading"><Loader2 className="spin" size={22} /> {t('Loading…')}</p> : (
+      {error ? <p role="alert">{t(error)}</p> : !m ? <p className="mprofile__loading"><Loader2 className="spin" size={22} /> {t('Loading…')}</p> : (
         <div className="mprofile">
           <ul className="mprofile__facts">
             <li><Star size={17} /> {m.rating.count ? `${m.rating.average} (${m.rating.count})` : t('No reviews yet')}</li>

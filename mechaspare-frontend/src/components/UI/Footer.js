@@ -57,15 +57,15 @@ const Footer = () => {
       <div className="site-footer__brand">
         <Link to="/" className="site-footer__logo">
           <img src={logo} alt="" width="34" height="34" loading="lazy" decoding="async" />
-          <span>MechaSpare</span>
+          <span>{t('MechaSpare')}</span>
         </Link>
         <p>{t('Mechanics who come to you, and spare parts delivered across Pakistan.')}</p>
         <ul className="site-footer__contact">
           {SITE.supportPhone && <li><Phone size={16} /> <a href={SITE.supportPhoneHref} dir="ltr">{SITE.supportPhone}</a></li>}
           {SITE.supportEmail && <li><Mail size={16} /> <a href={`mailto:${SITE.supportEmail}`}>{SITE.supportEmail}</a></li>}
           {!SITE.supportPhone && !SITE.supportEmail && <li><MessageCircle size={16} /> <Link to="/support">{t('Help centre')}</Link></li>}
-          <li><Clock size={16} /> {SITE.hours}</li>
-          <li><MapPin size={16} /> {SITE.city}</li>
+          <li><Clock size={16} /> {t(SITE.hours)}</li>
+          <li><MapPin size={16} /> {t(SITE.city)}</li>
         </ul>
       </div>
 
@@ -80,8 +80,8 @@ const Footer = () => {
     </div>
 
     <div className="site-footer__bottom">
-      <span>© {new Date().getFullYear()} MechaSpare</span>
-      <nav aria-label="Legal">
+      <span>{t('© {x} MechaSpare', { x: new Date().getFullYear() })}</span>
+      <nav aria-label={t('Legal')}>
         <Link to="/privacy">{t('Privacy')}</Link>
         <Link to="/terms">{t('Terms')}</Link>
         <Link to="/cookie-policy">{t('Cookies')}</Link>

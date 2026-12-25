@@ -57,12 +57,12 @@ const Header = () => {
   return (
     <header className={`site-header ${isHomePage && !isScrolled ? 'is-over-hero' : ''} ${isScrolled ? 'is-scrolled' : ''}`}>
       <div className="site-header__bar">
-        <Link to="/" className="site-header__brand" aria-label="MechaSpare home">
+        <Link to="/" className="site-header__brand" aria-label={t('MechaSpare home')}>
           <img src={logo} alt="" width="36" height="36" decoding="async" />
-          <span>MechaSpare</span>
+          <span>{t('MechaSpare')}</span>
         </Link>
 
-        <nav className="site-header__nav" aria-label="Main">
+        <nav className="site-header__nav" aria-label={t('Main')}>
           {NAV.map((item) => (
             <NavLink key={item.to} to={item.to} className="site-header__link">
               {t(item.label)}
@@ -85,15 +85,15 @@ const Header = () => {
             type="button"
             onClick={() => setLang(otherLang)}
             className="icon-btn site-header__lang"
-            aria-label={otherLang === 'ur' ? 'اردو میں دیکھیں (Urdu)' : 'View in English'}
+            aria-label={otherLang === 'ur' ? t('اردو میں دیکھیں (Urdu)') : t('View in English')}
             lang={otherLang}
           >
-            {otherLang === 'ur' ? 'اردو' : 'EN'}
+            {otherLang === 'ur' ? 'اردو' : t('EN')}
           </button>
 
           <button type="button" className="icon-btn icon-btn--cart" onClick={toggleCart} aria-label={t('Open cart')}>
             <ShoppingCart size={19} />
-            {cartCount > 0 && <span key={cartCount} className="icon-btn__badge" aria-label={`${cartCount} items in cart`}>{cartCount}</span>}
+            {cartCount > 0 && <span key={cartCount} className="icon-btn__badge" aria-label={t('{cartCount} items in cart', { cartCount })}>{cartCount}</span>}
           </button>
 
           {isAuthenticated ? (
@@ -115,7 +115,7 @@ const Header = () => {
             className="icon-btn site-header__menu-btn"
             aria-expanded={menuOpen}
             aria-controls="mobile-menu"
-            aria-label={menuOpen ? 'Close menu' : 'Open menu'}
+            aria-label={menuOpen ? t('Close menu') : t('Open menu')}
             onClick={() => setMenuOpen((o) => !o)}
           >
             {menuOpen ? <X size={22} /> : <Menu size={22} />}
@@ -133,7 +133,7 @@ const Header = () => {
             exit={{ opacity: 0, y: -8 }}
             transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
           >
-            <nav aria-label="Mobile">
+            <nav aria-label={t('Mobile')}>
               {NAV.map((item) => (
                 <NavLink key={item.to} to={item.to} className="mobile-menu__link">{t(item.label)}</NavLink>
               ))}
@@ -142,7 +142,7 @@ const Header = () => {
                 {theme === 'light' ? t('Switch to dark theme') : t('Switch to light theme')}
               </button>
               <button type="button" className="mobile-menu__link" onClick={() => setLang(otherLang)} lang={otherLang}>
-                {otherLang === 'ur' ? 'اردو میں دیکھیں' : 'View in English'}
+                {otherLang === 'ur' ? 'اردو میں دیکھیں' : t('View in English')}
               </button>
               {isAuthenticated ? (
                 <>

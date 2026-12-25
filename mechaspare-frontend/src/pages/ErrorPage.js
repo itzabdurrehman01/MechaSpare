@@ -3,8 +3,10 @@ import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Button from '../components/UI/Button';
 import { AlertTriangle, RefreshCw, Home, ChevronDown, ChevronUp } from 'lucide-react';
+import { useT } from '../i18n';
 
 const ErrorPage = ({ message, error, errorInfo, onReset }) => {
+  const t = useT();
     const [showDetails, setShowDetails] = useState(false);
     const navigate = useNavigate();
 
@@ -31,19 +33,19 @@ const ErrorPage = ({ message, error, errorInfo, onReset }) => {
             alignItems: 'center'
         }}>
             <AlertTriangle size={80} style={{ color: '#ef4444', marginBottom: '2rem' }} />
-            <h2 style={{ marginBottom: '1rem', color: '#1e293b' }}>Oops! Something Went Wrong</h2>
+            <h2 style={{ marginBottom: '1rem', color: '#1e293b' }}>{t('Oops! Something Went Wrong')}</h2>
             <p style={{ color: '#475569', marginBottom: '2rem', maxWidth: '600px' }}>
-                {message || "We encountered an unexpected error. Please try again later."}
+                {message || t('We encountered an unexpected error. Please try again later.')}
             </p>
             
             <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap', justifyContent: 'center', marginBottom: '2rem' }}>
                 <Button onClick={handleReload} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                     <RefreshCw size={18} />
-                    Try Again
+                    {t('Try Again')}
                 </Button>
                 <Button onClick={handleGoHome} variant="outline" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                     <Home size={18} />
-                    Go Home
+                    {t('Go Home')}
                 </Button>
             </div>
 
@@ -70,7 +72,7 @@ const ErrorPage = ({ message, error, errorInfo, onReset }) => {
                             fontSize: '0.875rem'
                         }}
                     >
-                        <span>Error Details (Development Only)</span>
+                        <span>{t('Error Details (Development Only)')}</span>
                         {showDetails ? <ChevronUp size={20} /> : <ChevronDown size={20} />}
                     </button>
                     
@@ -88,7 +90,7 @@ const ErrorPage = ({ message, error, errorInfo, onReset }) => {
                         }}>
                             {error && (
                                 <div style={{ marginBottom: '1rem' }}>
-                                    <strong style={{ color: '#dc2626' }}>Error:</strong>
+                                    <strong style={{ color: '#dc2626' }}>{t('Error:')}</strong>
                                     <pre style={{ 
                                         marginTop: '0.5rem', 
                                         whiteSpace: 'pre-wrap',
@@ -102,7 +104,7 @@ const ErrorPage = ({ message, error, errorInfo, onReset }) => {
                             )}
                             {errorInfo && errorInfo.componentStack && (
                                 <div>
-                                    <strong style={{ color: '#dc2626' }}>Component Stack:</strong>
+                                    <strong style={{ color: '#dc2626' }}>{t('Component Stack:')}</strong>
                                     <pre style={{ 
                                         marginTop: '0.5rem', 
                                         whiteSpace: 'pre-wrap',

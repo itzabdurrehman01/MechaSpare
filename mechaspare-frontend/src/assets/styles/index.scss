@@ -275,6 +275,9 @@ html[lang='ur'] {
   h1, h2, h3, h4 { line-height: 1.7; letter-spacing: 0; }
   // Nastaliq is tall; keep buttons and inputs from clipping.
   button, input, select, textarea, .btn { line-height: 1.9; }
+  // Tight line heights set for English on single components make Urdu lines touch.
+  body :is(h1, h2, h3, h4) { line-height: 1.7 !important; }
+  body :is(p, small, li) { line-height: 1.9 !important; }
 }
 // Phone numbers, prices and codes stay left-to-right inside Urdu text.
 html[dir='rtl'] {

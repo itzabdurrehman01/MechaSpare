@@ -21,6 +21,7 @@ const settingsSchema = new mongoose.Schema({
   limitPrices: { type: Boolean, default: true },                      // refuse offers outside the area's price range
   cancelLimit: { type: Number, default: 3, min: 0 },                  // late cancellations in 30 days before a pause; 0 = no pauses
   guaranteeDays: { type: Number, default: 7, min: 0 },                // free repair if the problem comes back; 0 = none
+  returnDays: { type: Number, default: 7, min: 0 },                   // days to send parts back after delivery; 0 = no returns
   lastBackupDownloadAt: Date,
   backupReminderAt: Date,
   // Shown across the site; empty ones are hidden.

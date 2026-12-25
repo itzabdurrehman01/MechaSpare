@@ -75,7 +75,7 @@ const ReminderForm = ({ vehicle, mileage, onAdded }) => {
       const { data } = await api.post('/garage/reminders', { vehicle, title: t.trim(), dueDate: new Date(d).toISOString() });
       onAdded(data.reminder);
       setTitle(''); setDue('');
-      showToast(`We’ll remind you on ${date(d)}`, 'success');
+      showToast(tr('We’ll remind you on {d}', { d: date(d) }), 'success');
     } catch (e) {
       showToast(e.response?.data?.errors?.[0]?.msg || e.response?.data?.message || 'Could not add the reminder', 'error');
     }
@@ -86,12 +86,12 @@ const ReminderForm = ({ vehicle, mileage, onAdded }) => {
         {mileage && <button type="button" className="chip" onClick={() => addKm('Oil change', mileage.km + 5000)}><Plus size={13} /> {tr('Oil change at {km}', { km: km(mileage.km + 5000) })}</button>}
         {QUICK.map((q) => (
           <button type="button" key={q.title} className="chip" onClick={() => add(q.title, inMonths(q.months))}>
-            <Plus size={13} /> {q.title} in {q.months} {q.months === 1 ? 'month' : 'months'}
+            <Plus size={13} />{' '}{q.months === 1 ? tr('{title} in 1 month', { title: tr(q.title) }) : tr('{title} in {months} months', { title: tr(q.title), months: q.months })}
           </button>
         ))}
       </div>
       <form className="garage__form" onSubmit={(e) => { e.preventDefault(); if (byKm) addKm(title, dueKm); else add(); }}>
-        <input aria-label="Reminder" placeholder="Or your own, e.g. AC gas" maxLength={80} value={title} onChange={(e) => setTitle(e.target.value)} />
+        <input aria-label={tr('Reminder')} placeholder={tr('Or your own, e.g. AC gas')} maxLength={80} value={title} onChange={(e) => setTitle(e.target.value)} />
         {mileage && (
           <select aria-label={tr('Remind me by')} value={byKm ? 'km' : 'date'} onChange={(e) => setByKm(e.target.value === 'km')}>
             <option value="date">{tr('On a date')}</option>
@@ -100,14 +100,15 @@ const ReminderForm = ({ vehicle, mileage, onAdded }) => {
         )}
         {byKm && mileage
           ? <input aria-label={tr('Kilometres')} inputMode="numeric" maxLength={7} placeholder={String(mileage.km + 5000)} value={dueKm} onChange={(e) => setDueKm(e.target.value.replace(/\D/g, ''))} />
-          : <input aria-label="Date" type="date" value={due} min={new Date().toISOString().slice(0, 10)} onChange={(e) => setDue(e.target.value)} />}
-        <Button type="submit" variant="secondary">Add</Button>
+          : <input aria-label={tr('Date')} type="date" value={due} min={new Date().toISOString().slice(0, 10)} onChange={(e) => setDue(e.target.value)} />}
+        <Button type="submit" variant="secondary">{tr('Add')}</Button>
       </form>
     </div>
   );
 };
 
 const GaragePage = () => {
+  const t = useT();
   const { showToast } = useToast();
   const savedCars = useGarageStore((s) => s.vehicles);
   const [data, setData] = useState(null);
@@ -147,16 +148,16 @@ const GaragePage = () => {
   return (
     <div className="garage">
       <header className="page-head">
-        <h1>My cars</h1>
-        <p>Every job and part for each car in one place, and reminders so nothing’s missed.</p>
+        <h1>{t('My cars')}</h1>
+        <p>{t('Every job and part for each car in one place, and reminders so nothing’s missed.')}</p>
       </header>
 
-      {data === null ? <p>Loading…</p> : cars.length === 0 ? (
+      {data === null ? <p>{t('Loading…')}</p> : cars.length === 0 ? (
         <div className="empty-state">
           <Car className="empty-icon" />
-          <h3>Your garage is empty</h3>
-          <p>Add your car to get service reminders. Cars also show up here after your first mechanic job.</p>
-          <Link to="/settings"><Button>Add a car</Button></Link>
+          <h3>{t('Your garage is empty')}</h3>
+          <p>{t('Add your car to get service reminders. Cars also show up here after your first mechanic job.')}</p>
+          <Link to="/settings"><Button>{t('Add a car')}</Button></Link>
         </div>
       ) : cars.map((c) => (
         <section className="garage__car" key={c.vehicle}>
@@ -164,17 +165,17 @@ const GaragePage = () => {
             <span className="garage__car-icon"><Car size={22} /></span>
             <div>
               <h2>{c.vehicle}</h2>
-              <p>{c.jobs.length ? `${c.jobs.length} job${c.jobs.length > 1 ? 's' : ''}, ${pkr(c.spent)} spent, last on ${date(c.lastService)}` : 'No jobs yet'}</p>
+              <p>{c.jobs.length ? t(c.jobs.length === 1 ? '1 job, {spent} spent, last on {date}' : '{n} jobs, {spent} spent, last on {date}', { n: c.jobs.length, spent: pkr(c.spent), date: date(c.lastService) }) : t('No jobs yet')}</p>
             </div>
-            <Link className="garage__book" to="/request-service">Book a mechanic</Link>
+            <Link className="garage__book" to="/request-service">{t('Book a mechanic')}</Link>
           </header>
 
           <Mileage car={c} onSaved={savedMileage} />
 
           <div className="garage__cols">
             <div>
-              <h3><Wrench size={16} /> History</h3>
-              {c.jobs.length === 0 ? <p className="garage__muted">Nothing yet.</p> : (
+              <h3><Wrench size={16} />{' '}{t('History')}</h3>
+              {c.jobs.length === 0 ? <p className="garage__muted">{t('Nothing yet.')}</p> : (
                 <ul className="garage__timeline">
                   {c.jobs.map((j) => (
                     <li key={j._id}>
@@ -186,13 +187,13 @@ const GaragePage = () => {
               )}
             </div>
             <div>
-              <h3><Bell size={16} /> Reminders</h3>
+              <h3><Bell size={16} />{' '}{t('Reminders')}</h3>
               {c.reminders.length > 0 && (
                 <ul className="garage__reminders">
                   {c.reminders.map((r) => (
                     <li key={r._id} className={r.sentAt ? 'is-sent' : ''}>
-                      <div><strong>{r.title}</strong><span>{r.sentAt ? `Sent ${date(r.sentAt)}` : r.dueKm ? `At ${km(r.dueKm)}, around ${date(r.dueDate)}` : date(r.dueDate)}</span></div>
-                      <button type="button" onClick={() => removeReminder(r)} aria-label={`Remove ${r.title}`}><Trash2 size={16} /></button>
+                      <div><strong>{t(r.title)}</strong><span>{r.sentAt ? t('Sent {sentAt}', { sentAt: date(r.sentAt) }) : r.dueKm ? t('At {dueKm}, around {dueDate}', { dueKm: km(r.dueKm), dueDate: date(r.dueDate) }) : date(r.dueDate)}</span></div>
+                      <button type="button" onClick={() => removeReminder(r)} aria-label={t('Remove {title}', { title: r.title })}><Trash2 size={16} /></button>
                     </li>
                   ))}
                 </ul>
@@ -205,12 +206,12 @@ const GaragePage = () => {
 
       {data?.parts?.length > 0 && (
         <section className="garage__car">
-          <header><span className="garage__car-icon"><Package size={22} /></span><div><h2>Parts you’ve bought</h2></div></header>
+          <header><span className="garage__car-icon"><Package size={22} /></span><div><h2>{t('Parts you’ve bought')}</h2></div></header>
           <ul className="garage__timeline">
             {data.parts.map((o) => (
               <li key={o._id}>
                 <strong>{o.items.map((i) => `${i.name}${i.quantity > 1 ? ` x${i.quantity}` : ''}`).join(', ')}</strong>
-                <span>{date(o.at)}, {pkr(o.total)}, {o.status}</span>
+                <span>{date(o.at)}, {pkr(o.total)}, {t(o.status)}</span>
               </li>
             ))}
           </ul>

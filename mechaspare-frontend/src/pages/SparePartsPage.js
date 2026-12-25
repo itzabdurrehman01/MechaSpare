@@ -12,6 +12,7 @@ import CategoryTiles from '../components/Cards/CategoryTiles';
 import ComparisonBar from '../components/SpareParts/ComparisonBar';
 import ComparisonModal from '../components/SpareParts/ComparisonModal';
 import './SparePartsPage.scss';
+import { useT } from '../i18n';
 
 const PAGE_SIZE = 12;
 
@@ -32,6 +33,7 @@ const SkeletonGrid = () => (
 );
 
 const SparePartsPage = () => {
+  const t = useT();
   const [searchParams] = useSearchParams();
   const [filters, setFilters] = useState(() => {
     const initial = {};
@@ -77,8 +79,8 @@ const SparePartsPage = () => {
     <div className="shop">
       <header className="shop__head">
         <div>
-          <h1>Spare parts</h1>
-          <p>Genuine parts for Suzuki, Toyota, Honda and more. Delivered across Pakistan, cash on delivery.</p>
+          <h1>{t('Spare parts')}</h1>
+          <p>{t('Genuine parts for Suzuki, Toyota, Honda and more. Delivered across Pakistan, cash on delivery.')}</p>
         </div>
       </header>
 
@@ -90,19 +92,19 @@ const SparePartsPage = () => {
         <section className="shop__results" aria-live="polite" aria-busy={status !== 'ready'}>
           <div className="shop__toolbar">
             <p className="shop__count">
-              {status === 'loading' ? 'Loading parts…' : `${total} ${total === 1 ? 'part' : 'parts'}`}
+              {status === 'loading' ? t('Loading parts…') : t(total === 1 ? '1 part' : '{n} parts', { n: total })}
             </p>
             <div className="shop__tools">
               <button type="button" className="shop__filter-btn" onClick={() => setShowFilters(true)}>
-                <SlidersHorizontal size={18} /> Filters
+                <SlidersHorizontal size={18} />{' '}{t('Filters')}
               </button>
               <label className="shop__sort">
-                <span>Sort</span>
+                <span>{t('Sort')}</span>
                 <select value={sortBy} onChange={(e) => { setSortBy(e.target.value); setPage(1); }}>
-                  <option value="createdAt">Newest</option>
-                  <option value="price-asc">Price: low to high</option>
-                  <option value="price-desc">Price: high to low</option>
-                  <option value="rating">Top rated</option>
+                  <option value="createdAt">{t('Newest')}</option>
+                  <option value="price-asc">{t('Price: low to high')}</option>
+                  <option value="price-desc">{t('Price: high to low')}</option>
+                  <option value="rating">{t('Top rated')}</option>
                 </select>
               </label>
             </div>
@@ -110,8 +112,8 @@ const SparePartsPage = () => {
 
           {status === 'error' && (
             <div className="shop__error" role="alert">
-              <p>Couldn't load parts: {error}</p>
-              <Button variant="secondary" onClick={() => setFilters({ ...filters })}>Try again</Button>
+              <p>{t('Couldn\'t load parts: {error}', { error })}</p>
+              <Button variant="secondary" onClick={() => setFilters({ ...filters })}>{t('Try again')}</Button>
             </div>
           )}
 
@@ -124,17 +126,17 @@ const SparePartsPage = () => {
           ) : status !== 'error' && (
             <div className="shop__empty">
               <SearchX size={48} />
-              <h2>No parts match these filters</h2>
-              <p>Try a different category or a wider price range.</p>
-              <Button variant="secondary" onClick={() => handleFilterChange({})}>Clear filters</Button>
+              <h2>{t('No parts match these filters')}</h2>
+              <p>{t('Try a different category or a wider price range.')}</p>
+              <Button variant="secondary" onClick={() => handleFilterChange({})}>{t('Clear filters')}</Button>
             </div>
           )}
 
           {pagination.pages > 1 && (
-            <nav className="shop__pager" aria-label="Pages">
-              <Button variant="secondary" disabled={page === 1} onClick={() => goToPage(page - 1)}>Previous</Button>
-              <span>Page {page} of {pagination.pages}</span>
-              <Button variant="secondary" disabled={page === pagination.pages} onClick={() => goToPage(page + 1)}>Next</Button>
+            <nav className="shop__pager" aria-label={t('Pages')}>
+              <Button variant="secondary" disabled={page === 1} onClick={() => goToPage(page - 1)}>{t('Previous')}</Button>
+              <span>{t('Page {page} of {pages}', { page, pages: pagination.pages })}</span>
+              <Button variant="secondary" disabled={page === pagination.pages} onClick={() => goToPage(page + 1)}>{t('Next')}</Button>
             </nav>
           )}
         </section>
@@ -153,7 +155,7 @@ const SparePartsPage = () => {
             <motion.div
               className="shop__drawer"
               role="dialog"
-              aria-label="Filters"
+              aria-label={t('Filters')}
               initial={{ x: '-100%' }}
               animate={{ x: 0 }}
               exit={{ x: '-100%' }}
@@ -161,11 +163,11 @@ const SparePartsPage = () => {
               onClick={(e) => e.stopPropagation()}
             >
               <div className="shop__drawer-head">
-                <h2>Filters</h2>
-                <button type="button" className="icon-btn" aria-label="Close filters" onClick={() => setShowFilters(false)}><X size={20} /></button>
+                <h2>{t('Filters')}</h2>
+                <button type="button" className="icon-btn" aria-label={t('Close filters')} onClick={() => setShowFilters(false)}><X size={20} /></button>
               </div>
               <FiltersSidebar filters={filters} onFilterChange={handleFilterChange} />
-              <Button fullWidth onClick={() => setShowFilters(false)}>Show {total} parts</Button>
+              <Button fullWidth onClick={() => setShowFilters(false)}>{t('Show {total} parts', { total })}</Button>
             </motion.div>
           </motion.div>
         )}

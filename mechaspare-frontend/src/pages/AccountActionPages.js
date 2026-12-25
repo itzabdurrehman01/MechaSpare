@@ -9,20 +9,25 @@ import LoadingSpinner from '../components/UI/LoadingSpinner';
 import { authService } from '../services/authService';
 import '../components/Auth/AuthForms.scss';
 import './AccountActionPages.scss';
+import { useT } from '../i18n';
 
-const Shell = ({ icon: Icon, tone = 'neutral', title, children }) => (
+const Shell = ({ icon: Icon, tone = 'neutral', title, children }) => {
+  const t = useT();
+  return (
   <div className="account-action">
     <Card variant="elevated" padding="large">
       <div className={`account-action__icon account-action__icon--${tone}`}>
         <Icon size={28} />
       </div>
-      <h1 className="account-action__title">{title}</h1>
+      <h1 className="account-action__title">{t(title)}</h1>
       {children}
     </Card>
   </div>
 );
+};
 
 export const ResetPasswordPage = () => {
+  const t = useT();
   const [params] = useSearchParams();
   const navigate = useNavigate();
   const token = params.get('token') || '';
@@ -34,18 +39,18 @@ export const ResetPasswordPage = () => {
 
   if (!token) {
     return (
-      <Shell icon={AlertTriangle} tone="error" title="Reset link is incomplete">
-        <p>Open the link from your email again, or request a new one.</p>
-        <Button fullWidth onClick={() => navigate('/auth')}>Back to sign in</Button>
+      <Shell icon={AlertTriangle} tone="error" title={t('Reset link is incomplete')}>
+        <p>{t('Open the link from your email again, or request a new one.')}</p>
+        <Button fullWidth onClick={() => navigate('/auth')}>{t('Back to sign in')}</Button>
       </Shell>
     );
   }
 
   if (done) {
     return (
-      <Shell icon={CheckCircle} tone="success" title="Password updated">
-        <p>You can now sign in with your new password.</p>
-        <Button fullWidth onClick={() => navigate('/auth')}>Sign in</Button>
+      <Shell icon={CheckCircle} tone="success" title={t('Password updated')}>
+        <p>{t('You can now sign in with your new password.')}</p>
+        <Button fullWidth onClick={() => navigate('/auth')}>{t('Sign in')}</Button>
       </Shell>
     );
   }
@@ -67,21 +72,22 @@ export const ResetPasswordPage = () => {
   };
 
   return (
-    <Shell icon={KeyRound} title="Choose a new password">
+    <Shell icon={KeyRound} title={t('Choose a new password')}>
       <form className="auth-form account-action__form" onSubmit={handleSubmit}>
-        {error && <p className="error-message" role="alert">{error}</p>}
-        <InputField label="New password" type="password" name="password" value={password}
+        {error && <p className="error-message" role="alert">{t(error)}</p>}
+        <InputField label={t('New password')} type="password" name="password" value={password}
           onChange={(e) => setPassword(e.target.value)} required autoComplete="new-password" />
-        <InputField label="Confirm password" type="password" name="confirm" value={confirm}
+        <InputField label={t('Confirm password')} type="password" name="confirm" value={confirm}
           onChange={(e) => setConfirm(e.target.value)} required autoComplete="new-password" />
-        <Button type="submit" fullWidth loading={loading}>Update password</Button>
+        <Button type="submit" fullWidth loading={loading}>{t('Update password')}</Button>
       </form>
-      <p className="account-action__foot">Link expired? <Link to="/auth">Request a new one</Link></p>
+      <p className="account-action__foot">{t('Link expired?')}{' '}<Link to="/auth">{t('Request a new one')}</Link></p>
     </Shell>
   );
 };
 
 export const VerifyEmailPage = () => {
+  const t = useT();
   const [params] = useSearchParams();
   const navigate = useNavigate();
   const token = params.get('token') || '';
@@ -100,14 +106,14 @@ export const VerifyEmailPage = () => {
   if (state === 'loading') return <LoadingSpinner />;
 
   return state === 'success' ? (
-    <Shell icon={CheckCircle} tone="success" title="Email verified">
-      <p>Thanks — your MechaSpare account is confirmed.</p>
-      <Button fullWidth onClick={() => navigate('/')}>Continue</Button>
+    <Shell icon={CheckCircle} tone="success" title={t('Email verified')}>
+      <p>{t('Thanks — your MechaSpare account is confirmed.')}</p>
+      <Button fullWidth onClick={() => navigate('/')}>{t('Continue')}</Button>
     </Shell>
   ) : (
-    <Shell icon={AlertTriangle} tone="error" title="We couldn't verify your email">
-      <p>{message} The link may have already been used.</p>
-      <Button fullWidth onClick={() => navigate('/')}>Go to home page</Button>
+    <Shell icon={AlertTriangle} tone="error" title={t('We couldn\'t verify your email')}>
+      <p>{t('{message} The link may have already been used.', { message })}</p>
+      <Button fullWidth onClick={() => navigate('/')}>{t('Go to home page')}</Button>
     </Shell>
   );
 };

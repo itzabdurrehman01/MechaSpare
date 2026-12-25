@@ -40,7 +40,12 @@ const TermsPage = () => {
                 </section>
 
                  <section>
-                    <h2>6. Disclaimer</h2>
+                    <h2>6. Returning Parts</h2>
+                    <p>Parts can be sent back within the return period shown on the order, counted from delivery, if they do not fit and have not been installed, or if they are wrong or damaged. Ask for the return in the app before sending anything. Our team accepts or refuses it and explains why. Once the parts reach us and we have checked them, we refund the agreed amount to the original online payment or as MechaSpare credit. Cash and transfer payments are refunded as credit.</p>
+                </section>
+
+                <section>
+                    <h2>7. Disclaimer</h2>
                     <p>The services are provided "as is" and "as available." MechaSpare disclaims all representations and warranties, express, implied, or statutory, not expressly set out in these terms, including the implied warranties of merchantability, fitness for a particular purpose, and non-infringement. In addition, MechaSpare makes no representation, warranty, or guarantee regarding the reliability, timeliness, quality, suitability, or availability of the services or any services requested through the use of the platform.</p>
                 </section>
             </div>

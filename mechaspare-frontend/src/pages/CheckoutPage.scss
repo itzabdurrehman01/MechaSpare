@@ -33,7 +33,7 @@
   background: var(--bg-surface);
   color: var(--text-primary);
   font: inherit;
-  text-align: left;
+  text-align: start;
   cursor: pointer;
   transition: border-color 0.15s ease, background 0.15s ease;
   span { color: var(--text-secondary); font-size: 0.93rem; }

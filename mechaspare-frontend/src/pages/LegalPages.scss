@@ -19,6 +19,7 @@
   .page-header p { font-size: 0.95rem; }
 }
 
+.legal-nav__note { margin: 0.8rem 0 0; color: var(--text-secondary); font-size: 0.92rem; }
 .legal-nav {
   position: sticky;
   top: calc(var(--header-h) + 1.5rem);
@@ -57,3 +58,6 @@
   ul { margin: 0.75rem 0 0 1.2rem; padding: 0; display: grid; gap: 0.55rem; }
   strong { color: var(--text-primary); }
 }
+
+// These pages are in English even when the site is in Urdu.
+html[lang='ur'] .legal-content { direction: ltr; text-align: left; }

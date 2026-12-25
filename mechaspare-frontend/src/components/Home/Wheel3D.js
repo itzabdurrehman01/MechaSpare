@@ -8,11 +8,13 @@
 import React, { useRef } from 'react';
 import { motion, useMotionValue, useSpring, useTransform, useReducedMotion } from 'framer-motion';
 import './Wheel3D.scss';
+import { useT } from '../../i18n';
 
 const TYRE_LAYERS = 14;   // stacked rings that give the tyre its width
 const SPOKES = 5;
 
 const Wheel3D = () => {
+  const t = useT();
   const ref = useRef(null);
   const reduceMotion = useReducedMotion();
   const px = useMotionValue(0);
@@ -53,7 +55,7 @@ const Wheel3D = () => {
           <div className="wheel3d__disc-holes" />
         </div>
         <div className="wheel3d__caliper" style={{ transform: 'translateZ(4px) rotate(-38deg) translateX(92%)' }}>
-          <span>MS</span>
+          <span>{t('MS')}</span>
         </div>
 
         {/* Rim turns */}

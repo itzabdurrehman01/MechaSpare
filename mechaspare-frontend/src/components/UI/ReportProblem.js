@@ -6,6 +6,7 @@ import Button from './Button';
 import api from '../../services/apiService';
 import { useToast } from '../../contexts/ToastContext';
 import './ReportProblem.scss';
+import { useT } from '../../i18n';
 
 const REASONS = {
   service: [['not_fixed', 'The problem wasn’t fixed'], ['overcharged', 'I was charged more than agreed'], ['no_show', 'The mechanic didn’t come'], ['damage', 'Something was damaged'], ['behaviour', 'The mechanic behaved badly'], ['other', 'Something else']],
@@ -13,6 +14,7 @@ const REASONS = {
 };
 
 const ReportProblem = ({ kind, refId, label = 'Report a problem', className = '' }) => {
+  const t = useT();
   const { showToast } = useToast();
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState(REASONS[kind][0][0]);
@@ -37,23 +39,23 @@ const ReportProblem = ({ kind, refId, label = 'Report a problem', className = ''
 
   return (
     <>
-      <button type="button" className={`report-link ${className}`} onClick={() => setOpen(true)}>{label}</button>
-      <Modal isOpen={open} onClose={busy ? undefined : () => setOpen(false)} title="Report a problem">
+      <button type="button" className={`report-link ${className}`} onClick={() => setOpen(true)}>{t(label)}</button>
+      <Modal isOpen={open} onClose={busy ? undefined : () => setOpen(false)} title={t('Report a problem')}>
         <div className="report">
           <fieldset>
-            <legend>What went wrong?</legend>
+            <legend>{t('What went wrong?')}</legend>
             {REASONS[kind].map(([id, text]) => (
               <label key={id} className={reason === id ? 'is-on' : ''}>
-                <input type="radio" name="reason" value={id} checked={reason === id} onChange={() => setReason(id)} /> {text}
+                <input type="radio" name="reason" value={id} checked={reason === id} onChange={() => setReason(id)} /> {t(text)}
               </label>
             ))}
           </fieldset>
           <label className="report__details">
-            <span>Tell us what happened</span>
-            <textarea rows={4} maxLength={2000} value={details} onChange={(e) => setDetails(e.target.value)} placeholder="What happened, and what would put it right?" />
+            <span>{t('Tell us what happened')}</span>
+            <textarea rows={4} maxLength={2000} value={details} onChange={(e) => setDetails(e.target.value)} placeholder={t('What happened, and what would put it right?')} />
           </label>
-          {error && <p className="report__error" role="alert">{error}</p>}
-          <Button fullWidth onClick={send} loading={busy} disabled={details.trim().length < 10}>Send report</Button>
+          {error && <p className="report__error" role="alert">{t(error)}</p>}
+          <Button fullWidth onClick={send} loading={busy} disabled={details.trim().length < 10}>{t('Send report')}</Button>
         </div>
       </Modal>
     </>

@@ -4,27 +4,29 @@ import { Link } from 'react-router-dom';
 import { MapPin, Trash2, Star, Heart } from 'lucide-react';
 import { customerService } from '../../services/customerService';
 import { useToast } from '../../contexts/ToastContext';
+import { useT } from '../../i18n';
 
 export const SavedPlacesSettings = () => {
+  const t = useT();
   const { showToast } = useToast();
   const [places, setPlaces] = useState(null);
   useEffect(() => { customerService.places().then(setPlaces).catch(() => setPlaces([])); }, []);
   const remove = async (p) => {
-    try { setPlaces(await customerService.removePlace(p._id)); showToast(`${p.label} removed`, 'success'); } catch (e) { showToast(e.message, 'error'); }
+    try { setPlaces(await customerService.removePlace(p._id)); showToast(t('{label} removed', { label: p.label }), 'success'); } catch (e) { showToast(e.message, 'error'); }
   };
   return (
     <div>
-      <h2>Saved places</h2>
-      <p className="settings__lead">Places you save show as one-tap buttons when you request a mechanic. Save one from the request screen with “Save this spot”.</p>
-      {places === null ? <p className="settings__lead">Loading…</p> : places.length === 0 ? (
-        <p className="settings__lead">No saved places yet. <Link to="/request-service">Open the request screen</Link> to save Home or Work.</p>
+      <h2>{t('Saved places')}</h2>
+      <p className="settings__lead">{t('Places you save show as one-tap buttons when you request a mechanic. Save one from the request screen with “Save this spot”.')}</p>
+      {places === null ? <p className="settings__lead">{t('Loading…')}</p> : places.length === 0 ? (
+        <p className="settings__lead">{t('No saved places yet.')}{' '}<Link to="/request-service">{t('Open the request screen')}</Link>{' '}{t('to save Home or Work.')}</p>
       ) : (
         <ul className="settings__list">
           {places.map((p) => (
             <li key={p._id}>
               <MapPin size={18} />
-              <div><strong>{p.label}</strong><span>{p.address || `${p.coordinates[0].toFixed(4)}, ${p.coordinates[1].toFixed(4)}`}</span></div>
-              <button type="button" onClick={() => remove(p)} aria-label={`Remove ${p.label}`}><Trash2 size={17} /></button>
+              <div><strong>{t(p.label)}</strong><span>{p.address || `${p.coordinates[0].toFixed(4)}, ${p.coordinates[1].toFixed(4)}`}</span></div>
+              <button type="button" onClick={() => remove(p)} aria-label={t('Remove {label}', { label: p.label })}><Trash2 size={17} /></button>
             </li>
           ))}
         </ul>
@@ -34,6 +36,7 @@ export const SavedPlacesSettings = () => {
 };
 
 export const FavoriteMechanicsSettings = () => {
+  const t = useT();
   const { showToast } = useToast();
   const [favs, setFavs] = useState(null);
   useEffect(() => { customerService.favorites().then(setFavs).catch(() => setFavs([])); }, []);
@@ -41,15 +44,15 @@ export const FavoriteMechanicsSettings = () => {
     try {
       await customerService.removeFavorite(m._id);
       setFavs((list) => list.filter((x) => x._id !== m._id));
-      showToast(`${m.name} removed from favourites`, 'success');
+      showToast(t('{name} removed from favourites', { name: m.name }), 'success');
     } catch (e) { showToast(e.message, 'error'); }
   };
   return (
     <div>
-      <h2>Favourite mechanics</h2>
-      <p className="settings__lead">When a favourite sends you an offer, it’s marked and shown first. Add mechanics from a finished job’s page.</p>
-      {favs === null ? <p className="settings__lead">Loading…</p> : favs.length === 0 ? (
-        <p className="settings__lead">No favourites yet.</p>
+      <h2>{t('Favourite mechanics')}</h2>
+      <p className="settings__lead">{t('When a favourite sends you an offer, it’s marked and shown first. Add mechanics from a finished job’s page.')}</p>
+      {favs === null ? <p className="settings__lead">{t('Loading…')}</p> : favs.length === 0 ? (
+        <p className="settings__lead">{t('No favourites yet.')}</p>
       ) : (
         <ul className="settings__list">
           {favs.map((m) => (
@@ -57,9 +60,9 @@ export const FavoriteMechanicsSettings = () => {
               <Heart size={18} />
               <div>
                 <strong>{m.name}</strong>
-                <span><Star size={12} /> {m.rating || 'New'} · {m.completedJobs} jobs{m.specialties?.length ? ` · ${m.specialties.slice(0, 2).join(', ')}` : ''}</span>
+                <span><Star size={12} />{' '}{[m.rating || t('New'), t('{n} jobs', { n: m.completedJobs }), ...(m.specialties || []).slice(0, 2).map((s) => t(s))].join(', ')}</span>
               </div>
-              <button type="button" onClick={() => remove(m)} aria-label={`Remove ${m.name}`}><Trash2 size={17} /></button>
+              <button type="button" onClick={() => remove(m)} aria-label={t('Remove {name}', { name: m.name })}><Trash2 size={17} /></button>
             </li>
           ))}
         </ul>

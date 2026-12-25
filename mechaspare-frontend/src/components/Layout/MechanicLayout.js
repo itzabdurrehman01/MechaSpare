@@ -70,10 +70,10 @@ const MechanicLayout = () => {
       <aside className="portal__side">
         <Link to="/mechanic/dashboard" className="portal__brand">
           <img src={logo} alt="" width="32" height="32" />
-          <span>MechaSpare</span>
+          <span>{t('MechaSpare')}</span>
           <em>{t('Mechanic')}</em>
         </Link>
-        <nav className="portal__nav" aria-label="Mechanic portal">
+        <nav className="portal__nav" aria-label={t('Mechanic portal')}>
           {GROUPS.map((g) => (
             <div key={g.title} className="portal__group">
               <p>{t(g.title)}</p>
@@ -93,7 +93,7 @@ const MechanicLayout = () => {
         <header className="portal__top">
           <h1>{t(title)}</h1>
           <div className="portal__top-right">
-            <button type="button" className="portal__lang" lang={other.id} onClick={() => setLang(other.id)} aria-label={other.id === 'ur' ? 'اردو میں دیکھیں (Urdu)' : 'View in English'}>{other.id === 'ur' ? 'اردو' : 'EN'}</button>
+            <button type="button" className="portal__lang" lang={other.id} onClick={() => setLang(other.id)} aria-label={other.id === 'ur' ? t('اردو میں دیکھیں (Urdu)') : t('View in English')}>{other.id === 'ur' ? 'اردو' : t('EN')}</button>
             <button
               type="button"
               className={`portal__online ${online ? 'is-on' : ''}`}
@@ -111,7 +111,7 @@ const MechanicLayout = () => {
         </main>
       </div>
 
-      <nav className="portal__tabbar" aria-label="Mechanic portal">
+      <nav className="portal__tabbar" aria-label={t('Mechanic portal')}>
         {allLinks.filter((l) => MOBILE.includes(l.to)).map(({ to, icon: Icon, label }) => (
           <NavLink key={to} to={to} end><Icon size={20} /><span>{t(label.split(' ')[0])}</span></NavLink>
         ))}

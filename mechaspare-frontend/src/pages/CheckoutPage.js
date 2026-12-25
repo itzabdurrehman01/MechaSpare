@@ -157,36 +157,36 @@ const CheckoutPage = () => {
     return (
         <div className="checkout-page">
             <header className="page-head">
-                <h1>Checkout</h1>
-                <p>Where should we deliver your parts?</p>
+                <h1>{t('Checkout')}</h1>
+                <p>{t('Where should we deliver your parts?')}</p>
             </header>
             <div className="checkout-layout">
                 <form className="checkout-form" onSubmit={handlePlaceOrder}>
                     <section>
-                        <h2>Delivery address</h2>
+                        <h2>{t('Delivery address')}</h2>
                         <InputField 
-                            label="Full name" 
+                            label={t('Full name')} 
                             name="fullName" 
                             value={formData.fullName}
                             onChange={handleInputChange}
                             required 
                         />
                         <InputField 
-                            label="Address" 
+                            label={t('Address')} 
                             name="address" 
                             value={formData.address}
                             onChange={handleInputChange}
                             required 
                         />
                         <InputField 
-                            label="City" 
+                            label={t('City')} 
                             name="city" 
                             value={formData.city}
                             onChange={handleInputChange}
                             required 
                         />
                         <div className="form-group">
-                            <label htmlFor="province">Province <span className="input-field__required">*</span></label>
+                            <label htmlFor="province">{t('Province')}{' '}<span className="input-field__required">*</span></label>
                             <select
                                 id="province"
                                 name="province"
@@ -194,12 +194,12 @@ const CheckoutPage = () => {
                                 onChange={handleInputChange}
                                 required
                             >
-                                <option value="">Select province</option>
-                                {PROVINCES.map((p) => <option key={p} value={p}>{p}</option>)}
+                                <option value="">{t('Select province')}</option>
+                                {PROVINCES.map((p) => <option key={p} value={p}>{t(p)}</option>)}
                             </select>
                         </div>
                         <InputField 
-                            label="Mobile number" 
+                            label={t('Mobile number')} 
                             name="phone" 
                             type="tel" 
                             value={formData.phone}
@@ -212,16 +212,16 @@ const CheckoutPage = () => {
                         <label className="fitting-option">
                             <input type="checkbox" checked={fitting} onChange={(e) => chooseFitting(e.target.checked)} />
                             <span>
-                                <strong>{fittingPrice > 0 ? t('Send a mechanic to fit it, {price}', { price: `PKR ${fittingPrice.toLocaleString()}` }) : 'Get it fitted by a mechanic'}</strong>
-                                <small>{fittingPrice > 0 ? t('When your parts arrive, tap “Send my mechanic” in your orders. You pay the mechanic after the work is done.') : 'Once your parts arrive, book a mechanic in one tap from your orders. You agree the fitting price with them, like any job.'}</small>
+                                <strong>{fittingPrice > 0 ? t('Send a mechanic to fit it, {price}', { price: `PKR ${fittingPrice.toLocaleString()}` }) : t('Get it fitted by a mechanic')}</strong>
+                                <small>{fittingPrice > 0 ? t('When your parts arrive, tap “Send my mechanic” in your orders. You pay the mechanic after the work is done.') : t('Once your parts arrive, book a mechanic in one tap from your orders. You agree the fitting price with them, like any job.')}</small>
                             </span>
                         </label>
                         {fitting && fittingPrice > 0 && <FittingForm value={fit} onChange={setFit} />}
                     </section>
                      <section>
-                        <h2>Payment</h2>
-                        <div className="payment-options" role="radiogroup" aria-label="Payment method">
-                            {[{ id: 'cod', label: 'Cash on delivery', note: `Pay PKR ${total.toLocaleString()} in cash when your parts arrive.` },
+                        <h2>{t('Payment')}</h2>
+                        <div className="payment-options" role="radiogroup" aria-label={t('Payment method')}>
+                            {[{ id: 'cod', label: 'Cash on delivery', note: t('Pay {price} in cash when your parts arrive.', { price: `PKR ${total.toLocaleString()}` }) },
                               ...(canTransfer ? [{ id: 'transfer', label: 'Bank or wallet transfer', note: 'Send the money to our account within 24 hours. We ship once it arrives.' }] : []),
                               ...onlineMethods.map((m) => ({ id: m.id, label: m.label, note: m.id === 'sandbox' ? 'Development only: no real money moves.' : 'Pay now on a secure page. We ship as soon as it’s paid.' }))
                             ].map((m) => (
@@ -233,44 +233,44 @@ const CheckoutPage = () => {
                                     className={`payment-option ${payMethod === m.id ? 'payment-option--selected' : ''}`}
                                     onClick={() => setPayMethod(m.id)}
                                 >
-                                    <strong>{m.label}</strong>
-                                    <span>{m.note}</span>
+                                    <strong>{t(m.label)}</strong>
+                                    <span>{t(m.note)}</span>
                                 </button>
                             ))}
                         </div>
-                        <p className="secure-checkout-info"><Lock size={14}/> {payingOnline ? 'You’ll pay on the provider’s secure page and come straight back.' : payMethod === 'transfer' ? 'You’ll see our account details as soon as you place the order.' : 'Your order is confirmed now; you only pay on delivery.'}</p>
+                        <p className="secure-checkout-info"><Lock size={14}/> {payingOnline ? t('You’ll pay on the provider’s secure page and come straight back.') : payMethod === 'transfer' ? t('You’ll see our account details as soon as you place the order.') : t('Your order is confirmed now; you only pay on delivery.')}</p>
                     </section>
                 </form>
                 <div className="order-summary">
-                    <h2>Your order</h2>
+                    <h2>{t('Your order')}</h2>
                     <div className="summary-items">
                         {items.map((item, index) => (
                             <div key={item.id || item._id || index} className="summary-item">
                                 <img src={item.image || item.images?.[0]} alt={item.name} />
                                 <div className="summary-item-details">
                                   <span className="item-name">{item.name} (x{item.quantity || 1})</span>
-                                  <span className="item-price">PKR {((item.price || 0) * (item.quantity || 1)).toLocaleString()}</span>
+                                  <span className="item-price">{t('PKR {x}', { x: ((item.price || 0) * (item.quantity || 1)).toLocaleString() })}</span>
                                 </div>
                             </div>
                         ))}
                     </div>
-                    <div className="summary-row"><span>Subtotal</span><span>PKR {subtotal.toLocaleString()}</span></div>
+                    <div className="summary-row"><span>{t('Subtotal')}</span><span>{t('PKR {x}', { x: subtotal.toLocaleString() })}</span></div>
                     <form className="promo-box" onSubmit={applyPromo}>
-                        <input aria-label="Promo code" placeholder="Promo code" value={promoInput} maxLength={20} onChange={(e) => { setPromoInput(e.target.value.toUpperCase()); setPromoError(''); }} />
-                        <button type="submit">{promo ? 'Applied' : 'Apply'}</button>
+                        <input aria-label={t('Promo code')} placeholder={t('Promo code')} value={promoInput} maxLength={20} onChange={(e) => { setPromoInput(e.target.value.toUpperCase()); setPromoError(''); }} />
+                        <button type="submit">{promo ? t('Applied') : t('Apply')}</button>
                     </form>
                     {promoError && <p className="promo-box__error" role="alert">{promoError}</p>}
-                    {promo && <div className="summary-row summary-row--saving"><span>Code {promo.code}</span><span>− PKR {promoOff.toLocaleString()}</span></div>}
+                    {promo && <div className="summary-row summary-row--saving"><span>{t('Code {code}', { code: promo.code })}</span><span>{t('− PKR {x}', { x: promoOff.toLocaleString() })}</span></div>}
                     {credit > 0 && (
                         <label className="credit-toggle">
                             <input type="checkbox" checked={useCredit} onChange={(e) => setUseCredit(e.target.checked)} />
-                            <span>Use my credit (PKR {credit.toLocaleString()})</span>
+                            <span>{t('Use my credit (PKR {x})', { x: credit.toLocaleString() })}</span>
                         </label>
                     )}
-                    {creditOff > 0 && <div className="summary-row summary-row--saving"><span>Credit</span><span>− PKR {creditOff.toLocaleString()}</span></div>}
-                    <div className="summary-row"><span>Shipping</span><span>{shipping ? `PKR ${shipping.toLocaleString()}` : 'Free'}</span></div>
-                    <div className="summary-total"><span>Total</span><strong>PKR {total.toLocaleString()}</strong></div>
-                    {fitting && fittingPrice > 0 && <div className="summary-row"><span>{t('Fitting, paid to the mechanic later')}</span><span>PKR {fittingPrice.toLocaleString()}</span></div>}
+                    {creditOff > 0 && <div className="summary-row summary-row--saving"><span>{t('Credit')}</span><span>{t('− PKR {x}', { x: creditOff.toLocaleString() })}</span></div>}
+                    <div className="summary-row"><span>{t('Shipping')}</span><span>{shipping ? `PKR ${shipping.toLocaleString()}` : t('Free')}</span></div>
+                    <div className="summary-total"><span>{t('Total')}</span><strong>{t('PKR {x}', { x: total.toLocaleString() })}</strong></div>
+                    {fitting && fittingPrice > 0 && <div className="summary-row"><span>{t('Fitting, paid to the mechanic later')}</span><span>{t('PKR {x}', { x: fittingPrice.toLocaleString() })}</span></div>}
                     <Button 
                         fullWidth 
                         size="large" 
@@ -278,7 +278,7 @@ const CheckoutPage = () => {
                         disabled={isLoading || items.length === 0}
                         loading={isLoading}
                     >
-                        {isLoading ? (payingOnline ? 'Opening payment…' : 'Placing order…') : payingOnline ? `Pay PKR ${total.toLocaleString()}` : 'Place order'}
+                        {isLoading ? (payingOnline ? t('Opening payment…') : t('Placing order…')) : payingOnline ? t('Pay PKR {x}', { x: total.toLocaleString() }) : t('Place order')}
                     </Button>
                 </div>
             </div>

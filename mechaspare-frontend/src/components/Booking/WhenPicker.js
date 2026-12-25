@@ -17,7 +17,7 @@ const WhenPicker = ({ value, onChange }) => {
   const later = !!value;
   return (
     <div className="when">
-      <div className="when__toggle" role="radiogroup" aria-label="When do you need help?">
+      <div className="when__toggle" role="radiogroup" aria-label={t('When do you need help?')}>
         <button type="button" role="radio" aria-checked={!later} className={!later ? 'is-on' : ''} onClick={() => onChange(null)}>
           <Zap size={16} /> {t('Now')}
         </button>
@@ -36,7 +36,7 @@ const WhenPicker = ({ value, onChange }) => {
             value={toLocalInput(new Date(value))}
             onChange={(e) => e.target.value && onChange(new Date(e.target.value).toISOString())}
           />
-          <small>Mechanics can make offers now; the one you pick comes at this time.</small>
+          <small>{t('Mechanics can make offers now; the one you pick comes at this time.')}</small>
         </label>
       )}
     </div>

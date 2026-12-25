@@ -64,7 +64,7 @@ const FittingForm = ({ value, onChange }) => {
   return (
     <div className="fitform">
       <div className="fitform__car">
-        <select aria-label={t('Make')} value={value.vehicle.make} onChange={setCar('make')}>{MAKES.map((m) => <option key={m}>{m}</option>)}</select>
+        <select aria-label={t('Make')} value={value.vehicle.make} onChange={setCar('make')}>{MAKES.map((m) => <option key={m} value={m}>{t(m)}</option>)}</select>
         <input aria-label={t('Model')} placeholder={t('Model, e.g. Mehran')} maxLength={40} value={value.vehicle.model} onChange={setCar('model')} />
         <input aria-label={t('Year')} placeholder={t('Year')} inputMode="numeric" maxLength={4} value={value.vehicle.year} onChange={setCar('year')} />
       </div>

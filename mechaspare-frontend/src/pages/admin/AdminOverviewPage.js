@@ -1,7 +1,7 @@
 // src/pages/admin/AdminOverviewPage.js — what needs doing now, then how the business is going.
 import React, { useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { UserCheck, PackageCheck, Scale, Inbox, Boxes, ArrowRight, Check, Banknote, Bug, HardDriveDownload } from 'lucide-react';
+import { UserCheck, PackageCheck, Scale, Inbox, Boxes, ArrowRight, Check, Banknote, Bug, HardDriveDownload, RotateCcw } from 'lucide-react';
 import useAuth from '../../hooks/useAuth';
 import { useAdminStore } from '../../stores/adminStore';
 import { AnalyticsPanel } from '../../components/Admin/AdminTools';
@@ -9,6 +9,7 @@ import { AnalyticsPanel } from '../../components/Admin/AdminTools';
 const TASKS = [
   { key: 'mechanics', to: '/admin/mechanics', icon: UserCheck, one: 'mechanic to approve', many: 'mechanics to approve', clear: 'No mechanics waiting', tone: 'yellow' },
   { key: 'orders', to: '/admin/orders', icon: PackageCheck, one: 'order to send', many: 'orders to send', clear: 'No orders to send', tone: 'blue' },
+  { key: 'returns', to: '/admin/returns', icon: RotateCcw, one: 'return to handle', many: 'returns to handle', clear: 'No returns waiting', tone: 'purple' },
   { key: 'problems', to: '/admin/problems', icon: Scale, one: 'problem to settle', many: 'problems to settle', clear: 'No problems reported', tone: 'red' },
   { key: 'support', to: '/admin/support', icon: Inbox, one: 'new message', many: 'new messages', clear: 'Inbox is empty', tone: 'purple' },
   { key: 'payouts', to: '/admin/payouts', icon: Banknote, one: 'mechanic to pay', many: 'mechanics to pay', clear: 'No payouts waiting', tone: 'yellow' },

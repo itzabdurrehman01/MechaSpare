@@ -49,6 +49,8 @@ const orderSchema = new mongoose.Schema({
     serviceRequest: { type: mongoose.Schema.Types.ObjectId, ref: 'ServiceRequest' }
   },
   orderStatus: { type: String, enum: ['pending', 'processing', 'shipped', 'delivered', 'cancelled'], default: 'pending' },
+  deliveredAt: Date,
+  refundedAmount: { type: Number, default: 0, min: 0 }, // everything given back so far
   notes: { type: String }
 }, { timestamps: true });
 

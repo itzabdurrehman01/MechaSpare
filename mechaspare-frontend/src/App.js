@@ -14,11 +14,13 @@ import ScrollToTop from './components/UI/ScrollToTop';
 import ConnectionBanner from './components/UI/ConnectionBanner';
 
 import { useThemeStore } from './stores/themeStore';
+import { useT } from './i18n';
 import { isNativeApp, isGuest } from './native';
 
 
 function App() {
   const location = useLocation();
+  const t = useT();
   const { theme } = useThemeStore();
   const navigate = useNavigate();
 
@@ -100,7 +102,7 @@ function App() {
   return (
     <MotionConfig reducedMotion="user">
     <div className="app-container">
-      <a href="#main-content" className="skip-link">Skip to content</a>
+      <a href="#main-content" className="skip-link">{t('Skip to content')}</a>
       <ScrollToTop />
       {!isPortal && <Header />}
       {/* Route changes used to wait for a 0.4s exit animation before the next

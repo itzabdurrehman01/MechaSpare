@@ -121,7 +121,7 @@ const PhoneVerify = ({ title, reason, onVerified, compact = false }) => {
             {wait > 0 ? t('Send a new code in {n}s', { n: wait }) : t('Send a new code')}
           </button>
           {sent.devCode && (
-            <p className="phone-verify__dev">Development server: texts aren’t sent, so your code is <strong>{sent.devCode}</strong>.</p>
+            <p className="phone-verify__dev">{t('Development server: texts aren’t sent, so your code is')}{' '}<strong>{sent.devCode}</strong>.</p>
           )}
         </form>
       )}

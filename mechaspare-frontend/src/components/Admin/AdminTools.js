@@ -306,9 +306,10 @@ const FIELDS = [
   ['towPerKm', 'For each kilometre', 'PKR', ''],
   ['shippingFee', 'Delivery fee', 'PKR', ''],
   ['freeShippingOver', 'Free delivery on orders over', 'PKR', 'Use 0 to always charge for delivery.'],
+  ['returnDays', 'Time to return a part', 'Days', 'After it’s delivered. Use 0 for no returns.'],
   ['referralReward', 'Reward for each person', 'PKR', 'Credit for both people when an invited driver finishes their first booking.'],
 ];
-const SETTING_GROUPS = [['Mechanic jobs', ['commissionPercent', 'minCustomerOffer', 'cancelLimit', 'guaranteeDays']], ['Set prices (0 hides the job)', ['priceJumpStart', 'priceTyreChange', 'priceOilChange', 'priceCheckup', 'priceFitting']], ['Suggested tow price', ['towBase', 'towPerKm']], ['Parts delivery', ['shippingFee', 'freeShippingOver']], ['Invite a friend', ['referralReward']]];
+const SETTING_GROUPS = [['Mechanic jobs', ['commissionPercent', 'minCustomerOffer', 'cancelLimit', 'guaranteeDays']], ['Set prices (0 hides the job)', ['priceJumpStart', 'priceTyreChange', 'priceOilChange', 'priceCheckup', 'priceFitting']], ['Suggested tow price', ['towBase', 'towPerKm']], ['Parts delivery and returns', ['shippingFee', 'freeShippingOver', 'returnDays']], ['Invite a friend', ['referralReward']]];
 export const SettingsPanel = () => {
   const { showToast } = useToast();
   const [values, setValues] = useState(null);

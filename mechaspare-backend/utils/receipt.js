@@ -61,7 +61,7 @@ const orderReceipt = (order) => {
     ],
     total: order.total,
     status: paid ? `Paid by ${METHODS[order.paymentMethod] || order.paymentMethod}.` : 'Not paid yet.',
-    refund: order.paymentStatus === 'refunded' ? 'This payment was refunded.' : ''
+    refund: order.refundedAmount ? `Refunded ${pkr(order.refundedAmount)}.` : order.paymentStatus === 'refunded' ? 'This payment was refunded.' : ''
   };
 };
 

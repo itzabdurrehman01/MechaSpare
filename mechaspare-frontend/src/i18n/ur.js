@@ -1,9 +1,13 @@
 // src/i18n/ur.js
 // Urdu for the main screens. Keys are the English text exactly as written in the code.
 import mechanic from './urMechanic';
+import customer from './urCustomer';
+import server from './urServer';
 
 const ur = {
+  ...server,
   ...mechanic,
+  ...customer,
 
   // Navigation
   'Mechanics': 'مکینک',

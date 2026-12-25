@@ -82,7 +82,7 @@ const TrackingPage = () => {
     try {
       if (isFav) await customerService.removeFavorite(mechId); else await customerService.addFavorite(mechId);
       setIsFav(!isFav);
-      showToast(isFav ? `${firstName} removed from favourites` : `${firstName} added to favourites. Their offers will show first.`, 'success');
+      showToast(isFav ? t('{firstName} removed from favourites', { firstName }) : t('{firstName} added to favourites. Their offers will show first.', { firstName }), 'success');
     } catch (e) {
       showToast(e.message, 'error');
     }
@@ -134,7 +134,7 @@ const TrackingPage = () => {
     setCancelling(true);
     try {
       const { warning } = await bookingService.cancel(serviceId, 'Cancelled by customer');
-      showToast(warning ? `Job cancelled. ${warning}` : 'Job cancelled.', 'info');
+      showToast(warning ? t('Job cancelled. {warning}', { warning }) : 'Job cancelled.', 'info');
       refresh();
     } catch (e) {
       showToast(e.message, 'error');
@@ -153,12 +153,12 @@ const TrackingPage = () => {
   if (error && !job) {
     return (
       <div className="book book--loading">
-        <p>{error}</p>
-        <Link to="/request-service">Back to requests</Link>
+        <p>{t(error)}</p>
+        <Link to="/request-service">{t('Back to requests')}</Link>
       </div>
     );
   }
-  if (!job) return <div className="book book--loading"><Loader2 className="spin" size={28} /> Loading your job…</div>;
+  if (!job) return <div className="book book--loading"><Loader2 className="spin" size={28} />{' '}{t('Loading your job…')}</div>;
   if (status === 'pending') return <Navigate to="/request-service" replace />;
 
   const canCancel = ['assigned', 'accepted', 'on_the_way', 'arrived'].includes(status);
@@ -184,7 +184,7 @@ const TrackingPage = () => {
           </div>
 
           {status !== 'cancelled' && (
-            <ol className="trip-steps" aria-label="Job progress">
+            <ol className="trip-steps" aria-label={t('Job progress')}>
               {STEPS.map((s, i) => (
                 <li key={s.status} className={i < current ? 'is-done' : i === current ? 'is-now' : ''}>
                   <span className="trip-steps__dot" />
@@ -200,7 +200,7 @@ const TrackingPage = () => {
               <div className="trip-mech__who">
                 <strong>{mechName}</strong>
                 <span className="offer__meta">
-                  <span><Star size={13} /> {mech.rating?.average ? mech.rating.average.toFixed(1) : 'New'}</span>
+                  <span><Star size={13} /> {mech.rating?.average ? mech.rating.average.toFixed(1) : t('New')}</span>
                   {mech.specialties?.length > 0 && <span>{mech.specialties.slice(0, 2).join(', ')}</span>}
                 </span>
                 <button type="button" className="offer__see" onClick={() => setProfileOpen(true)}>{t('See their work')}</button>
@@ -208,7 +208,7 @@ const TrackingPage = () => {
               <div className="trip-mech__actions">
                 {!['completed', 'cancelled'].includes(status) && <JobCall serviceId={serviceId} otherName={firstName} className="trip-icon-btn" iconOnly onChat={() => { setChatOpen(true); setUnread(0); }} />}
                 {!['completed', 'cancelled'].includes(status) && (
-                  <button type="button" className="trip-icon-btn" onClick={() => { setChatOpen(true); setUnread(0); }} aria-label={`Chat with ${firstName}`}>
+                  <button type="button" className="trip-icon-btn" onClick={() => { setChatOpen(true); setUnread(0); }} aria-label={t('Chat with {firstName}', { firstName })}>
                     <MessageCircle size={18} />
                     {unread > 0 && <span className="trip-icon-btn__badge">{unread}</span>}
                   </button>
@@ -224,34 +224,34 @@ const TrackingPage = () => {
             <div><dt>{job.notes?.startsWith('Parts:') || job.extras?.some((e) => e.status === 'approved') ? t('Total with extra costs') : t('Agreed price')}</dt><dd className="trip-facts__price">{free ? t('Free') : pkr(price)}</dd></div>
             <div><dt><Wrench size={14} /> {t('Problem')}</dt><dd>{job.issue}</dd></div>
             <div><dt><Car size={14} /> {t('Car')}</dt><dd>{job.vehicle.make} {job.vehicle.model} {job.vehicle.year}</dd></div>
-            <div><dt><MapPin size={14} /> {t('Location')}</dt><dd>{job.location.address || 'Pinned location'}</dd></div>
-            {job.tow?.destination && <div><dt><Flag size={14} /> {t('Take the car to')}</dt><dd>{job.tow.destination.address || 'Pinned location'}</dd></div>}
+            <div><dt><MapPin size={14} /> {t('Location')}</dt><dd>{job.location.address || t('Pinned location')}</dd></div>
+            {job.tow?.destination && <div><dt><Flag size={14} /> {t('Take the car to')}</dt><dd>{job.tow.destination.address || t('Pinned location')}</dd></div>}
             {job.payment?.tip > 0 && <div><dt>{t('Tip')}</dt><dd>{pkr(job.payment.tip)}</dd></div>}
-            {job.isScheduled && <div><dt><CalendarClock size={14} /> Booked for</dt><dd>{new Date(job.scheduleDate).toLocaleString('en-PK', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}</dd></div>}
+            {job.isScheduled && <div><dt><CalendarClock size={14} />{' '}{t('Booked for')}</dt><dd>{new Date(job.scheduleDate).toLocaleString('en-PK', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}</dd></div>}
           </dl>
           {job.images?.length > 0 && (
             <div className="photo-strip trip-photos">
-              {job.images.map((u) => <a key={u} href={resolveAssetUrl(u)} target="_blank" rel="noreferrer"><img src={resolveAssetUrl(u)} alt="Problem" /></a>)}
+              {job.images.map((u) => <a key={u} href={resolveAssetUrl(u)} target="_blank" rel="noreferrer"><img src={resolveAssetUrl(u)} alt={t('Problem')} /></a>)}
             </div>
           )}
 
           <JobPhotos photos={job.photos} />
 
           {status === 'completed' && !isPaid && (
-            <button type="button" className="book__cta" onClick={() => setPayOpen(true)}>Pay {pkr(price)}</button>
+            <button type="button" className="book__cta" onClick={() => setPayOpen(true)}>{t('Pay {price}', { price: pkr(price) })}</button>
           )}
           {status === 'completed' && isPaid && !isRated && !job.guaranteeOf && (
-            <button type="button" className="book__cta" onClick={() => setRateOpen(true)}>Rate {firstName}</button>
+            <button type="button" className="book__cta" onClick={() => setRateOpen(true)}>{t('Rate {firstName}', { firstName })}</button>
           )}
           {status === 'completed' && isPaid && isRated && (
             <div className="trip-done">
               <CheckCircle2 size={22} />
-              <span>All done. You gave {job.rating.customerRating} stars.</span>
+              <span>{t('All done. You gave {customerRating} stars.', { customerRating: job.rating.customerRating })}</span>
             </div>
           )}
           {status === 'completed' && isPaid && mechId && isFav !== null && (
             <button type="button" className={`trip-fav ${isFav ? 'is-on' : ''}`} onClick={toggleFav} aria-pressed={isFav}>
-              <Heart size={17} fill={isFav ? 'currentColor' : 'none'} /> {isFav ? `${firstName} is a favourite` : `Add ${firstName} to favourites`}
+              <Heart size={17} fill={isFav ? 'currentColor' : 'none'} /> {isFav ? t('{firstName} is a favourite', { firstName }) : t('Add {firstName} to favourites', { firstName })}
             </button>
           )}
           {status === 'completed' && user?.role === 'customer' && <Guarantee job={job} name={firstName} onDone={refresh} />}
@@ -263,7 +263,7 @@ const TrackingPage = () => {
               >
                 {t('Book another mechanic')}
               </Link>
-              {status === 'completed' && <ReceiptButton kind="job" refId={serviceId} className="trip-after__receipt" label={isPaid || job.payment?.status === 'refunded' ? 'Receipt' : 'Bill'} />}
+              {status === 'completed' && <ReceiptButton kind="job" refId={serviceId} className="trip-after__receipt" label={isPaid || job.payment?.status === 'refunded' ? t('Receipt') : t('Bill')} />}
               <Link to="/history" className="trip-after__link">{t('See your history')}</Link>
               {user?.role === 'customer' && <ReportProblem kind="service" refId={serviceId} label={t('Report a problem')} />}
             </div>
@@ -278,7 +278,7 @@ const TrackingPage = () => {
 
           {canCancel && (
             <button type="button" className="trip-cancel" onClick={cancel} disabled={cancelling}>
-              {cancelling ? 'Cancelling…' : 'Cancel job'}
+              {cancelling ? t('Cancelling…') : t('Cancel job')}
             </button>
           )}
         </div>

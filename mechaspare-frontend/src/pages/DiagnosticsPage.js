@@ -14,8 +14,10 @@ import PricePlate from '../components/Cards/PricePlate';
 import './InfoPages.scss';
 import './DiagnosticsPage.scss';
 import '../components/Home/ProblemCards.scss';
+import { useT } from '../i18n';
 
 const DiagnosticsPage = () => {
+  const t = useT();
   const [picked, setPicked] = useState(null);
   const s = SYMPTOMS.find((x) => x.id === picked);
   const urgency = s && URGENCY[s.urgency];
@@ -29,12 +31,12 @@ const DiagnosticsPage = () => {
   return (
     <div className="diag">
       <header className="page-head">
-        <h1>What’s your car doing?</h1>
-        <p>Pick the closest match. We’ll tell you what it usually is, whether it’s safe to drive, and what it typically costs to fix.</p>
+        <h1>{t('What’s your car doing?')}</h1>
+        <p>{t('Pick the closest match. We’ll tell you what it usually is, whether it’s safe to drive, and what it typically costs to fix.')}</p>
       </header>
 
       <div className={`diag__layout ${s ? 'has-result' : ''}`}>
-        <div className="diag__symptoms" role="radiogroup" aria-label="Symptoms">
+        <div className="diag__symptoms" role="radiogroup" aria-label={t('Symptoms')}>
           {SYMPTOMS.map((x) => (
             <motion.button
               layout="position"
@@ -48,7 +50,7 @@ const DiagnosticsPage = () => {
               onClick={() => setPicked(x.id)}
             >
               <span className="diag__art"><FaultArt id={x.id} /></span>
-              <span className="diag__label">{x.label}</span>
+              <span className="diag__label">{t(x.label)}</span>
             </motion.button>
           ))}
         </div>
@@ -66,24 +68,24 @@ const DiagnosticsPage = () => {
               >
                 <div className={`diag__urgency diag__urgency--${s.urgency}`}>
                   <urgency.icon size={22} />
-                  <div><strong>{urgency.label}</strong><span>{urgency.text}</span></div>
+                  <div><strong>{t(urgency.label)}</strong><span>{t(urgency.text)}</span></div>
                 </div>
 
-                <h2>{s.label}</h2>
+                <h2>{t(s.label)}</h2>
 
-                <h3>Usually caused by</h3>
-                <ol className="diag__list">{s.causes.map((c) => <li key={c}>{c}</li>)}</ol>
+                <h3>{t('Usually caused by')}</h3>
+                <ol className="diag__list">{s.causes.map((c) => <li key={c}>{t(c)}</li>)}</ol>
 
-                <h3>What you can check</h3>
-                <ul className="diag__list diag__list--checks">{s.checks.map((c) => <li key={c}>{c}</li>)}</ul>
+                <h3>{t('What you can check')}</h3>
+                <ul className="diag__list diag__list--checks">{s.checks.map((c) => <li key={c}>{t(c)}</li>)}</ul>
 
-                <p className="diag__price"><span>Typical cost to fix, plus parts if needed</span><PricePlate value={s.price[0]} to={s.price[1]} /></p>
+                <p className="diag__price"><span>{t('Typical cost to fix, plus parts if needed')}</span><PricePlate value={s.price[0]} to={s.price[1]} /></p>
 
                 <div className="diag__actions">
-                  <Link to="/request-service" state={{ problem: s.problem }} className="info-cta"><Wrench size={18} /> Get a mechanic for this</Link>
-                  <Link to={`/spare-parts?category=${s.category}`} className="diag__parts"><Package size={18} /> {s.category} parts</Link>
+                  <Link to="/request-service" state={{ problem: s.problem }} className="info-cta"><Wrench size={18} />{' '}{t('Get a mechanic for this')}</Link>
+                  <Link to={`/spare-parts?category=${s.category}`} className="diag__parts"><Package size={18} />{' '}{t('{category} parts', { category: t(s.category) })}</Link>
                 </div>
-                <p className="diag__note">This is general guidance, not a diagnosis. A mechanic will confirm the cause on site.</p>
+                <p className="diag__note">{t('This is general guidance, not a diagnosis. A mechanic will confirm the cause on site.')}</p>
               </motion.div>
             )}
           </AnimatePresence>

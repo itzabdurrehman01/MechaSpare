@@ -66,8 +66,8 @@ const NotificationsCard = ({ variant = 'full', title, text, dismissKey }) => {
       <div className="notify-prompt" role="region" aria-label={t('Notifications')}>
         <span className="notify-prompt__icon"><BellRing size={18} /></span>
         <div className="notify-prompt__text">
-          <strong>{title}</strong>
-          {text && <span>{text}</span>}
+          <strong>{t(title)}</strong>
+          {text && <span>{t(text)}</span>}
         </div>
         <button type="button" className="notify-prompt__on" onClick={turnOn} disabled={busy}>{busy ? t('Turning on…') : t('Turn on')}</button>
         {dismissKey && (

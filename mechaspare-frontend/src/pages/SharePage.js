@@ -6,6 +6,7 @@ import { MapPin, ShieldCheck, Loader2 } from 'lucide-react';
 import LiveMap from '../components/Map/LiveMap';
 import api from '../services/apiService';
 import './SharePage.scss';
+import { useT } from '../i18n';
 
 const STATUS = {
   pending: 'Looking for a mechanic',
@@ -19,6 +20,7 @@ const STATUS = {
 };
 
 const SharePage = () => {
+  const t = useT();
   const { token } = useParams();
   const [trip, setTrip] = useState(null);
   const [error, setError] = useState('');
@@ -43,9 +45,9 @@ const SharePage = () => {
   if (error) {
     return (
       <div className="share share--msg">
-        <h1>{error}</h1>
-        <p>Shared trips stop showing an hour after the job ends.</p>
-        <Link to="/">Go to MechaSpare</Link>
+        <h1>{t(error)}</h1>
+        <p>{t('Shared trips stop showing an hour after the job ends.')}</p>
+        <Link to="/">{t('Go to MechaSpare')}</Link>
       </div>
     );
   }
@@ -57,12 +59,12 @@ const SharePage = () => {
         <LiveMap center={trip.destination} centerKey={0} markers={markers} fit={markers.map((m) => m.position)} />
       </div>
       <section className="share__card" aria-live="polite">
-        <p className="share__who"><ShieldCheck size={16} /> {trip.customerFirstName ? `${trip.customerFirstName} shared this trip with you` : 'Shared trip'}</p>
-        <h1>{STATUS[trip.status] || 'In progress'}</h1>
+        <p className="share__who"><ShieldCheck size={16} /> {trip.customerFirstName ? t('{customerFirstName} shared this trip with you', { customerFirstName: trip.customerFirstName }) : t('Shared trip')}</p>
+        <h1>{t(STATUS[trip.status] || 'In progress')}</h1>
         {trip.mechanicFirstName && <p><strong>{trip.mechanicFirstName}</strong>{trip.mechanicVehicle ? `, ${trip.mechanicVehicle}` : ''}</p>}
         {trip.address && <p className="share__addr"><MapPin size={15} /> {trip.address}</p>}
-        {trip.scheduleDate && <p>Booked for {new Date(trip.scheduleDate).toLocaleString('en-PK', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}</p>}
-        <p className="share__note">Updates every few seconds. In an emergency call <a href="tel:1122">Rescue 1122</a> or <a href="tel:15">Police 15</a>.</p>
+        {trip.scheduleDate && <p>{t('Booked for {x}', { x: new Date(trip.scheduleDate).toLocaleString('en-PK', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) })}</p>}
+        <p className="share__note">{t('Updates every few seconds. In an emergency call')}{' '}<a href="tel:1122">{t('Rescue 1122')}</a>{' '}{t('or')}{' '}<a href="tel:15">{t('Police 15')}</a>.</p>
       </section>
     </div>
   );

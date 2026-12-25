@@ -1,8 +1,10 @@
 import React, { useEffect, useId, useRef } from 'react';
 import ReactDOM from 'react-dom';
 import './Modal.scss';
+import { useT } from '../../i18n';
 
 const Modal = ({ isOpen, onClose, title, children }) => {
+  const t = useT();
   const titleId = useId();
   const box = useRef(null);
 
@@ -27,8 +29,8 @@ const Modal = ({ isOpen, onClose, title, children }) => {
       <div className="modal-overlay" onClick={onClose} />
       <div className="modal" ref={box} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1}>
         <div className="modal-header">
-          <h4 className="modal-title" id={titleId}>{title}</h4>
-          <button type="button" onClick={onClose} className="modal-close-button" aria-label="Close">&times;</button>
+          <h4 className="modal-title" id={titleId}>{t(title)}</h4>
+          <button type="button" onClick={onClose} className="modal-close-button" aria-label={t('Close')}>&times;</button>
         </div>
         <div className="modal-body">
           {children}

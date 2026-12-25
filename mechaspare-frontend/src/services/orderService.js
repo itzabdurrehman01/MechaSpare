@@ -56,7 +56,16 @@ const startFitting = async (orderId) => {
   try { return (await api.post(`/orders/${orderId}/fitting`, {})).data.serviceRequest; } catch (e) { throw e.response ? failed(e, 'Could not send your mechanic') : e; }
 };
 
+const askReturn = async (body) => {
+  try { return (await api.post('/returns', body)).data.return; } catch (e) { throw failed(e, 'Could not send your return'); }
+};
+const cancelReturn = async (id) => {
+  try { return (await api.put(`/returns/${id}/cancel`)).data.return; } catch (e) { throw failed(e, 'Could not cancel the return'); }
+};
+
 export const orderService = {
+  askReturn,
+  cancelReturn,
   startFitting,
   transferAccounts,
   sendTransfer,

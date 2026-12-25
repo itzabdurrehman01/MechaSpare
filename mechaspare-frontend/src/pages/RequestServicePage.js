@@ -364,7 +364,7 @@ const RequestServicePage = () => {
     setBusyOffer(o._id);
     try {
       await bookingService.acceptOffer(jobId, o._id);
-      showToast(`${o.mechanic.name} is booked for ${pkr(o.price)}.`, 'success');
+      showToast(t('{name} is booked for {price}.', { name: o.mechanic.name, price: pkr(o.price) }), 'success');
       navigate(`/track/${jobId}`);
     } catch (e) {
       showToast(e.message, 'error');
@@ -386,14 +386,14 @@ const RequestServicePage = () => {
       await bookingService.changeOffer(jobId, next);
       setJob((j) => ({ ...j, pricing: { ...j.pricing, customerOffer: next } }));
       setRaiseBy(0);
-      showToast(`Offer raised to ${pkr(next)}. Nearby mechanics can see it now.`, 'success');
+      showToast(t('Offer raised to {next}. Nearby mechanics can see it now.', { next: pkr(next) }), 'success');
     } catch (e) {
       showToast(e.message, 'error');
     }
   };
 
   const cancelRequest = async () => {
-    if (!window.confirm('Cancel this request? Mechanics will stop seeing it.')) return;
+    if (!window.confirm(t('Cancel this request? Mechanics will stop seeing it.'))) return;
     try {
       await bookingService.cancel(jobId, 'Cancelled by customer while searching');
       setJob(null);
@@ -417,7 +417,7 @@ const RequestServicePage = () => {
   const fit = useMemo(() => (job ? markers.map((m) => m.position) : null), [job, markers]);
 
   if (booting) {
-    return <div className="book book--loading"><Loader2 className="spin" size={28} /> Loading map…</div>;
+    return <div className="book book--loading"><Loader2 className="spin" size={28} />{' '}{t('Loading map…')}</div>;
   }
 
   return (
@@ -437,7 +437,7 @@ const RequestServicePage = () => {
         pulseAt={job ? job.location.coordinates : null}
       >
         {!job && (
-          <button type="button" className="book__locate" onClick={() => locate(false)} aria-label="Use my current location">
+          <button type="button" className="book__locate" onClick={() => locate(false)} aria-label={t('Use my current location')}>
             {locating ? <Loader2 className="spin" size={20} /> : <LocateFixed size={20} />}
           </button>
         )}
@@ -568,11 +568,11 @@ const RequestServicePage = () => {
                   </div>
                 )}
                 <div className="book__vehicle">
-                  <select aria-label="Make" value={vehicle.make} onChange={(e) => setVehicle({ ...vehicle, make: e.target.value })}>
-                    {MAKES.map((m) => <option key={m}>{m}</option>)}
+                  <select aria-label={t('Make')} value={vehicle.make} onChange={(e) => setVehicle({ ...vehicle, make: e.target.value })}>
+                    {MAKES.map((m) => <option key={m} value={m}>{t(m)}</option>)}
                   </select>
-                  <input aria-label="Model" placeholder="Model, e.g. Mehran" value={vehicle.model} onChange={(e) => setVehicle({ ...vehicle, model: e.target.value })} />
-                  <input aria-label="Year" placeholder="Year" inputMode="numeric" maxLength={4} value={vehicle.year} onChange={(e) => setVehicle({ ...vehicle, year: e.target.value.replace(/\D/g, '') })} />
+                  <input aria-label={t('Model')} placeholder={t('Model, e.g. Mehran')} value={vehicle.model} onChange={(e) => setVehicle({ ...vehicle, model: e.target.value })} />
+                  <input aria-label={t('Year')} placeholder={t('Year')} inputMode="numeric" maxLength={4} value={vehicle.year} onChange={(e) => setVehicle({ ...vehicle, year: e.target.value.replace(/\D/g, '') })} />
                 </div>
               </section>
 
@@ -586,17 +586,17 @@ const RequestServicePage = () => {
                   </div>
                 ) : (<>
                 <div className="book__price">
-                  <button type="button" onClick={() => nudgeOffer(-100)} aria-label="Lower offer by 100"><Minus size={18} /></button>
+                  <button type="button" onClick={() => nudgeOffer(-100)} aria-label={t('Lower offer by 100')}><Minus size={18} /></button>
                   <label>
-                    <span>PKR</span>
+                    <span>{t('PKR')}</span>
                     <input
                       inputMode="numeric"
-                      aria-label="Offer in PKR"
+                      aria-label={t('Offer in PKR')}
                       value={offer}
                       onChange={(e) => { setOfferTouched(true); setOffer(Number(e.target.value.replace(/\D/g, '')) || 0); }}
                     />
                   </label>
-                  <button type="button" onClick={() => nudgeOffer(100)} aria-label="Raise offer by 100"><Plus size={18} /></button>
+                  <button type="button" onClick={() => nudgeOffer(100)} aria-label={t('Raise offer by 100')}><Plus size={18} /></button>
                 </div>
                 {range && <PriceRange range={range} offer={offer} limited={area.limited} onPick={(v) => { setOfferTouched(true); setOffer(v); }} />}
                 <p className="book__hint">
@@ -609,7 +609,7 @@ const RequestServicePage = () => {
 
               {needsPhone && (
                 <div id="book-phone">
-                  <PhoneVerify compact title="Confirm your number to book" reason="Your mechanic needs to reach you. We’ll text a code to" />
+                  <PhoneVerify compact title={t('Confirm your number to book')} reason="Your mechanic needs to reach you. We’ll text a code to" />
                 </div>
               )}
 
@@ -624,14 +624,14 @@ const RequestServicePage = () => {
             <motion.div key="search" className="book__panel" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -12 }} transition={{ duration: 0.2 }}>
               <div className="book__search-head">
                 <div>
-                  <h1 className="book__title">{offers.length ? `${offers.length} ${offers.length === 1 ? 'offer' : 'offers'}` : 'Finding mechanics'}</h1>
-                  <p className="book__sub">{job.fixedJob ? t('Set price') : 'Your offer'} {pkr(job.pricing.customerOffer)} <span className="book__timer">{fmtElapsed(elapsed)}</span></p>
+                  <h1 className="book__title">{offers.length ? `${offers.length} ${offers.length === 1 ? 'offer' : 'offers'}` : t('Finding mechanics')}</h1>
+                  <p className="book__sub">{job.fixedJob ? t('Set price') : t('Your offer')} {pkr(job.pricing.customerOffer)} <span className="book__timer">{fmtElapsed(elapsed)}</span></p>
                 </div>
-                <button type="button" className="book__cancel" onClick={cancelRequest}>Cancel</button>
+                <button type="button" className="book__cancel" onClick={cancelRequest}>{t('Cancel')}</button>
               </div>
 
               {!job.fixedJob && !(job.pricing.range?.max && job.pricing.customerOffer + 50 > job.pricing.range.max) && <div className="book__raise">
-                <span>Raise your offer</span>
+                <span>{t('Raise your offer')}</span>
                 <div className="book__raise-chips">
                   {[50, 100, 200, 500].filter((d) => !job.pricing.range?.max || job.pricing.customerOffer + d <= job.pricing.range.max).map((d) => (
                     <button type="button" key={d} className={`chip ${raiseBy === d ? 'is-on' : ''}`} onClick={() => setRaiseBy(raiseBy === d ? 0 : d)}>+{d}</button>
@@ -639,7 +639,7 @@ const RequestServicePage = () => {
                 </div>
                 {raiseBy > 0 && (
                   <button type="button" className="book__raise-btn" onClick={raiseOffer}>
-                    Offer {pkr(job.pricing.customerOffer + raiseBy)}
+                    {t('Offer {pkr}', { pkr: pkr(job.pricing.customerOffer + raiseBy) })}
                   </button>
                 )}
               </div>}
@@ -660,7 +660,7 @@ const RequestServicePage = () => {
                       <div className="offer__top">
                         <span className="offer__avatar">{initials(o.mechanic.name)}</span>
                         <div className="offer__who">
-                          <strong>{o.mechanic.name}{o.isFavorite && <span className="offer__fav" title="One of your favourites"> ★ Favourite</span>}</strong>
+                          <strong>{o.mechanic.name}{o.isFavorite && <span className="offer__fav" title={t('One of your favourites')}>{' '}{t('★ Favourite')}</span>}</strong>
                           <span className="offer__meta">
                             <span><Star size={13} /> {o.mechanic.rating || t('New')}{o.mechanic.ratingCount ? ` (${o.mechanic.ratingCount})` : ''}</span>
                             <span>{t('{n} jobs', { n: o.mechanic.completedJobs })}</span>
@@ -691,23 +691,23 @@ const RequestServicePage = () => {
                   <div className="book__waiting-bar"><span /></div>
                   <p>{job.fixedJob ? t('The first mechanic to take your job is booked, and you go straight to the map.') : t('Nearby mechanics can see your request. Offers appear here as soon as they reply.')}</p>
                   {widerKm && <p className="book__hint">{t('Nobody close by has answered yet, so we’re also asking mechanics up to {km} km away. They may take longer to arrive.', { km: widerKm })}</p>}
-                  {elapsed > 60 && !job.fixedJob && <p className="book__hint">No offers yet. Raising your price usually gets a faster reply.</p>}
+                  {elapsed > 60 && !job.fixedJob && <p className="book__hint">{t('No offers yet. Raising your price usually gets a faster reply.')}</p>}
                 </div>
               )}
 
               <NotificationsCard
                 variant="prompt"
-                title="Get an alert when offers arrive"
-                text="You can leave this page; we’ll tell you."
+                title={t('Get an alert when offers arrive')}
+                text={t('You can leave this page; we’ll tell you.')}
                 dismissKey="notify-offers"
               />
 
               <div className="book__summary">
-                <span><MapPin size={14} /> {job.location.address || 'Pinned location'}</span>
+                <span><MapPin size={14} /> {job.location.address || t('Pinned location')}</span>
                 <span>{job.vehicle.make} {job.vehicle.model}</span>
                 <span>{job.issue}</span>
                 {job.tow?.destination && <span>{t('Take the car to')}: {job.tow.destination.address}</span>}
-                {job.isScheduled && <span>Booked for {new Date(job.scheduleDate).toLocaleString('en-PK', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}</span>}
+                {job.isScheduled && <span>{t('Booked for {x}', { x: new Date(job.scheduleDate).toLocaleString('en-PK', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) })}</span>}
               </div>
             </motion.div>
           )}
@@ -717,7 +717,7 @@ const RequestServicePage = () => {
       <MechanicProfileModal mechanicId={profileId} onClose={() => setProfileId(null)} />
 
       {/* Close search results when tapping the map */}
-      {results.length > 0 && <button type="button" className="book__scrim" aria-label="Close search results" onClick={() => setResults([])}><X size={1} /></button>}
+      {results.length > 0 && <button type="button" className="book__scrim" aria-label={t('Close search results')} onClick={() => setResults([])}><X size={1} /></button>}
     </div>
   );
 };

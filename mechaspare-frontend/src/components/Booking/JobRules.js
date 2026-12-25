@@ -50,9 +50,9 @@ const ExtraList = ({ extras, mechanic, onTakeBack, busy }) => {
       {extras.map((e) => (
         <li key={e._id} className={`is-${e.status}`}>
           {e.photo && <a href={resolveAssetUrl(e.photo)} target="_blank" rel="noreferrer"><img src={resolveAssetUrl(e.photo)} alt={e.label} loading="lazy" /></a>}
-          <span><strong>{e.label}</strong><small>{t((mechanic ? ANSWERS_MECHANIC : ANSWERS)[e.status])}</small></span>
+          <span><strong>{t(e.label)}</strong><small>{t((mechanic ? ANSWERS_MECHANIC : ANSWERS)[e.status])}</small></span>
           <b>{pkr(e.amount)}</b>
-          {onTakeBack && e.status === 'pending' && <button type="button" disabled={busy} onClick={() => onTakeBack(e)}>Take back</button>}
+          {onTakeBack && e.status === 'pending' && <button type="button" disabled={busy} onClick={() => onTakeBack(e)}>{t('Take back')}</button>}
         </li>
       ))}
     </ul>
@@ -97,6 +97,7 @@ export const ExtraCosts = ({ job, name, onDone }) => {
 
 /** Mechanic: ask for a cost found during the job. */
 export const AskExtra = ({ job, name, onDone }) => {
+  const t = useT();
   const { showToast } = useToast();
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState({ label: '', amount: '', photo: [] });
@@ -116,22 +117,22 @@ export const AskExtra = ({ job, name, onDone }) => {
   };
   return (
     <section className="rule rule--stack">
-      <h2><ReceiptText size={19} aria-hidden="true" /> Extra costs</h2>
+      <h2><ReceiptText size={19} aria-hidden="true" />{' '}{t('Extra costs')}</h2>
       {extras.length > 0 && <ExtraList mechanic extras={extras} busy={busy} onTakeBack={(e) => run(() => bookingService.takeBackExtra(job._id, e._id), 'Taken back')} />}
       {!open && !waiting && (
         <>
-          <p>Need a part, or found another fault? {name} has to approve the cost before it’s added.</p>
-          <button type="button" className="rule__no" onClick={() => setOpen(true)}>Ask for an extra cost</button>
+          <p>{t('Need a part, or found another fault? {name} has to approve the cost before it’s added.', { name })}</p>
+          <button type="button" className="rule__no" onClick={() => setOpen(true)}>{t('Ask for an extra cost')}</button>
         </>
       )}
       {open && !waiting && (
         <form onSubmit={send} className="rule__form">
-          <label><span>What is it for?</span><input value={form.label} minLength={3} maxLength={100} required placeholder="New front brake pads" onChange={(e) => setForm({ ...form, label: e.target.value })} /></label>
-          <label><span>Cost in PKR</span><input inputMode="numeric" value={form.amount} required placeholder="1500" onChange={(e) => setForm({ ...form, amount: e.target.value.replace(/\D/g, '').slice(0, 6) })} /></label>
-          <div className="extra-photo"><span>Photo of the part or fault</span><PhotoPicker kind="job-photo" alt="Extra cost" addLabel="Add photo" value={form.photo} max={1} onChange={(photo) => setForm({ ...form, photo })} /></div>
+          <label><span>{t('What is it for?')}</span><input value={form.label} minLength={3} maxLength={100} required placeholder={t('New front brake pads')} onChange={(e) => setForm({ ...form, label: e.target.value })} /></label>
+          <label><span>{t('Cost in PKR')}</span><input inputMode="numeric" value={form.amount} required placeholder="1500" onChange={(e) => setForm({ ...form, amount: e.target.value.replace(/\D/g, '').slice(0, 6) })} /></label>
+          <div className="extra-photo"><span>{t('Photo of the part or fault')}</span><PhotoPicker kind="job-photo" alt={t('Extra cost')} addLabel={t('Add photo')} value={form.photo} max={1} onChange={(photo) => setForm({ ...form, photo })} /></div>
           <div className="rule__actions">
-            <button type="submit" className="rule__yes" disabled={busy || form.label.trim().length < 3 || Number(form.amount) < 50 || !form.photo.length}>{busy ? <Loader2 className="spin" size={18} /> : null} Send to {name}</button>
-            <button type="button" className="rule__no" onClick={() => setOpen(false)}>Close</button>
+            <button type="submit" className="rule__yes" disabled={busy || form.label.trim().length < 3 || Number(form.amount) < 50 || !form.photo.length}>{busy ? <Loader2 className="spin" size={18} /> : null}{' '}{t('Send to {name}', { name })}</button>
+            <button type="button" className="rule__no" onClick={() => setOpen(false)}>{t('Close')}</button>
           </div>
         </form>
       )}
@@ -230,6 +231,7 @@ export const NobodyHere = ({ job, name, onDone }) => {
 
 /** Mechanic: free repairs waiting for them. */
 export const FreeRepairs = ({ busyWithJob }) => {
+  const t = useT();
   const navigate = useNavigate();
   const { showToast } = useToast();
   const [list, setList] = useState([]);
@@ -242,29 +244,29 @@ export const FreeRepairs = ({ busyWithJob }) => {
   const run = async (fn) => { setBusy(true); try { await fn(); } catch (e) { showToast(e.message, 'error'); } finally { setBusy(false); load(); } };
   return (
     <section className="rule rule--stack free-repairs">
-      <h2><ShieldCheck size={19} aria-hidden="true" /> {list.length === 1 ? 'A free repair is waiting for you' : `${list.length} free repairs are waiting for you`}</h2>
+      <h2><ShieldCheck size={19} aria-hidden="true" /> {list.length === 1 ? t('A free repair is waiting for you') : t('{length} free repairs are waiting for you', { length: list.length })}</h2>
       <ul>
         {list.map((j) => (
           <li key={j._id}>
             <strong>{j.issue}</strong>
-            <p>{j.vehicle.make} {j.vehicle.model} {j.vehicle.year}, {j.customer?.name || 'Customer'}. {j.guarantee.claim.location?.address}</p>
+            <p>{j.vehicle.make} {j.vehicle.model} {j.vehicle.year}, {j.customer?.name || t('Customer')}. {j.guarantee.claim.location?.address}</p>
             <p>“{j.guarantee.claim.details}”</p>
-            <p>You fixed this on {dayOnly(j.completionTime)}, so it’s covered by the repair guarantee. Answer before {dayTime(new Date(j.guarantee.claim.askedAt).getTime() + 48 * 3600_000)}.</p>
+            <p>{t('You fixed this on {completionTime}, so it’s covered by the repair guarantee. Answer before {dayTime}.', { completionTime: dayOnly(j.completionTime), dayTime: dayTime(new Date(j.guarantee.claim.askedAt).getTime() + 48 * 3600_000) })}</p>
             {refusing === j._id ? (
               <form className="rule__form" onSubmit={(e) => { e.preventDefault(); run(async () => { await bookingService.refuseGuarantee(j._id, reason.trim()); setRefusing(null); setReason(''); showToast('Our team will decide what happens next', 'info'); }); }}>
-                <label><span>Why can’t you do it?</span><input value={reason} minLength={5} maxLength={300} required onChange={(e) => setReason(e.target.value)} /></label>
-                <div className="rule__actions"><button type="submit" className="rule__yes" disabled={busy || reason.trim().length < 5}>Send to the team</button><button type="button" className="rule__no" onClick={() => setRefusing(null)}>Back</button></div>
+                <label><span>{t('Why can’t you do it?')}</span><input value={reason} minLength={5} maxLength={300} required onChange={(e) => setReason(e.target.value)} /></label>
+                <div className="rule__actions"><button type="submit" className="rule__yes" disabled={busy || reason.trim().length < 5}>{t('Send to the team')}</button><button type="button" className="rule__no" onClick={() => setRefusing(null)}>{t('Back')}</button></div>
               </form>
             ) : (
               <div className="rule__actions">
-                <button type="button" className="rule__yes" disabled={busy || busyWithJob} onClick={() => run(async () => { const job = await bookingService.startGuarantee(j._id); navigate(`/mechanic/job/${job._id}`); })}>Go there now</button>
-                <button type="button" className="rule__no" disabled={busy} onClick={() => setRefusing(j._id)}>I can’t do it</button>
+                <button type="button" className="rule__yes" disabled={busy || busyWithJob} onClick={() => run(async () => { const job = await bookingService.startGuarantee(j._id); navigate(`/mechanic/job/${job._id}`); })}>{t('Go there now')}</button>
+                <button type="button" className="rule__no" disabled={busy} onClick={() => setRefusing(j._id)}>{t('I can’t do it')}</button>
               </div>
             )}
           </li>
         ))}
       </ul>
-      {busyWithJob && <p>Finish your current job first, then you can go.</p>}
+      {busyWithJob && <p>{t('Finish your current job first, then you can go.')}</p>}
     </section>
   );
 };

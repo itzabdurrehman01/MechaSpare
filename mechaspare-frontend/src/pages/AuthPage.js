@@ -38,7 +38,7 @@ const AuthPage = () => {
     <div className="auth">
       <section className="auth__form-side">
         {mode !== 'forgot' && (
-          <div className="tabs auth__tabs" role="tablist" aria-label="Account">
+          <div className="tabs auth__tabs" role="tablist" aria-label={t('Account')}>
             <button type="button" role="tab" aria-selected={mode === 'login'} className={mode === 'login' ? 'is-on' : ''} onClick={() => setMode('login')}>{t('Log in')}</button>
             <button type="button" role="tab" aria-selected={mode === 'register'} className={mode === 'register' ? 'is-on' : ''} onClick={() => setMode('register')}>{t('Sign up')}</button>
           </div>
@@ -48,7 +48,7 @@ const AuthPage = () => {
           {mode === 'forgot' && <ForgotPasswordForm onBackToLogin={() => setMode('login')} />}
           {mode === 'login' && <LoginForm next={next} />}
           {mode === 'register' && referralCode && (
-            <p className="auth__invite">A friend invited you. Sign up and you’ll both get MechaSpare credit after your first booking.</p>
+            <p className="auth__invite">{t('A friend invited you. Sign up and you’ll both get MechaSpare credit after your first booking.')}</p>
           )}
           {mode === 'register' && <RegisterForm referralCode={referralCode} next={next} />}
         </div>
@@ -69,15 +69,15 @@ const AuthPage = () => {
         )}
       </section>
 
-      <aside className="auth__story" aria-label="How MechaSpare works">
+      <aside className="auth__story" aria-label={t('How MechaSpare works')}>
         <h2>{t('Roadside help, priced by you.')}</h2>
         <ul>
           {POINTS.map(({ icon: Icon, title, text }) => (
             <li key={title}>
               <span className="auth__icon"><Icon size={20} /></span>
               <div>
-                <strong>{title}</strong>
-                <p>{text}</p>
+                <strong>{t(title)}</strong>
+                <p>{t(text)}</p>
               </div>
             </li>
           ))}

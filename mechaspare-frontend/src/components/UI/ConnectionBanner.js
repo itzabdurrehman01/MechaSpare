@@ -4,8 +4,10 @@
 import React, { useEffect, useState } from 'react';
 import { WifiOff, Wifi } from 'lucide-react';
 import './ConnectionBanner.scss';
+import { useT } from '../../i18n';
 
 const ConnectionBanner = () => {
+  const t = useT();
   const [online, setOnline] = useState(() => (typeof navigator === 'undefined' ? true : navigator.onLine));
   const [justBack, setJustBack] = useState(false);
 
@@ -31,7 +33,7 @@ const ConnectionBanner = () => {
   return (
     <div className={`conn-banner ${online ? 'is-back' : 'is-off'}`} role="status" aria-live="polite">
       {online ? <Wifi size={16} /> : <WifiOff size={16} />}
-      <span>{online ? 'You’re back online.' : 'You’re offline. Changes will go through once you reconnect.'}</span>
+      <span>{online ? t('You’re back online.') : t('You’re offline. Changes will go through once you reconnect.')}</span>
     </div>
   );
 };

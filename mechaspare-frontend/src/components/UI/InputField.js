@@ -2,6 +2,7 @@ import React, { useState, forwardRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Eye, EyeOff, AlertCircle, CheckCircle } from 'lucide-react';
 import './InputField.scss';
+import { useT } from '../../i18n';
 
 const InputField = forwardRef(({
   label,
@@ -21,6 +22,7 @@ const InputField = forwardRef(({
   className = '',
   ...props
 }, ref) => {
+  const t = useT();
   const [showPassword, setShowPassword] = useState(false);
   const [isFocused, setIsFocused] = useState(false);
   
@@ -42,7 +44,7 @@ const InputField = forwardRef(({
     <div className={`input-field ${className}`.trim()}>
       {label && (
         <label className="input-field__label" htmlFor={name}>
-          {label}
+          {t(label)}
           {required && <span className="input-field__required">*</span>}
         </label>
       )}
@@ -75,7 +77,7 @@ const InputField = forwardRef(({
             type="button"
             className="input-field__password-toggle"
             onClick={togglePasswordVisibility}
-            aria-label={showPassword ? 'Hide password' : 'Show password'}
+            aria-label={showPassword ? t('Hide password') : t('Show password')}
             aria-pressed={showPassword}
           >
             {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
@@ -123,7 +125,7 @@ const InputField = forwardRef(({
           >
             {error && (
               <span className="input-field__error">
-                {error}
+                {t(error)}
               </span>
             )}
             {helperText && !error && (

@@ -4,8 +4,10 @@ import { X, ArrowRight } from 'lucide-react';
 import { useComparisonStore } from '../../stores/comparisonStore';
 import Button from '../UI/Button';
 import './ComparisonBar.scss';
+import { useT } from '../../i18n';
 
 const ComparisonBar = ({ onCompare }) => {
+  const t = useT();
   const { compareItems, removeFromCompare, clearCompare } = useComparisonStore();
 
   if (compareItems.length === 0) return null;
@@ -33,16 +35,16 @@ const ComparisonBar = ({ onCompare }) => {
             ))}
             {Array.from({ length: 3 - compareItems.length }).map((_, idx) => (
                 <div key={`empty-${idx}`} className="compare-item-placeholder">
-                    <span>Add Item</span>
+                    <span>{t('Add Item')}</span>
                 </div>
             ))}
           </div>
           
           <div className="comparison-actions">
-            <span className="count-text">{compareItems.length} / 3 Items</span>
-            <Button variant="secondary" size="small" onClick={clearCompare}>Clear</Button>
+            <span className="count-text">{t('{length} / 3 Items', { length: compareItems.length })}</span>
+            <Button variant="secondary" size="small" onClick={clearCompare}>{t('Clear')}</Button>
             <Button variant="primary" size="small" onClick={onCompare} disabled={compareItems.length < 2}>
-              Compare Now <ArrowRight size={16} />
+              {t('Compare Now')}{' '}<ArrowRight size={16} />
             </Button>
           </div>
         </div>

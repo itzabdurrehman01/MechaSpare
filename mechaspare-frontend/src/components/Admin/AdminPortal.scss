@@ -176,6 +176,7 @@
 .adm-thumbs__add { position: relative; display: inline-flex; align-items: center; gap: 0.4rem; height: 64px; padding: 0 0.9rem; border: 1.5px dashed var(--border-medium); border-radius: 10px; color: var(--text-secondary); font-size: 0.9rem; font-weight: 600; cursor: pointer; &:hover { border-color: var(--text-primary); color: var(--text-primary); } &:focus-within { outline: 3px solid var(--signal); outline-offset: 2px; } input { position: absolute; width: 1px; height: 1px; opacity: 0; } }
 
 // Support and problems
+.adm-reason .adm-tick { display: flex; align-items: center; gap: 0.6rem; min-height: 44px; font-weight: 500; cursor: pointer; input { flex: none; width: 20px; height: 20px; accent-color: var(--safety); } }
 .adm-ticket__text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; max-width: 75ch; }
 .adm-ticket footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem; }
 .disputes { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.8rem; }

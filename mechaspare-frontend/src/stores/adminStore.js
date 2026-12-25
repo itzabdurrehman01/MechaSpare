@@ -8,11 +8,12 @@ import { supportService } from '../services/supportService';
 const total = (d) => d.pagination?.total ?? 0;
 
 export const useAdminStore = create((set) => ({
-  counts: null, // { mechanics, orders, problems, support, payouts, errors, lowStock, backup }; a number is null if it couldn't be loaded
+  counts: null, // { mechanics, orders, returns, problems, support, payouts, errors, lowStock, backup }; a number is null if it couldn't be loaded
   refresh: async () => {
     const jobs = {
       mechanics: adminService.getMechanics({ status: 'pending', limit: 1 }).then(total),
       orders: Promise.all(['pending', 'processing'].map((status) => adminService.getOrders({ status, limit: 1 }).then(total))).then(([a, b]) => a + b),
+      returns: api.get('/returns', { params: { status: 'open' } }).then((r) => r.data.returns.length),
       problems: Promise.all([api.get('/disputes', { params: { status: 'open' } }), api.get('/safety/alerts'), api.get('/job-rules/fake-reports')]).then(([d, a, f]) => d.data.disputes.length + a.data.alerts.length + f.data.reports.length),
       alerts: api.get('/safety/alerts').then((r) => r.data.alerts.length),
       support: supportService.all('open').then((t) => t.length),

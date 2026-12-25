@@ -451,6 +451,7 @@ router.put('/orders/:id/status', [
     await require('../utils/orderExtras').restoreOrderExtras(order);
   }
   order.orderStatus = status;
+  if (status === 'delivered') order.deliveredAt = new Date();
   if (status === 'delivered' && order.paymentStatus === 'pending') {
     order.paymentStatus = 'paid'; // cash on delivery collected
     require('../utils/referrals').maybeRewardReferral(order.user);
@@ -751,7 +752,7 @@ router.post('/backups', asyncHandler(async (req, res) => {
 const SETTING_RULES = {
   commissionPercent: [0, 50], shippingFee: [0, 10000], freeShippingOver: [0, 1000000], referralReward: [0, 5000], minCustomerOffer: [0, 100000],
   priceJumpStart: [0, 100000], priceTyreChange: [0, 100000], priceOilChange: [0, 100000], priceCheckup: [0, 100000], priceFitting: [0, 100000],
-  towBase: [0, 100000], towPerKm: [0, 5000], cancelLimit: [0, 20], guaranteeDays: [0, 90]
+  towBase: [0, 100000], towPerKm: [0, 5000], cancelLimit: [0, 20], guaranteeDays: [0, 90], returnDays: [0, 60]
 };
 
 router.get('/settings', asyncHandler(async (req, res) => {

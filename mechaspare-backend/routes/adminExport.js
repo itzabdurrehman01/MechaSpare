@@ -23,14 +23,14 @@ router.get('/orders', period, asyncHandler(async (req, res) => {
   const rows = orders.map((o) => {
     const a = o.shippingAddress || {};
     return [pkDate(o.createdAt), String(o._id).slice(-6).toUpperCase(), a.fullName || o.user?.name, a.phone, o.user?.email, a.city,
-      o.items.map((i) => `${i.quantity} x ${i.name}`).join('; '), o.subtotal, o.shippingFee, o.discount, o.total, o.paymentMethod, o.paymentStatus, o.orderStatus];
+      o.items.map((i) => `${i.quantity} x ${i.name}`).join('; '), o.subtotal, o.shippingFee, o.discount, o.total, o.paymentMethod, o.paymentStatus, o.orderStatus, o.refundedAmount || 0];
   });
   const kept = rows.filter((r) => r[13] !== 'cancelled');
   return sendCsv(res, fileName('orders', req.period), [
-    ['Date', 'Order', 'Customer', 'Phone', 'Email', 'City', 'Parts', 'Parts price (PKR)', 'Delivery (PKR)', 'Discount (PKR)', 'Total (PKR)', 'Paid by', 'Payment', 'Status'],
+    ['Date', 'Order', 'Customer', 'Phone', 'Email', 'City', 'Parts', 'Parts price (PKR)', 'Delivery (PKR)', 'Discount (PKR)', 'Total (PKR)', 'Paid by', 'Payment', 'Status', 'Refunded (PKR)'],
     ...rows,
     [],
-    ['Total', `${kept.length} orders, without cancelled ones`, '', '', '', '', '', ...[7, 8, 9, 10].map((i) => sum(kept, i)), '', '', '']
+    ['Total', `${kept.length} orders, without cancelled ones`, '', '', '', '', '', ...[7, 8, 9, 10].map((i) => sum(kept, i)), '', '', '', sum(rows, 14)]
   ]);
 }));
 

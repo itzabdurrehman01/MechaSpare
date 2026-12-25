@@ -6,8 +6,10 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { useCartStore } from '../../stores/cartStore';
 import { ShoppingCart, ArrowRight } from 'lucide-react';
 import './FloatingCartButton.scss';
+import { useT } from '../../i18n';
 
 const FloatingCartButton = () => {
+  const t = useT();
   const { items } = useCartStore();
   
   const itemCount = items.reduce((total, item) => total + item.quantity, 0);
@@ -29,12 +31,12 @@ const FloatingCartButton = () => {
           <Link to="/cart" className="floating-cart-link">
             <div className="cart-info">
               <ShoppingCart size={24} />
-              <span className="item-count">{itemCount} {itemCount === 1 ? 'Item' : 'Items'}</span>
+              <span className="item-count">{itemCount} {itemCount === 1 ? t('Item') : t('Items')}</span>
               <span className="separator">|</span>
-              <span className="subtotal">PKR {subtotal.toLocaleString()}</span>
+              <span className="subtotal">{t('PKR {x}', { x: subtotal.toLocaleString() })}</span>
             </div>
             <div className="view-cart-action">
-              <span>View Cart</span>
+              <span>{t('View Cart')}</span>
               <ArrowRight size={20} />
             </div>
           </Link>

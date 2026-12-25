@@ -10,11 +10,13 @@ const digits = (n) => n.replace(/\D/g, '').replace(/^0(?=3\d{9}$)/, '92'); // 03
 
 const useSiteStore = create(persist((set) => ({
   contact: { phone: '', whatsapp: '', email: '', hours: '' },
+  shop: { returnDays: 7, shippingFee: null, freeShippingOver: 0 }, // for parts
   prices: null, // { fixedJobs, fittingPrice, tow }, always fresh from the server
   load: async () => {
     try {
       const { data } = await api.get('/settings/public');
       if (data.contact) set({ contact: data.contact });
+      if (data.returnDays != null) set({ shop: { returnDays: data.returnDays, shippingFee: data.shippingFee, freeShippingOver: data.freeShippingOver } });
       if (data.fixedJobs) set({ prices: { fixedJobs: data.fixedJobs, fittingPrice: data.fittingPrice, tow: data.tow } });
     } catch { /* keep the last known details */ }
   },
@@ -30,6 +32,9 @@ export const loadSite = (force = false) => {
 
 /** Set prices and tow prices, or null while they load. */
 export const usePrices = () => useSiteStore((s) => s.prices);
+
+/** Delivery fee and how long parts can be returned. */
+export const useShop = () => useSiteStore((s) => s.shop);
 
 /** The site's fixed details plus the admin's contact details. */
 export const useSite = () => {

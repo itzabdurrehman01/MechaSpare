@@ -99,7 +99,7 @@ const PartsCarousel3D = ({ parts }) => {
       onPointerEnter={() => { state.current.hover = true; }}
       onPointerLeave={() => { state.current.hover = false; up(); }}
       role="region"
-      aria-label="Spare parts carousel. Drag to turn."
+      aria-label={t('Spare parts carousel. Drag to turn.')}
     >
       <div className="c3d__stage">
         <div className="c3d__ring" ref={ringRef}>

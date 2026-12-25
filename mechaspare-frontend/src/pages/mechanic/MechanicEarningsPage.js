@@ -48,7 +48,7 @@ const Statement = () => {
             </div>
             <div className="earnings-statement__row">
                 <select aria-label={t('Month')} value={month} onChange={(e) => setMonth(Number(e.target.value))}>
-                    {MONTHS.map((m, i) => <option key={m.from} value={i}>{m.label}</option>)}
+                    {MONTHS.map((m, i) => <option key={m.from} value={i}>{t(m.label)}</option>)}
                 </select>
                 <button type="button" onClick={download} disabled={busy}><Download size={16} /> {busy ? t('Preparing…') : t('Download CSV')}</button>
             </div>
@@ -167,15 +167,15 @@ const MechanicEarningsPage = () => {
             <div className="dashboard-stats">
                 <div className="stat-card">
                     <div className="icon-wrapper"><DollarSign/></div>
-                    <div><h4>{t('This week')}</h4><p>PKR {stats.weeklyEarnings.toLocaleString()}</p></div>
+                    <div><h4>{t('This week')}</h4><p>{t('PKR {x}', { x: stats.weeklyEarnings.toLocaleString() })}</p></div>
                 </div>
                  <div className="stat-card">
                     <div className="icon-wrapper"><ArrowUp/></div>
-                    <div><h4>{t('Total earned')}</h4><p>PKR {(stats.totalEarned || 0).toLocaleString()}</p></div>
+                    <div><h4>{t('Total earned')}</h4><p>{t('PKR {x}', { x: (stats.totalEarned || 0).toLocaleString() })}</p></div>
                 </div>
                  <div className="stat-card">
                     <div className="icon-wrapper"><DollarSign/></div>
-                    <div><h4>{t('Ready to be paid out')}</h4><p>PKR {stats.pendingPayout.toLocaleString()}</p></div>
+                    <div><h4>{t('Ready to be paid out')}</h4><p>{t('PKR {x}', { x: stats.pendingPayout.toLocaleString() })}</p></div>
                 </div>
             </div>
 
@@ -212,7 +212,7 @@ const MechanicEarningsPage = () => {
                                     <strong>{t('Service for {name}', { name: job.customer })}</strong>
                                     <span>{job.date}{job.tip ? `${t(',')} ${t('with a {price} tip', { price: `PKR ${job.tip.toLocaleString()}` })}` : ''}</span>
                                 </div>
-                                <strong className="transaction-amount">+ PKR {job.amount.toLocaleString()}</strong>
+                                <strong className="transaction-amount">{t('+ PKR {x}', { x: job.amount.toLocaleString() })}</strong>
                             </div>
                         ))
                     )}

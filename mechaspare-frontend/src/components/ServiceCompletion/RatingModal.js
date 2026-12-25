@@ -4,10 +4,12 @@ import Modal from '../UI/Modal';
 import Button from '../UI/Button';
 import { Star } from 'lucide-react';
 import './RatingModal.scss';
+import { useT } from '../../i18n';
 
 const LABELS = ['', 'Poor', 'Fair', 'Good', 'Very good', 'Excellent'];
 
 const RatingModal = ({ isOpen, onClose, onSubmit, mechanicName }) => {
+  const t = useT();
     const [rating, setRating] = useState(0);
     const [hover, setHover] = useState(0);
     const [comment, setComment] = useState('');
@@ -29,13 +31,13 @@ const RatingModal = ({ isOpen, onClose, onSubmit, mechanicName }) => {
         <Modal
             isOpen={isOpen}
             onClose={onClose}
-            title={mechanicName ? `Rate your service with ${mechanicName}` : 'Rate your service'}
+            title={mechanicName ? t('Rate your service with {mechanicName}', { mechanicName }) : t('Rate your service')}
         >
             <div className="rating-modal">
-                <p>How was your experience? Your feedback helps other drivers choose.</p>
-                <div className="star-rating-input" role="radiogroup" aria-label="Rating">
+                <p>{t('How was your experience? Your feedback helps other drivers choose.')}</p>
+                <div className="star-rating-input" role="radiogroup" aria-label={t('Rating')}>
                     {[1, 2, 3, 4, 5].map((value) => (
-                        <label key={value} aria-label={`${value} star${value > 1 ? 's' : ''}`}>
+                        <label key={value} aria-label={value === 1 ? t('1 star') : t('{n} stars', { n: value })}>
                             <input type="radio" name="rating" value={value} checked={rating === value} onChange={() => setRating(value)} />
                             <Star
                                 className="star"
@@ -48,16 +50,16 @@ const RatingModal = ({ isOpen, onClose, onSubmit, mechanicName }) => {
                         </label>
                     ))}
                 </div>
-                <p className="rating-label" aria-live="polite">{LABELS[active] || '\u00a0'}</p>
+                <p className="rating-label" aria-live="polite">{active ? t(LABELS[active]) : '\u00a0'}</p>
                 <textarea
-                    placeholder="Leave a detailed review (optional)..."
+                    placeholder={t('Leave a detailed review (optional)...')}
                     rows="4"
                     maxLength={500}
                     value={comment}
                     onChange={(e) => setComment(e.target.value)}
                 />
                 <Button fullWidth size="large" onClick={handleSubmit} disabled={rating === 0} loading={submitting}>
-                    Submit review
+                    {t('Submit review')}
                 </Button>
             </div>
         </Modal>

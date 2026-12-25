@@ -84,8 +84,8 @@ const PaymentModal = ({ isOpen, onClose, onSuccess, amount, serviceRequestId }) 
     >
       <Icon size={22} />
       <span>
-        <strong>{title}</strong>
-        <small>{description}</small>
+        <strong>{t(title)}</strong>
+        <small>{t(description)}</small>
       </span>
     </button>
   );
@@ -95,11 +95,11 @@ const PaymentModal = ({ isOpen, onClose, onSuccess, amount, serviceRequestId }) 
     : `Confirm payment of PKR ${total.toLocaleString()}`;
 
   return (
-    <Modal isOpen={isOpen} onClose={submitting ? undefined : onClose} title="Complete your payment">
+    <Modal isOpen={isOpen} onClose={submitting ? undefined : onClose} title={t('Complete your payment')}>
       <div className="payment-modal">
         <div className="cost-summary">
-          <p>Amount due</p>
-          <h3>PKR {total.toLocaleString()}</h3>
+          <p>{t('Amount due')}</p>
+          <h3>{t('PKR {x}', { x: total.toLocaleString() })}</h3>
           {tip > 0 && <p className="cost-summary__split">{t('{price} for the job and {tip} tip', { price: `PKR ${price.toLocaleString()}`, tip: `PKR ${tip.toLocaleString()}` })}</p>}
         </div>
 
@@ -109,45 +109,45 @@ const PaymentModal = ({ isOpen, onClose, onSuccess, amount, serviceRequestId }) 
             <button key={n} type="button" role="radio" aria-checked={!otherTip && tip === n} className={!otherTip && tip === n ? 'is-on' : ''} onClick={() => { setOtherTip(false); setTip(n); }}>{n ? `PKR ${n}` : t('No tip')}</button>
           ))}
           <button type="button" role="radio" aria-checked={otherTip} className={otherTip ? 'is-on' : ''} onClick={() => { setOtherTip(true); setTip(0); }}>{t('Other')}</button>
-          {otherTip && <input autoFocus inputMode="numeric" aria-label={t('Tip in PKR')} placeholder="PKR" value={tip || ''} onChange={(e) => setTip(Math.min(MAX_TIP, Number(e.target.value.replace(/\D/g, '')) || 0))} />}
+          {otherTip && <input autoFocus inputMode="numeric" aria-label={t('Tip in PKR')} placeholder={t('PKR')} value={tip || ''} onChange={(e) => setTip(Math.min(MAX_TIP, Number(e.target.value.replace(/\D/g, '')) || 0))} />}
         </div>
 
         {online.length > 0 && (
           <>
-            <p className="form-label">Pay now</p>
-            <div className="payment-methods" role="radiogroup" aria-label="Pay online">
+            <p className="form-label">{t('Pay now')}</p>
+            <div className="payment-methods" role="radiogroup" aria-label={t('Pay online')}>
               {online.map((m) => option({ id: m.id, title: m.label, description: ONLINE_NOTES[m.id] || '', Icon: ONLINE_ICONS[m.id] || CreditCard }))}
             </div>
           </>
         )}
 
-        <p className="form-label">{online.length ? 'Or, already paid?' : 'How did you pay?'}</p>
-        <div className="payment-methods" role="radiogroup" aria-label="Already paid">
+        <p className="form-label">{online.length ? t('Or, already paid?') : t('How did you pay?')}</p>
+        <div className="payment-methods" role="radiogroup" aria-label={t('Already paid')}>
           {OFFLINE.map((m) => option({ ...m, Icon: m.icon }))}
         </div>
 
         {method === 'transfer' && (
           <label className="payment-reference">
-            <span className="form-label">Transaction reference</span>
+            <span className="form-label">{t('Transaction reference')}</span>
             <input
               type="text"
               value={reference}
               onChange={(e) => setReference(e.target.value)}
-              placeholder="e.g. TID 01234567"
+              placeholder={t('e.g. TID 01234567')}
               maxLength={60}
             />
           </label>
         )}
 
-        {error && <p className="payment-error" role="alert">{error}</p>}
+        {error && <p className="payment-error" role="alert">{t(error)}</p>}
 
         <div className="service-guarantee">
           <ShieldCheck size={20} />
-          <span>{isOnline ? 'You’ll finish on a secure payment page, then come straight back here.' : 'Confirming records the payment against this job and releases it to the mechanic’s earnings.'}</span>
+          <span>{isOnline ? t('You’ll finish on a secure payment page, then come straight back here.') : t('Confirming records the payment against this job and releases it to the mechanic’s earnings.')}</span>
         </div>
 
         <Button fullWidth size="large" onClick={handleConfirm} loading={submitting} disabled={!serviceRequestId || price <= 0}>
-          {label}
+          {t(label)}
         </Button>
       </div>
     </Modal>

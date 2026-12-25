@@ -31,6 +31,7 @@ const AdminLayout = lazy(() => import('../components/Layout/AdminLayout'));
 const AdminOverviewPage = lazy(() => import('../pages/admin/AdminOverviewPage'));
 const AdminMechanicsPage = lazy(() => import('../pages/admin/AdminMechanicsPage'));
 const AdminJobsPage = lazy(() => import('../pages/admin/AdminJobsPage'));
+const AdminReturnsPage = lazy(() => import('../pages/admin/AdminReturnsPage'));
 const AdminOrdersPage = lazy(() => import('../pages/admin/AdminOrdersPage'));
 const AdminPartsPage = lazy(() => import('../components/Admin/AdminPartsPanel'));
 const AdminPricesPage = lazy(() => import('../pages/admin/AdminPricesPage'));
@@ -144,6 +145,7 @@ const AppRoutes = () => {
           <Route path="mechanics" element={<AdminMechanicsPage />} />
           <Route path="jobs" element={<AdminJobsPage />} />
           <Route path="orders" element={<AdminOrdersPage />} />
+          <Route path="returns" element={<AdminReturnsPage />} />
           <Route path="parts" element={<AdminPartsPage />} />
           <Route path="problems" element={<AdminProblemsPage />} />
           <Route path="support" element={<AdminSupportPage />} />

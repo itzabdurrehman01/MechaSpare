@@ -59,16 +59,17 @@ const pkr = (n) => `PKR ${Number(n).toLocaleString('en-PK')}`;
 
 // Small phone-style preview that changes with the selected step.
 const StepPreview = ({ step }) => {
+  const t = useT();
   const screens = [
     <div className="preview-screen" key="0">
-      <div className="preview-field"><MapPin size={16} /> F-8 Markaz, Islamabad</div>
-      <div className="preview-field"><Wrench size={16} /> Toyota Corolla 2018</div>
-      <div className="preview-note">"Car won't start, battery seems dead."</div>
-      <div className="preview-offer-input"><span>Your offer</span><strong>{pkr(1500)}</strong></div>
-      <div className="preview-btn">Request a mechanic</div>
+      <div className="preview-field"><MapPin size={16} />{' '}{t('F-8 Markaz, Islamabad')}</div>
+      <div className="preview-field"><Wrench size={16} />{' '}{t('Toyota Corolla 2018')}</div>
+      <div className="preview-note">{t('"Car won\'t start, battery seems dead."')}</div>
+      <div className="preview-offer-input"><span>{t('Your offer')}</span><strong>{pkr(1500)}</strong></div>
+      <div className="preview-btn">{t('Request a mechanic')}</div>
     </div>,
     <div className="preview-screen" key="1">
-      <p className="preview-caption">3 mechanics responded</p>
+      <p className="preview-caption">{t('3 mechanics responded')}</p>
       {OFFERS.map((o, i) => (
         <motion.div
           className={`preview-offer ${i === 0 ? 'is-picked' : ''}`}
@@ -81,8 +82,8 @@ const StepPreview = ({ step }) => {
             <strong>{o.name}</strong>
             <span className="preview-meta">
               <span><Star size={12} /> {o.rating}</span>
-              <span>{o.km} km</span>
-              <span>{o.eta} min away</span>
+              <span>{t('{km} km', { km: o.km })}</span>
+              <span>{t('{eta} min away', { eta: o.eta })}</span>
             </span>
           </div>
           <PricePlate value={o.price} size="sm" />
@@ -90,7 +91,7 @@ const StepPreview = ({ step }) => {
       ))}
     </div>,
     <div className="preview-screen preview-screen--map" key="2">
-      <svg viewBox="0 0 260 200" className="preview-map" role="img" aria-label="Map with the mechanic's route">
+      <svg viewBox="0 0 260 200" className="preview-map" role="img" aria-label={t('Map with the mechanic\'s route')}>
         <path d="M0 150 H260 M0 60 H260 M70 0 V200 M190 0 V200" className="road" />
         <path d="M70 180 V60 H190 V30" className="route" />
         <circle cx="190" cy="30" r="8" className="you" />
@@ -102,14 +103,14 @@ const StepPreview = ({ step }) => {
           transition={{ duration: 3.2, ease: "easeInOut", repeat: Infinity, repeatDelay: 0.6 }}
         />
       </svg>
-      <div className="preview-eta"><Navigation size={16} /> Zain is 6 min away</div>
+      <div className="preview-eta"><Navigation size={16} />{' '}{t('Zain is 6 min away')}</div>
     </div>,
     <div className="preview-screen" key="3">
       <div className="preview-done"><CheckCircle2 size={36} /></div>
-      <p className="preview-caption">Job completed</p>
-      <div className="preview-offer-input"><span>Agreed price</span><strong>{pkr(1800)}</strong></div>
+      <p className="preview-caption">{t('Job completed')}</p>
+      <div className="preview-offer-input"><span>{t('Agreed price')}</span><strong>{pkr(1800)}</strong></div>
       <div className="preview-stars">{[1, 2, 3, 4, 5].map((s) => <Star key={s} size={22} />)}</div>
-      <div className="preview-btn">Pay {pkr(1800)}</div>
+      <div className="preview-btn">{t('Pay {pkr}', { pkr: pkr(1800) })}</div>
     </div>,
   ];
 

@@ -30,7 +30,7 @@ const SavedPlaces = ({ center, place, onPick }) => {
     if (!name) return;
     try {
       setPlaces(await customerService.savePlace({ label: name, address: place.address, city: place.city, province: place.province, coordinates: center }));
-      showToast(`Saved as ${name}`, 'success');
+      showToast(t('Saved as {name}', { name }), 'success');
       setNaming(false);
       setLabel('');
     } catch (err) {
@@ -44,15 +44,15 @@ const SavedPlaces = ({ center, place, onPick }) => {
         const Icon = iconFor(p.label);
         return (
           <button type="button" key={p._id} className="chip" onClick={() => onPick(p)} title={p.address}>
-            <Icon size={14} /> {p.label}
+            <Icon size={14} /> {t(p.label)}
           </button>
         );
       })}
       {naming ? (
         <form className="saved-places__form" onSubmit={save}>
-          <input autoFocus maxLength={30} placeholder="Name, e.g. Home" value={label} onChange={(e) => setLabel(e.target.value)} aria-label="Name for this place" />
-          <button type="submit" className="chip is-on">Save</button>
-          <button type="button" className="saved-places__x" onClick={() => setNaming(false)} aria-label="Cancel"><X size={14} /></button>
+          <input autoFocus maxLength={30} placeholder={t('Name, e.g. Home')} value={label} onChange={(e) => setLabel(e.target.value)} aria-label={t('Name for this place')} />
+          <button type="submit" className="chip is-on">{t('Save')}</button>
+          <button type="button" className="saved-places__x" onClick={() => setNaming(false)} aria-label={t('Cancel')}><X size={14} /></button>
         </form>
       ) : (
         <button type="button" className="chip chip--ghost" onClick={() => setNaming(true)}>

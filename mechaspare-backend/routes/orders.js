@@ -12,6 +12,7 @@ const { requirePhoneVerified } = require('../middleware/requirePhone');
 
 const { fittingPrice } = require('../utils/fixedJobs');
 const { whyNot, startFitting } = require('../utils/fitting');
+const { withReturns } = require('../utils/partReturns');
 
 const router = express.Router();
 const { TRANSFER_WINDOW_MS } = require('../utils/transfers');
@@ -162,7 +163,7 @@ router.post('/', verifyToken, [
 
 router.get('/', verifyToken, asyncHandler(async (req, res) => {
   const orders = await Order.find({ user: req.user._id }).populate('fitting.serviceRequest', 'status').sort({ createdAt: -1 });
-  res.json({ orders });
+  res.json({ orders: await withReturns(orders, (await Settings.current()).returnDays) });
 }));
 
 // @route   GET /api/orders/transfer-accounts

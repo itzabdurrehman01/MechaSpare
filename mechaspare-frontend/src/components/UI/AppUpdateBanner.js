@@ -5,10 +5,12 @@ import { X } from 'lucide-react';
 import api from '../../services/apiService';
 import { getAndroidBuild } from '../../native';
 import './AppUpdateBanner.scss';
+import { useT } from '../../i18n';
 
 const LATER = 'mechaspare-update-later'; // the build someone chose to skip for now
 
 const AppUpdateBanner = () => {
+  const t = useT();
   const [app, setApp] = useState(null);
   useEffect(() => {
     let live = true;
@@ -23,9 +25,9 @@ const AppUpdateBanner = () => {
   if (!app) return null;
   return (
     <div className="app-update" role="status">
-      <p><strong>A new version of the app is ready.</strong> Download it, then open the file to update.</p>
-      <a href={app.url} target="_blank" rel="noreferrer">Update</a>
-      <button type="button" aria-label="Not now" onClick={() => { localStorage.setItem(LATER, String(app.build)); setApp(null); }}><X size={20} /></button>
+      <p><strong>{t('A new version of the app is ready.')}</strong>{' '}{t('Download it, then open the file to update.')}</p>
+      <a href={app.url} target="_blank" rel="noreferrer">{t('Update')}</a>
+      <button type="button" aria-label={t('Not now')} onClick={() => { localStorage.setItem(LATER, String(app.build)); setApp(null); }}><X size={20} /></button>
     </div>
   );
 };

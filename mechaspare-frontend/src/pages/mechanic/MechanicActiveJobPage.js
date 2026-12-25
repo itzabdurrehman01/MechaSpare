@@ -68,13 +68,13 @@ const WorkPhotos = ({ jobId, status, photos, onSaved }) => {
         <div>
           <strong>{t('Before the work')}</strong>
           {done ? <div className="photo-strip">{before.map((u) => <img key={u} src={resolveAssetUrl(u)} alt={t('Before the work')} />)}</div>
-            : <PhotoPicker kind="job-photo" alt={t('Before the work')} addLabel="Add photo" value={before} onChange={(l) => save('before', l)} />}
+            : <PhotoPicker kind="job-photo" alt={t('Before the work')} addLabel={t('Add photo')} value={before} onChange={(l) => save('before', l)} />}
         </div>
       )}
       {status !== 'arrived' && (
         <div>
           <strong>{t('After the work')}</strong>
-          <PhotoPicker kind="job-photo" alt={t('After the work')} addLabel="Add photo" value={photos?.after || []} onChange={(l) => save('after', l)} canRemove={!done} />
+          <PhotoPicker kind="job-photo" alt={t('After the work')} addLabel={t('Add photo')} value={photos?.after || []} onChange={(l) => save('after', l)} canRemove={!done} />
         </div>
       )}
       <p>{t('The customer sees these. They also protect you if there’s a complaint.')}</p>

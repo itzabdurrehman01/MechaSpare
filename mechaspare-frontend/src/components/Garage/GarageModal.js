@@ -5,8 +5,10 @@ import Button from '../UI/Button';
 import InputField from '../UI/InputField';
 import { useGarageStore } from '../../stores/garageStore';
 import './GarageModal.scss';
+import { useT } from '../../i18n';
 
 const GarageModal = ({ isOpen, onClose }) => {
+  const t = useT();
   const { vehicles, addVehicle, removeVehicle, selectedVehicle, selectVehicle } = useGarageStore();
   const [isAdding, setIsAdding] = useState(false);
   const [newVehicle, setNewVehicle] = useState({ make: '', model: '', year: '' });
@@ -21,13 +23,13 @@ const GarageModal = ({ isOpen, onClose }) => {
   };
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} title="My Garage">
+    <Modal isOpen={isOpen} onClose={onClose} title={t('My Garage')}>
       <div className="garage-modal-content">
         {vehicles.length === 0 && !isAdding ? (
           <div className="empty-garage">
             <Car size={48} className="text-gray-400" />
-            <p>Your garage is empty.</p>
-            <Button onClick={() => setIsAdding(true)} variant="primary">Add Vehicle</Button>
+            <p>{t('Your garage is empty.')}</p>
+            <Button onClick={() => setIsAdding(true)} variant="primary">{t('Add Vehicle')}</Button>
           </div>
         ) : (
           <>
@@ -52,7 +54,7 @@ const GarageModal = ({ isOpen, onClose }) => {
                         </div>
                     ))}
                     <Button onClick={() => setIsAdding(true)} variant="secondary" className="add-btn" fullWidth>
-                        <Plus size={16} /> Add Another Vehicle
+                        <Plus size={16} />{' '}{t('Add Another Vehicle')}
                     </Button>
                  </div>
              )}
@@ -62,23 +64,23 @@ const GarageModal = ({ isOpen, onClose }) => {
         {isAdding && (
           <form onSubmit={handleAdd} className="add-vehicle-form">
             <InputField 
-                label="Make" 
+                label={t('Make')} 
                 name="make"
                 value={newVehicle.make} 
                 onChange={e => setNewVehicle({...newVehicle, make: e.target.value})} 
-                placeholder="e.g. Toyota" 
+                placeholder={t('e.g. Toyota')} 
                 required 
             />
             <InputField 
-                label="Model" 
+                label={t('Model')} 
                 name="model"
                 value={newVehicle.model} 
                 onChange={e => setNewVehicle({...newVehicle, model: e.target.value})} 
-                placeholder="e.g. Corolla" 
+                placeholder={t('e.g. Corolla')} 
                 required 
             />
             <InputField 
-                label="Year" 
+                label={t('Year')} 
                 name="year"
                 type="number"
                 value={newVehicle.year} 
@@ -87,8 +89,8 @@ const GarageModal = ({ isOpen, onClose }) => {
                 required 
             />
             <div className="form-actions">
-                <Button type="button" variant="secondary" onClick={() => setIsAdding(false)}>Cancel</Button>
-                <Button type="submit" variant="primary">Save Vehicle</Button>
+                <Button type="button" variant="secondary" onClick={() => setIsAdding(false)}>{t('Cancel')}</Button>
+                <Button type="submit" variant="primary">{t('Save Vehicle')}</Button>
             </div>
           </form>
         )}

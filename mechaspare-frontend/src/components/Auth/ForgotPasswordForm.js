@@ -3,8 +3,10 @@ import InputField from '../UI/InputField';
 import Button from '../UI/Button';
 import { authService } from '../../services/authService';
 import './AuthForms.scss';
+import { useT } from '../../i18n';
 
 const ForgotPasswordForm = ({ onBackToLogin }) => {
+  const t = useT();
     const [email, setEmail] = useState('');
     const [message, setMessage] = useState('');
     const [error, setError] = useState('');
@@ -17,7 +19,7 @@ const ForgotPasswordForm = ({ onBackToLogin }) => {
         try {
             await authService.forgotPassword(email.trim());
             // Same wording whether or not the account exists.
-            setMessage(`If an account exists for ${email.trim()}, a reset link is on its way. It expires in 1 hour.`);
+            setMessage(t('If an account exists for {x}, a reset link is on its way. It expires in 1 hour.', { x: email.trim() }));
         } catch (err) {
             setError(err.message);
         } finally {
@@ -27,22 +29,22 @@ const ForgotPasswordForm = ({ onBackToLogin }) => {
 
     return (
         <div className="auth-form">
-            <h3>Reset password</h3>
-            <p>Enter the email you signed up with and we'll send you a link to choose a new password.</p>
-            {message && <p className="success-message" role="status">{message}</p>}
-            {error && <p className="error-message" role="alert">{error}</p>}
+            <h3>{t('Reset password')}</h3>
+            <p>{t('Enter the email you signed up with and we\'ll send you a link to choose a new password.')}</p>
+            {message && <p className="success-message" role="status">{t(message)}</p>}
+            {error && <p className="error-message" role="alert">{t(error)}</p>}
             <form onSubmit={handleSubmit}>
                 <InputField
-                    label="Email"
+                    label={t('Email')}
                     type="email"
                     name="email"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     required
                 />
-                <Button type="submit" variant="primary" fullWidth loading={loading}>Send reset link</Button>
+                <Button type="submit" variant="primary" fullWidth loading={loading}>{t('Send reset link')}</Button>
             </form>
-            <button type="button" onClick={onBackToLogin} className="link-button">Back to login</button>
+            <button type="button" onClick={onBackToLogin} className="link-button">{t('Back to login')}</button>
         </div>
     );
 };

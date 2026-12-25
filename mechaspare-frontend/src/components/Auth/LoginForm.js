@@ -64,19 +64,19 @@ const LoginForm = ({ adminOnly = false, next = '/' }) => {
 
   return (
     <form onSubmit={handleSubmit} className="auth-form">
-      <h1 className="auth-form__title">{adminOnly ? 'Admin sign-in' : t('Welcome back')}</h1>
-      {adminOnly && <p className="auth-form__note">For MechaSpare staff. Customers and mechanics log in from the main page.</p>}
+      <h1 className="auth-form__title">{adminOnly ? t('Admin sign-in') : t('Welcome back')}</h1>
+      {adminOnly && <p className="auth-form__note">{t('For MechaSpare staff. Customers and mechanics log in from the main page.')}</p>}
       <InputField label={t('Email')} type="email" autoComplete="email" name="email" value={email} onChange={(e) => { setEmail(e.target.value); setAskCode(false); }} required />
       <InputField label={t('Password')} type="password" autoComplete="current-password" name="password" value={password} onChange={(e) => setPassword(e.target.value)} required />
       {askCode && (
         <div className="auth-form__code">
-          <InputField label="Code from your authenticator app" name="code" autoComplete="one-time-code" maxLength={12} autoFocus value={code} onChange={(e) => setCode(e.target.value)} required />
-          <p className="auth-form__note">Lost your phone? Enter one of your backup codes instead.</p>
+          <InputField label={t('Code from your authenticator app')} name="code" autoComplete="one-time-code" maxLength={12} autoFocus value={code} onChange={(e) => setCode(e.target.value)} required />
+          <p className="auth-form__note">{t('Lost your phone? Enter one of your backup codes instead.')}</p>
         </div>
       )}
       {error && <p className="error-message" role="alert">{t(error)}</p>}
       <Button type="submit" variant="primary" fullWidth disabled={isLoading}>
-        {isLoading ? 'Logging in…' : t('Log in')}
+        {isLoading ? t('Logging in…') : t('Log in')}
       </Button>
     </form>
   );

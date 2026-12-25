@@ -85,7 +85,7 @@ const RegisterForm = ({ referralCode, next = '/' }) => {
     <form onSubmit={handleSubmit} className="auth-form">
       <h1 className="auth-form__title">{t('Create your account')}</h1>
       {applying && (
-        <p className="auth-form__note">First create your account. Next you’ll send your details, documents and a work demo for our team to check.</p>
+        <p className="auth-form__note">{t('First create your account. Next you’ll send your details, documents and a work demo for our team to check.')}</p>
       )}
 
       <InputField label={t('Full name')} autoComplete="name" name="name" value={name} onChange={(e) => setName(e.target.value)} required />
@@ -94,7 +94,7 @@ const RegisterForm = ({ referralCode, next = '/' }) => {
       <InputField label={t('Mobile number')} type="tel" autoComplete="tel" placeholder="03001234567" name="phone" value={phone} onChange={(e) => setPhone(e.target.value)} required />
       {error && <p className="error-message" role="alert">{t(error)}</p>}
       <Button type="submit" variant="primary" fullWidth disabled={isLoading}>
-        {isLoading ? 'Creating account…' : t('Create account')}
+        {isLoading ? t('Creating account…') : t('Create account')}
       </Button>
     </form>
   );

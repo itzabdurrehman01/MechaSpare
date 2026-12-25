@@ -3,6 +3,7 @@ import React from 'react';
 import { motion } from 'framer-motion';
 import { CheckCircle, AlertTriangle, Info, XCircle } from 'lucide-react';
 import './Toast.scss';
+import { useT } from '../../i18n';
 
 const icons = {
     success: <CheckCircle />,
@@ -12,6 +13,7 @@ const icons = {
 };
 
 const Toast = ({ message, type }) => {
+  const t = useT();
     return (
         <motion.div
             className={`toast toast-${type}`}
@@ -20,7 +22,7 @@ const Toast = ({ message, type }) => {
             exit={{ opacity: 0, scale: 0.5, transition: { duration: 0.2 } }}
         >
             <div className="toast-icon">{icons[type]}</div>
-            <p>{message}</p>
+            <p>{t(message)}</p>
         </motion.div>
     );
 };
