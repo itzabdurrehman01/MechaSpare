@@ -27,12 +27,14 @@ const AuthPage = () => {
   // Where to go afterwards: the page that asked for sign-in. Only pages of this site.
   const asked = new URLSearchParams(location.search).get('redirect') || '';
   const next = asMechanic ? '/become-a-mechanic' : /^\/(?![/\\])/.test(asked) ? asked : '/';
+  const startOnForgot = new URLSearchParams(location.search).has('forgot');
   const startOnSignUp = !!(location.state?.isRegister || referralCode || asMechanic);
-  const [mode, setMode] = useState(startOnSignUp ? 'register' : 'login');
+  const [mode, setMode] = useState(startOnForgot ? 'forgot' : startOnSignUp ? 'register' : 'login');
+  const [email, setEmail] = useState(''); // kept while moving between log in and reset
 
   useEffect(() => {
-    setMode(startOnSignUp ? 'register' : 'login');
-  }, [startOnSignUp, location.key]);
+    setMode(startOnForgot ? 'forgot' : startOnSignUp ? 'register' : 'login');
+  }, [startOnForgot, startOnSignUp, location.key]);
 
   return (
     <div className="auth">
@@ -45,19 +47,14 @@ const AuthPage = () => {
         )}
 
         <div className="auth__form" key={mode}>
-          {mode === 'forgot' && <ForgotPasswordForm onBackToLogin={() => setMode('login')} />}
-          {mode === 'login' && <LoginForm next={next} />}
+          {mode === 'forgot' && <ForgotPasswordForm email={email} onBackToLogin={(e) => { setEmail(e); setMode('login'); }} />}
+          {mode === 'login' && <LoginForm next={next} email={email} onForgot={(e) => { setEmail(e); setMode('forgot'); }} />}
           {mode === 'register' && referralCode && (
             <p className="auth__invite">{t('A friend invited you. Sign up and you’ll both get MechaSpare credit after your first booking.')}</p>
           )}
           {mode === 'register' && <RegisterForm referralCode={referralCode} next={next} />}
         </div>
 
-        {mode === 'login' && (
-          <p className="auth__alt">
-            <button type="button" className="auth__link" onClick={() => setMode('forgot')}>{t('Forgot your password?')}</button>
-          </p>
-        )}
         {mode === 'login' && (
           <p className="auth__alt">{t('New to MechaSpare?')} <button type="button" className="auth__link" onClick={() => setMode('register')}>{t('Create an account')}</button></p>
         )}

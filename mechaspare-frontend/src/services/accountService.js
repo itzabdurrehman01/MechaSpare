@@ -20,7 +20,11 @@ export const accountService = {
     try { return (await api.put('/users/profile', data)).data.user; } catch (e) { throw fail(e, 'Could not save your details'); }
   },
   changePassword: async (currentPassword, newPassword) => {
-    try { return (await api.put('/auth/change-password', { currentPassword, newPassword })).data; } catch (e) { throw fail(e, 'Could not change your password'); }
+    try { 
+      const { data } = await api.put('/auth/change-password', { currentPassword, newPassword });
+      if (data.token) localStorage.setItem('token', data.token); // the old sign-in stopped working
+      return data;
+    } catch (e) { throw fail(e, 'Could not change your password'); }
   },
   deactivate: async () => {
     try { return (await api.delete('/users/account')).data; } catch (e) { throw fail(e, 'Could not close your account'); }

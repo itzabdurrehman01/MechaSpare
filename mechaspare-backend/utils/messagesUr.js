@@ -183,6 +183,6 @@ module.exports = {
   'Didn’t sign up? You can ignore this email.': 'آپ نے اکاؤنٹ نہیں بنایا؟ اس ای میل کو نظر انداز کر دیں۔',
   'Reset your MechaSpare password': 'اپنا میکاسپیئر پاس ورڈ بدلیں',
   'Choose a new password': 'نیا پاس ورڈ چنیں',
-  'Someone asked to reset the password for your MechaSpare account. Use this button within 1 hour to choose a new one.': 'کسی نے آپ کے میکاسپیئر اکاؤنٹ کا پاس ورڈ بدلنے کی درخواست کی ہے۔ نیا پاس ورڈ چننے کے لیے 1 گھنٹے کے اندر یہ بٹن دبائیں۔',
-  'Didn’t ask for this? Ignore this email and your password stays the same.': 'آپ نے یہ درخواست نہیں کی؟ اس ای میل کو نظر انداز کریں، آپ کا پاس ورڈ وہی رہے گا۔'
+  'Someone asked to reset the password for your MechaSpare account. Type this code where you asked for it, or use the button. Both work for 1 hour.': 'کسی نے آپ کے میکاسپیئر اکاؤنٹ کا پاس ورڈ بدلنے کی درخواست کی ہے۔ یہ کوڈ وہیں لکھیں جہاں آپ نے درخواست کی تھی، یا بٹن دبائیں۔ دونوں 1 گھنٹے تک کام کریں گے۔',
+  'Didn’t ask for this? Ignore this email and your password stays the same. Never give the code to anyone.': 'آپ نے یہ درخواست نہیں کی؟ اس ای میل کو نظر انداز کریں، آپ کا پاس ورڈ وہی رہے گا۔ یہ کوڈ کسی کو نہ دیں۔'
 };

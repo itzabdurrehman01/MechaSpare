@@ -110,13 +110,14 @@ const forgotPassword = async (email) => {
     const response = await api.post('/auth/forgot-password', { email });
     return response.data.message;
   } catch (error) {
-    throw new Error(apiMessage(error, 'Could not send the reset link'));
+    throw new Error(apiMessage(error, 'Could not send the code'));
   }
 };
 
-const resetPassword = async (token, password) => {
+/** With the link: { token, password }. With the code: { email, code, password }. */
+const resetPassword = async (data) => {
   try {
-    const response = await api.post('/auth/reset-password', { token, password });
+    const response = await api.post('/auth/reset-password', data);
     return response.data.message;
   } catch (error) {
     throw new Error(apiMessage(error, 'Could not reset your password'));

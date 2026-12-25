@@ -33,7 +33,9 @@
     font-weight: 600;
     cursor: pointer;
     &:hover { text-decoration: underline; }
+    &:disabled { color: var(--text-secondary); cursor: default; text-decoration: none; }
   }
+  .auth-form__forgot { justify-self: end; margin: 0 0 0.6rem; padding: 0.35rem 0; }
 
   p:not(.error-message) { color: var(--text-secondary); }
 }

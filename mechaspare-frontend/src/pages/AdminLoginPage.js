@@ -1,11 +1,12 @@
 // src/pages/AdminLoginPage.js
 // Sign-in for MechaSpare staff. Only admin accounts get through.
 
-import React from 'react';
+import React, { useState } from 'react';
 import { Link, Navigate } from 'react-router-dom';
 import { ShieldCheck, Users, ClipboardList, PackageCheck } from 'lucide-react';
 import useAuth from '../hooks/useAuth';
 import LoginForm from '../components/Auth/LoginForm';
+import ForgotPasswordForm from '../components/Auth/ForgotPasswordForm';
 import './AuthPage.scss';
 
 const POINTS = [
@@ -17,13 +18,18 @@ const POINTS = [
 
 const AdminLoginPage = () => {
   const { isAuthenticated, user } = useAuth();
+  const [forgot, setForgot] = useState(false);
+  const [email, setEmail] = useState('');
+  const show = (isForgot) => (typed) => { setEmail(typed); setForgot(isForgot); };
   if (isAuthenticated && user?.role === 'admin') return <Navigate to="/admin" replace />;
 
   return (
     <div className="auth auth--admin">
       <section className="auth__form-side">
         <div className="auth__form">
-          <LoginForm adminOnly />
+          {forgot
+            ? <ForgotPasswordForm email={email} onBackToLogin={show(false)} />
+            : <LoginForm adminOnly email={email} onForgot={show(true)} />}
         </div>
         <p className="auth__alt">Not staff? <Link to="/auth" className="auth__link">Log in as a customer or mechanic</Link></p>
       </section>

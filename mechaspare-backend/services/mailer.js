@@ -64,7 +64,7 @@ const siteUrl = () => (process.env.FRONTEND_URL || 'http://localhost:3000').spli
  * Email apps ignore stylesheets, so the styles sit on each element.
  * Texts made with say() come out in `lang`.
  */
-const template = ({ lang = 'en', heading, greeting, lines = [], button, footnote }) => {
+const template = ({ lang = 'en', heading, greeting, lines = [], code, button, footnote }) => {
   const e = (text) => escapeHtml(inLanguage(text, lang));
   const urdu = lang === 'ur';
   const font = `${urdu ? "'Noto Nastaliq Urdu','Jameel Noori Nastaleeq','Urdu Typesetting'," : ''}Segoe UI,Roboto,Helvetica,Arial,sans-serif`;
@@ -81,6 +81,7 @@ const template = ({ lang = 'en', heading, greeting, lines = [], button, footnote
 <h1 style="margin:0 0 16px;font-size:24px;line-height:${tall(1.25)};color:#15191e;">${e(heading)}</h1>
 ${greeting ? `<p style="${p}">${e(say('Hello {name},', { name: greeting }))}</p>` : ''}
 ${lines.filter(Boolean).map((l) => `<p style="${p}">${e(l)}</p>`).join('\n')}
+${code ? `<p dir="ltr" style="margin:0 0 20px;padding:14px;border-radius:10px;background:#eff3f6;text-align:center;font-size:30px;font-weight:800;letter-spacing:8px;color:#15191e;">${e(code)}</p>` : ''}
 ${button ? `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:8px 0 24px;"><tr><td style="background:#f2b705;border-radius:10px;"><a href="${e(link)}" style="display:inline-block;padding:14px 26px;font-size:16px;font-weight:700;color:#1c2127;text-decoration:none;">${e(button.label)}</a></td></tr></table>
 <p style="margin:0 0 16px;font-size:13px;line-height:${tall(1.5)};color:#646c75;">${e(say('If the button doesn’t work, copy this address into your browser:'))}<br><a dir="ltr" href="${e(link)}" style="color:#1f5eff;word-break:break-all;">${e(link)}</a></p>` : ''}
 ${footnote ? `<p style="margin:0;padding-top:16px;border-top:1px solid #dbe1e6;font-size:13px;line-height:${tall(1.5)};color:#646c75;">${e(footnote)}</p>` : ''}

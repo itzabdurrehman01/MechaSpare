@@ -41,7 +41,7 @@ export const ResetPasswordPage = () => {
     return (
       <Shell icon={AlertTriangle} tone="error" title={t('Reset link is incomplete')}>
         <p>{t('Open the link from your email again, or request a new one.')}</p>
-        <Button fullWidth onClick={() => navigate('/auth')}>{t('Back to sign in')}</Button>
+        <Button fullWidth onClick={() => navigate('/auth?forgot=1')}>{t('Request a new one')}</Button>
       </Shell>
     );
   }
@@ -62,7 +62,7 @@ export const ResetPasswordPage = () => {
     setError('');
     setLoading(true);
     try {
-      await authService.resetPassword(token, password);
+      await authService.resetPassword({ token, password });
       setDone(true);
     } catch (err) {
       setError(err.message);
@@ -81,7 +81,7 @@ export const ResetPasswordPage = () => {
           onChange={(e) => setConfirm(e.target.value)} required autoComplete="new-password" />
         <Button type="submit" fullWidth loading={loading}>{t('Update password')}</Button>
       </form>
-      <p className="account-action__foot">{t('Link expired?')}{' '}<Link to="/auth">{t('Request a new one')}</Link></p>
+      <p className="account-action__foot">{t('Link expired?')}{' '}<Link to="/auth?forgot=1">{t('Request a new one')}</Link></p>
     </Shell>
   );
 };

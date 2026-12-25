@@ -8,6 +8,9 @@ const generateToken = (userId) => {
   });
 };
 
+// A changed password signs out every device that was signed in before.
+const isStale = (decoded, user) => !!user.passwordChangedAt && decoded.iat < Math.floor(user.passwordChangedAt.getTime() / 1000);
+
 // Verify JWT token
 const verifyToken = async (req, res, next) => {
   try {
@@ -22,6 +25,10 @@ const verifyToken = async (req, res, next) => {
     
     if (!user) {
       return res.status(401).json({ message: 'Token is not valid.' });
+    }
+
+    if (isStale(decoded, user)) {
+      return res.status(401).json({ message: 'Your password was changed. Log in with the new one.' });
     }
 
     if (!user.isActive) {
@@ -62,7 +69,7 @@ const optionalAuth = async (req, res, next) => {
       const decoded = jwt.verify(token, process.env.JWT_SECRET);
       const user = await User.findById(decoded.userId).select('-password');
       
-      if (user && user.isActive) {
+      if (user && user.isActive && !isStale(decoded, user)) {
         req.user = user;
       }
     }
@@ -76,6 +83,7 @@ const optionalAuth = async (req, res, next) => {
 
 module.exports = {
   generateToken,
+  isStale,
   verifyToken,
   authorize,
   optionalAuth

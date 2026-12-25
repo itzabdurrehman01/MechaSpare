@@ -191,10 +191,10 @@ const authLimiter = rateLimit({
   max: Number(process.env.AUTH_RATE_LIMIT_MAX) || (isProduction ? 30 : 1000),
   standardHeaders: true,
   legacyHeaders: false,
-  message: { success: false, message: 'Too many login attempts, please try again later.' }
+  message: { success: false, message: 'Too many tries. Please wait 15 minutes and try again.' }
 });
 app.use('/api/', limiter);
-app.use(['/api/auth/login', '/api/auth/register', '/api/auth/forgot-password', '/api/support/tickets'], authLimiter);
+app.use(['/api/auth/login', '/api/auth/register', '/api/auth/forgot-password', '/api/auth/reset-password', '/api/support/tickets'], authLimiter);
 
 // Actions that create work for other people (requests, offers, price changes).
 // Per signed-in person when possible, so people sharing an IP don't block each other.

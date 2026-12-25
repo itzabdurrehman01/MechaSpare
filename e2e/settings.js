@@ -4,6 +4,7 @@ const API_PORT = Number(process.env.E2E_API_PORT) || 5100;
 const WEB_PORT = Number(process.env.E2E_WEB_PORT) || 3100;
 
 module.exports = {
+  MAILS: require('path').join(__dirname, '.site', `mails-${API_PORT}.jsonl`),
   API_PORT,
   WEB_PORT,
   API_URL: `http://localhost:${API_PORT}/api`,

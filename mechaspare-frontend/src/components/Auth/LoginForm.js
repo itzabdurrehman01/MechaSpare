@@ -9,9 +9,9 @@ import Button from '../UI/Button';
 import './AuthForms.scss';
 import { useT } from '../../i18n';
 
-const LoginForm = ({ adminOnly = false, next = '/' }) => {
+const LoginForm = ({ adminOnly = false, next = '/', email: typed = '', onForgot }) => {
   const t = useT();
-  const [email, setEmail] = useState('');
+  const [email, setEmail] = useState(typed);
   const [password, setPassword] = useState('');
   // Admins with two-step sign-in are asked for a code after the password.
   const [askCode, setAskCode] = useState(false);
@@ -68,6 +68,7 @@ const LoginForm = ({ adminOnly = false, next = '/' }) => {
       {adminOnly && <p className="auth-form__note">{t('For MechaSpare staff. Customers and mechanics log in from the main page.')}</p>}
       <InputField label={t('Email')} type="email" autoComplete="email" name="email" value={email} onChange={(e) => { setEmail(e.target.value); setAskCode(false); }} required />
       <InputField label={t('Password')} type="password" autoComplete="current-password" name="password" value={password} onChange={(e) => setPassword(e.target.value)} required />
+      {onForgot && <button type="button" className="link-button auth-form__forgot" onClick={() => onForgot(email.trim())}>{t('Forgot your password?')}</button>}
       {askCode && (
         <div className="auth-form__code">
           <InputField label={t('Code from your authenticator app')} name="code" autoComplete="one-time-code" maxLength={12} autoFocus value={code} onChange={(e) => setCode(e.target.value)} required />

@@ -3,6 +3,7 @@ const User = require('../models/User');
 const Mechanic = require('../models/Mechanic');
 const ServiceRequest = require('../models/ServiceRequest');
 const { say, firstName } = require('../utils/messages');
+const { isStale } = require('../middleware/auth');
 
 const sameId = (a, b) => a != null && b != null && String(a) === String(b);
 
@@ -22,8 +23,8 @@ const authenticateSocket = async (socket, next) => {
     if (!token) return next(new Error('Authentication required'));
 
     const decoded = jwt.verify(token, process.env.JWT_SECRET);
-    const user = await User.findById(decoded.userId).select('_id role isActive');
-    if (!user || !user.isActive) return next(new Error('Authentication failed'));
+    const user = await User.findById(decoded.userId).select('_id role isActive passwordChangedAt');
+    if (!user || !user.isActive || isStale(decoded, user)) return next(new Error('Authentication failed'));
 
     let mechanicId = null;
     if (user.role === 'mechanic') {

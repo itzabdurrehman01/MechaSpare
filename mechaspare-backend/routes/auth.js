@@ -226,45 +226,86 @@ router.post('/verify-email', [
   res.json({ message: 'Email verified successfully' });
 }));
 
-// Forgot password
+// ---- Forgotten password ----
+// One email with a button (opens the website) and a 6-digit code (typed in the app). Both work for an hour.
+const RESET_FOR = 60 * 60 * 1000;
+const RESET_AGAIN_AFTER = 60 * 1000;
+const RESET_TRIES = 5;
+const hashToken = (token) => crypto.createHash('sha256').update(String(token)).digest('hex');
+const hashCode = (userId, code) => crypto.createHmac('sha256', process.env.JWT_SECRET).update(`reset:${userId}:${code}`).digest('hex');
+
+// @route   POST /api/auth/forgot-password  { email }
 router.post('/forgot-password', [
-  body('email').isEmail().withMessage('Valid email required')
+  body('email').isString().bail().trim().isEmail().withMessage('Valid email required')
 ], validate, asyncHandler(async (req, res) => {
-  const email = String(req.body.email).toLowerCase().trim();
-  const user = await User.findOne({ email });
-  if (!user) return res.json({ message: 'If that email exists, a reset link was sent' });
-  user.resetPasswordToken = crypto.randomBytes(24).toString('hex');
-  user.resetPasswordExpire = new Date(Date.now() + 60 * 60 * 1000);
-  await user.save();
-  // Same response either way, so the endpoint doesn't reveal which emails exist.
+  // The same answer either way, so it doesn't reveal which emails have accounts.
+  const answer = { message: 'If that email exists, a reset link was sent' };
+  const user = await User.findOne({ email: req.body.email.toLowerCase().trim(), isActive: { $ne: false } });
+  if (!user) return res.json(answer);
+  const running = user.resetPasswordExpire > new Date();
+  // Pressed twice: the first email is already on its way.
+  if (running && user.resetPasswordExpire - Date.now() > RESET_FOR - RESET_AGAIN_AFTER) return res.json(answer);
+
+  const token = crypto.randomBytes(24).toString('hex');
+  const code = String(crypto.randomInt(0, 1_000_000)).padStart(6, '0');
+  await User.updateOne({ _id: user._id }, { $set: {
+    resetPasswordToken: hashToken(token),
+    resetPasswordCode: hashCode(user._id, code),
+    resetPasswordExpire: new Date(Date.now() + RESET_FOR),
+    // Asking again doesn't give more guesses at the code.
+    ...(running ? {} : { resetPasswordTries: 0 })
+  } });
   await mailer.sendQuietly({
     to: user.email,
-    validFor: 60 * 60 * 1000, // the link stops working after an hour
+    validFor: RESET_FOR,
     ...mailer.letter(languageOf(user), {
       subject: say('Reset your MechaSpare password'),
       heading: say('Choose a new password'),
       greeting: user.name,
-      lines: [say('Someone asked to reset the password for your MechaSpare account. Use this button within 1 hour to choose a new one.')],
-      button: { label: say('Choose a new password'), path: `/reset-password?token=${user.resetPasswordToken}` },
-      footnote: say('Didn’t ask for this? Ignore this email and your password stays the same.')
+      lines: [say('Someone asked to reset the password for your MechaSpare account. Type this code where you asked for it, or use the button. Both work for 1 hour.')],
+      code,
+      button: { label: say('Choose a new password'), path: `/reset-password?token=${token}` },
+      footnote: say('Didn’t ask for this? Ignore this email and your password stays the same. Never give the code to anyone.')
     })
   });
-  res.json({ message: 'If that email exists, a reset link was sent' });
+  return res.json(answer);
 }));
 
-// Reset password
+// @route   POST /api/auth/reset-password  { password, token } or { password, email, code }
 router.post('/reset-password', [
-  body('token').isLength({ min: 10 }).withMessage('Reset token is required'),
-  body('password').isLength({ min: 6 }).withMessage('Password must be at least 6 characters')
+  body('password').isString().bail().isLength({ min: 6 }).withMessage('Password must be at least 6 characters'),
+  body('token').if(body('code').not().exists()).isString().bail().isLength({ min: 10 }).withMessage('Reset token is required'),
+  body('email').if(body('code').exists()).isString().bail().trim().isEmail().withMessage('Valid email required'),
+  body('code').optional().isString().bail().trim().matches(/^\d{6}$/).withMessage('Enter the 6-digit code from the email')
 ], validate, asyncHandler(async (req, res) => {
-  const { token, password } = req.body;
-  const user = await User.findOne({ resetPasswordToken: token, resetPasswordExpire: { $gt: new Date() } }).select('+password');
-  if (!user) return res.status(400).json({ message: 'Invalid or expired reset token' });
-  user.password = password;
-  user.resetPasswordToken = undefined;
-  user.resetPasswordExpire = undefined;
-  await user.save();
-  res.json({ message: 'Password reset successfully' });
+  const { token, code, password } = req.body;
+  const live = { resetPasswordExpire: { $gt: new Date() }, isActive: { $ne: false } };
+  let user;
+  if (code) {
+    // Counted before it's checked, so many guesses at once can't get past the limit.
+    user = await User.findOneAndUpdate(
+      { ...live, email: req.body.email.toLowerCase().trim(), resetPasswordTries: { $lt: RESET_TRIES } },
+      { $inc: { resetPasswordTries: 1 } }
+    ).select('+resetPasswordCode');
+    if (!user || user.resetPasswordCode !== hashCode(user._id, code)) {
+      return res.status(400).json({ message: 'That code is wrong or has expired. After 5 wrong tries, use the button in the email instead.' });
+    }
+  } else {
+    user = await User.findOne({ ...live, resetPasswordToken: hashToken(token) });
+    if (!user) return res.status(400).json({ message: 'This link has expired or was already used. Ask for a new one.' });
+  }
+  // One use only, even if it's sent twice at the same moment.
+  const used = await User.updateOne(
+    { _id: user._id, resetPasswordToken: user.resetPasswordToken },
+    { $unset: { resetPasswordToken: 1, resetPasswordCode: 1, resetPasswordExpire: 1, resetPasswordTries: 1 } }
+  );
+  if (!used.modifiedCount) return res.status(400).json({ message: 'This link has expired or was already used. Ask for a new one.' });
+  const fresh = await User.findById(user._id).select('+password');
+  fresh.password = password; // hashed by the pre-save hook
+  fresh.passwordChangedAt = new Date();
+  await fresh.save();
+  req.app.get('io')?.in(`user-${user._id}`).disconnectSockets(true); // open screens elsewhere
+  return res.json({ message: 'Password reset successfully' });
 }));
 
 // @route   PUT /api/auth/change-password
@@ -284,8 +325,10 @@ router.put('/change-password', verifyToken, [
   }
 
   user.password = req.body.newPassword; // hashed by the pre-save hook
+  user.passwordChangedAt = new Date();
   await user.save();
-  res.json({ message: 'Password changed' });
+  // Every other device is signed out; this one gets a new sign-in.
+  res.json({ message: 'Password changed', token: generateToken(user._id) });
 }));
 
 module.exports = router;
