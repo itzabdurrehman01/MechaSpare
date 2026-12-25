@@ -161,7 +161,7 @@ router.get('/service-history', verifyToken, authorize('customer'), asyncHandler(
 // @desc    Deactivate user account
 // @access  Private
 router.delete('/account', verifyToken, asyncHandler(async (req, res) => {
-  await User.findByIdAndUpdate(req.user._id, { isActive: false });
+  await User.findByIdAndUpdate(req.user._id, { isActive: false, $unset: { emergencyContact: 1 } });
   
   res.json({ message: 'Account deactivated successfully' });
 }));

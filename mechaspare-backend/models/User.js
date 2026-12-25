@@ -92,8 +92,10 @@ const userSchema = new mongoose.Schema({
     average: { type: Number, default: 0 },
     count: { type: Number, default: 0 }
   },
-  // After several late cancellations (utils/jobRules.js).
-  bookingPause: { until: Date, forgivenAt: Date },
+  // After several late cancellations or fake job reports (utils/jobRules.js).
+  bookingPause: { until: Date, forgivenAt: Date, reason: { type: String, enum: ['late', 'fake'] } },
+  // Who the emergency button offers to message.
+  emergencyContact: { name: { type: String, trim: true, maxlength: 60 }, phone: { type: String, trim: true, maxlength: 20 } },
   preferences: {
     notifications: {
       email: { type: Boolean, default: true },

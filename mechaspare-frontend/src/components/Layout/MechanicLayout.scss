@@ -35,7 +35,7 @@
   font-size: 1.1rem;
   img { width: 32px; height: 32px; object-fit: contain; }
   em {
-    margin-left: auto;
+    margin-inline-start: auto;
     padding: 0.1rem 0.45rem;
     border-radius: 4px;
     background: var(--safety);
@@ -95,7 +95,7 @@
     background: none;
     color: rgba(238, 242, 245, 0.75);
     font: inherit;
-    text-align: left;
+    text-align: start;
     cursor: pointer;
     &:hover { background: rgba(255, 255, 255, 0.06); color: #fff; }
   }
@@ -190,3 +190,17 @@
 
 // Keep the "Mechanic" badge inside the sidebar.
 .portal__brand { font-size: 1rem; gap: 0.45rem; min-width: 0; span { white-space: nowrap; } em { flex-shrink: 0; } }
+
+.portal__lang {
+  min-width: 44px; min-height: 40px; padding: 0 0.5rem; border: 1.5px solid var(--border-medium); border-radius: var(--radius-full); background: none; color: var(--text-primary); font: inherit; font-weight: 700; cursor: pointer;
+  &[lang='ur'] { font-family: 'Noto Nastaliq Urdu', serif; font-size: 0.9rem; line-height: 1; }
+}
+html[dir='rtl'] .portal__group a.active { box-shadow: inset -3px 0 0 var(--safety); }
+html[lang='ur'] .portal__brand em { line-height: 1.8; }
+// Small phones: the title stays on one line beside the buttons.
+.portal__online { flex-shrink: 0; white-space: nowrap; }
+@media (max-width: 480px) {
+  .portal__top { gap: 0.6rem; h1 { min-width: 0; overflow: hidden; font-size: 1.1rem; white-space: nowrap; text-overflow: ellipsis; } }
+  .portal__top-right { flex-shrink: 0; gap: 0.45rem; }
+  .portal__lang ~ .portal__avatar { display: none; }
+}

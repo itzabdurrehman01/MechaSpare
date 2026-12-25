@@ -35,4 +35,10 @@ const scheduleGuarantees = (logger = console) => {
   return setInterval(() => require('./jobRules').escalateGuarantees().catch((err) => logger.error(`Checking free repairs failed: ${err.message}`)), 60 * 60_000);
 };
 
-module.exports = { remindUpcoming, scheduleReminders, scheduleGuarantees };
+/** Requests nobody answered are sent further out, even if the customer closed the page. */
+const scheduleWiderSearch = (io, logger = console) => {
+  if (process.env.NODE_ENV === 'test') return null;
+  return setInterval(() => require('./jobDispatch').widenWaiting(io).catch((err) => logger.error(`Widening searches failed: ${err.message}`)), 60_000);
+};
+
+module.exports = { remindUpcoming, scheduleReminders, scheduleGuarantees, scheduleWiderSearch };

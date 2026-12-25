@@ -8,6 +8,7 @@ import { Send, X, Mic, Square, Trash2, Loader2 } from 'lucide-react';
 import { customerService } from '../../services/customerService';
 import { resolveAssetUrl } from '../../services/sparePartsService';
 import { emit, useRealtime } from '../../services/realtime';
+import { useT } from '../../i18n';
 import './JobChat.scss';
 
 const QUICK = {
@@ -69,6 +70,7 @@ const useVoiceRecorder = (onDone) => {
 };
 
 const JobChat = ({ serviceId, selfId, role, otherName, open, onClose, onUnread }) => {
+  const t = useT();
   const key = `mechaspare-chat-${serviceId}`;
   const [messages, setMessages] = useState(() => {
     try { return JSON.parse(sessionStorage.getItem(key)) || []; } catch { return []; }
@@ -107,7 +109,7 @@ const JobChat = ({ serviceId, selfId, role, otherName, open, onClose, onUnread }
         <motion.section
           className="job-chat"
           role="dialog"
-          aria-label={`Chat with ${otherName}`}
+          aria-label={t('Chat with {name}', { name: otherName })}
           initial={{ opacity: 0, y: 24 }}
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: 24 }}
@@ -115,16 +117,16 @@ const JobChat = ({ serviceId, selfId, role, otherName, open, onClose, onUnread }
         >
           <header className="job-chat__head">
             <strong>{otherName}</strong>
-            <button type="button" onClick={onClose} aria-label="Close chat"><X size={18} /></button>
+            <button type="button" onClick={onClose} aria-label={t('Close chat')}><X size={18} /></button>
           </header>
           <div className="job-chat__list" ref={listRef}>
-            {messages.length === 0 && <p className="job-chat__empty">Messages you send here go straight to {otherName}.</p>}
+            {messages.length === 0 && <p className="job-chat__empty">{t('Messages you send here go straight to {name}.', { name: otherName })}</p>}
             {messages.map((m, i) => {
               const mine = String(m.senderId) === String(selfId);
               return (
                 <div key={`${m.timestamp}-${i}`} className={`job-chat__msg ${mine ? 'is-mine' : ''}`}>
                   {m.voice ? (
-                    <audio className="job-chat__voice" controls preload="none" src={resolveAssetUrl(m.voice.url)} aria-label={`Voice message, ${m.voice.duration} seconds`} />
+                    <audio className="job-chat__voice" controls preload="none" src={resolveAssetUrl(m.voice.url)} aria-label={t('Voice message, {n} seconds', { n: m.voice.duration })} />
                   ) : <span>{m.message}</span>}
                   <time>{new Date(m.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</time>
                 </div>
@@ -132,25 +134,25 @@ const JobChat = ({ serviceId, selfId, role, otherName, open, onClose, onUnread }
             })}
           </div>
           <div className="job-chat__quick">
-            {(QUICK[role] || []).map((q) => <button type="button" key={q} onClick={() => send(q)}>{q}</button>)}
+            {(QUICK[role] || []).map((q) => <button type="button" key={q} onClick={() => send(t(q))}>{t(q)}</button>)}
           </div>
-          {voiceError && <p className="job-chat__error" role="alert">{voiceError}</p>}
+          {voiceError && <p className="job-chat__error" role="alert">{t(voiceError)}</p>}
           {voice.state === 'recording' ? (
             <div className="job-chat__recording" role="status">
-              <button type="button" onClick={voice.cancel} aria-label="Delete recording"><Trash2 size={18} /></button>
+              <button type="button" onClick={voice.cancel} aria-label={t('Delete recording')}><Trash2 size={18} /></button>
               <span className="job-chat__rec-dot" />
               <span>{`${Math.floor(voice.seconds / 60)}:${String(voice.seconds % 60).padStart(2, '0')}`}</span>
-              <button type="button" className="job-chat__rec-send" onClick={voice.stop} aria-label="Stop and send"><Square size={16} /> Send</button>
+              <button type="button" className="job-chat__rec-send" onClick={voice.stop} aria-label={t('Stop and send')}><Square size={16} /> {t('Send')}</button>
             </div>
           ) : (
             <form className="job-chat__form" onSubmit={(e) => { e.preventDefault(); send(); }}>
-              <input value={text} onChange={(e) => setText(e.target.value)} placeholder="Write a message" aria-label="Message" maxLength={500} autoFocus={HAS_KEYBOARD} />
+              <input value={text} onChange={(e) => setText(e.target.value)} placeholder={t('Write a message')} aria-label={t('Message')} maxLength={500} autoFocus={HAS_KEYBOARD} />
               {!text.trim() && canRecord() ? (
-                <button type="button" aria-label="Record a voice message" disabled={voice.state === 'sending'} onClick={() => { setVoiceError(''); voice.start().catch((e) => setVoiceError(e.message)); }}>
+                <button type="button" aria-label={t('Record a voice message')} disabled={voice.state === 'sending'} onClick={() => { setVoiceError(''); voice.start().catch((e) => setVoiceError(e.message)); }}>
                   {voice.state === 'sending' ? <Loader2 className="spin" size={18} /> : <Mic size={18} />}
                 </button>
               ) : (
-                <button type="submit" aria-label="Send" disabled={!text.trim()}><Send size={18} /></button>
+                <button type="submit" aria-label={t('Send')} disabled={!text.trim()}><Send size={18} /></button>
               )}
             </form>
           )}

@@ -5,6 +5,7 @@ import { ImagePlus, Trash2 } from 'lucide-react';
 import api from '../../services/apiService';
 import { customerService } from '../../services/customerService';
 import { resolveAssetUrl } from '../../services/sparePartsService';
+import { useT } from '../../i18n';
 import { useToast } from '../../contexts/ToastContext';
 import { shrink } from '../Booking/PhotoPicker';
 import Button from '../UI/Button';
@@ -14,6 +15,7 @@ const MAX = 8;
 
 const PortfolioManager = ({ initial = [] }) => {
   const { showToast } = useToast();
+  const t = useT();
   const input = useRef(null);
   const [photos, setPhotos] = useState(initial);
   const [caption, setCaption] = useState('');
@@ -35,7 +37,7 @@ const PortfolioManager = ({ initial = [] }) => {
     }
   };
   const remove = async (p) => {
-    if (!window.confirm('Remove this photo? It can’t be brought back.')) return;
+    if (!window.confirm(t('Remove this photo? It can’t be brought back.'))) return;
     try {
       const { data } = await api.delete(`/mechanics/portfolio/${p._id}`);
       setPhotos(data.portfolio);
@@ -46,25 +48,25 @@ const PortfolioManager = ({ initial = [] }) => {
 
   return (
     <div className="portfolio">
-      <p>Show customers what you’ve fixed. They see these photos next to your offer.</p>
+      <p>{t('Show customers what you’ve fixed. They see these photos next to your offer.')}</p>
       {photos.length > 0 && (
         <ul>
           {photos.map((p) => (
             <li key={p._id}>
-              <img src={resolveAssetUrl(p.url)} alt={p.caption || 'Past work'} loading="lazy" />
+              <img src={resolveAssetUrl(p.url)} alt={p.caption || t('Past work')} loading="lazy" />
               <span>{p.caption}</span>
-              <button type="button" onClick={() => remove(p)} aria-label={`Remove ${p.caption || 'photo'}`}><Trash2 size={16} /></button>
+              <button type="button" onClick={() => remove(p)} aria-label={t('Remove {photo}', { photo: p.caption || t('photo') })}><Trash2 size={16} /></button>
             </li>
           ))}
         </ul>
       )}
       {photos.length < MAX ? (
         <div className="portfolio__add">
-          <input type="text" maxLength={80} aria-label="What the photo shows" placeholder="What it shows, e.g. new clutch on a Corolla" value={caption} onChange={(e) => setCaption(e.target.value)} />
-          <Button variant="secondary" onClick={() => input.current?.click()} loading={busy} leftIcon={<ImagePlus size={18} />}>Add photo</Button>
-          <input ref={input} type="file" hidden accept="image/jpeg,image/png,image/webp" aria-label="Photo of your work" onChange={(e) => { add(e.target.files[0]); e.target.value = ''; }} />
+          <input type="text" maxLength={80} aria-label={t('What the photo shows')} placeholder={t('What it shows, e.g. new clutch on a Corolla')} value={caption} onChange={(e) => setCaption(e.target.value)} />
+          <Button variant="secondary" onClick={() => input.current?.click()} loading={busy} leftIcon={<ImagePlus size={18} />}>{t('Add photo')}</Button>
+          <input ref={input} type="file" hidden accept="image/jpeg,image/png,image/webp" aria-label={t('Photo of your work')} onChange={(e) => { add(e.target.files[0]); e.target.value = ''; }} />
         </div>
-      ) : <p>You’re showing the most photos possible ({MAX}).</p>}
+      ) : <p>{t('You’re showing the most photos possible ({n}).', { n: MAX })}</p>}
     </div>
   );
 };

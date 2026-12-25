@@ -10,7 +10,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   BatteryWarning, CircleDot, KeyRound, Thermometer, Cog, Disc3, Zap, Fuel, Truck, Wrench,
-  LocateFixed, Search, Minus, Droplets, ClipboardCheck, BatteryCharging, Plus, Star, X, Loader2, MapPin, ShieldCheck,
+  LocateFixed, Search, Minus, Droplets, ClipboardCheck, BatteryCharging, Plus, Star, X, Loader2, MapPin, ShieldCheck, Award
 } from 'lucide-react';
 import LiveMap from '../components/Map/LiveMap';
 import { bookingService, pkr } from '../services/bookingService';
@@ -60,6 +60,8 @@ const SHEET_PADDING = () => (typeof window !== 'undefined' && window.innerWidth 
 
 const initials = (name = '') => name.split(' ').map((p) => p[0]).join('').slice(0, 2).toUpperCase();
 const fmtElapsed = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+
+const BEST = { price: 'Lowest price', time: 'Arrives first', rating: 'Highest rated' };
 
 const RequestServicePage = () => {
   const navigate = useNavigate();
@@ -300,8 +302,9 @@ const RequestServicePage = () => {
       setJob(data.serviceRequest);
       setOffers([]);
       setElapsed(0);
+      setWiderKm(data.serviceRequest.searchKm || null);
       if (!data.notifiedMechanics) {
-        showToast('No mechanics are online right next to you yet. Your request stays open while more come online.', 'info');
+        showToast('No mechanics are online near you yet. Your request stays open while more come online.', 'info');
       }
     } catch (e) {
       showToast(e.message, 'error');
@@ -324,6 +327,7 @@ const RequestServicePage = () => {
 
   // ---- live offers ----
   const jobId = job?._id;
+  const [widerKm, setWiderKm] = useState(null); // nobody closer answered, so mechanics this far away are asked too
   const loadOffers = useCallback(async () => {
     if (!jobId) return;
     try {
@@ -334,6 +338,7 @@ const RequestServicePage = () => {
         return;
       }
       setOffers(data.offers);
+      setWiderKm(data.widened ? data.searchKm : null);
     } catch { /* keep the list we have */ }
   }, [jobId, navigate]);
 
@@ -350,7 +355,7 @@ const RequestServicePage = () => {
     if (!payload || String(payload.serviceRequestId) !== String(jobId)) return;
     setOffers((list) => {
       const rest = list.filter((o) => String(o._id) !== String(payload.offer._id) && String(o.mechanic._id) !== String(payload.offer.mechanic._id));
-      return [...rest, payload.offer].sort((a, b) => (!!b.isFavorite - !!a.isFavorite) || a.price - b.price);
+      return [...rest.map(({ best, bestFor, ...o }) => o), payload.offer].sort((a, b) => (!!b.isFavorite - !!a.isFavorite) || a.price - b.price);
     });
     loadOffers(); // the server knows which mechanics are favourites
   });
@@ -649,30 +654,31 @@ const RequestServicePage = () => {
                       animate={{ opacity: 1, x: 0 }}
                       exit={{ opacity: 0, x: -24, height: 0, marginBottom: 0 }}
                       transition={{ duration: 0.22 }}
-                      className="offer"
+                      className={`offer ${o.best ? 'is-best' : ''}`}
                     >
+                      {o.best && <p className="offer__best"><Award size={16} aria-hidden="true" /> <strong>{t('Best offer')}</strong> <span>{o.bestFor?.length ? o.bestFor.map((k) => t(BEST[k])).join(', ') : t('Good price, wait and rating together')}</span></p>}
                       <div className="offer__top">
                         <span className="offer__avatar">{initials(o.mechanic.name)}</span>
                         <div className="offer__who">
                           <strong>{o.mechanic.name}{o.isFavorite && <span className="offer__fav" title="One of your favourites"> ★ Favourite</span>}</strong>
                           <span className="offer__meta">
-                            <span><Star size={13} /> {o.mechanic.rating || 'New'}{o.mechanic.ratingCount ? ` (${o.mechanic.ratingCount})` : ''}</span>
-                            <span>{o.mechanic.completedJobs} jobs</span>
+                            <span><Star size={13} /> {o.mechanic.rating || t('New')}{o.mechanic.ratingCount ? ` (${o.mechanic.ratingCount})` : ''}</span>
+                            <span>{t('{n} jobs', { n: o.mechanic.completedJobs })}</span>
                             <button type="button" className="offer__see" onClick={() => setProfileId(o.mechanic._id)}>{t('See their work')}</button>
                           </span>
                         </div>
                         <div className="offer__price">
                           <PricePlate value={o.price} />
-                          {o.isCustomerPrice ? <span className="offer__tag offer__tag--ok">Your price</span> : <span className="offer__tag">Counter-offer</span>}
+                          {o.isCustomerPrice ? <span className="offer__tag offer__tag--ok">{t('Your price')}</span> : <span className="offer__tag">{t('Counter-offer')}</span>}
                         </div>
                       </div>
                       <div className="offer__eta">
-                        {o.eta != null ? <>Arrives in about <b>{o.eta} min</b> ({o.distance} km away)</> : 'Distance unknown'}
+                        {o.eta != null ? t('Arrives in about {min} min ({km} km away)', { min: o.eta, km: o.distance }) : t('Distance unknown')}
                       </div>
                       <div className="offer__actions">
-                        <button type="button" className="offer__decline" onClick={() => declineOffer(o)} disabled={busyOffer === o._id}>Decline</button>
+                        <button type="button" className="offer__decline" onClick={() => declineOffer(o)} disabled={busyOffer === o._id}>{t('Decline')}</button>
                         <button type="button" className="offer__accept" onClick={() => acceptOffer(o)} disabled={!!busyOffer}>
-                          {busyOffer === o._id ? <Loader2 className="spin" size={18} /> : `Accept ${pkr(o.price)}`}
+                          {busyOffer === o._id ? <Loader2 className="spin" size={18} /> : t('Accept {price}', { price: pkr(o.price) })}
                         </button>
                       </div>
                     </motion.li>
@@ -684,6 +690,7 @@ const RequestServicePage = () => {
                 <div className="book__waiting">
                   <div className="book__waiting-bar"><span /></div>
                   <p>{job.fixedJob ? t('The first mechanic to take your job is booked, and you go straight to the map.') : t('Nearby mechanics can see your request. Offers appear here as soon as they reply.')}</p>
+                  {widerKm && <p className="book__hint">{t('Nobody close by has answered yet, so we’re also asking mechanics up to {km} km away. They may take longer to arrive.', { km: widerKm })}</p>}
                   {elapsed > 60 && !job.fixedJob && <p className="book__hint">No offers yet. Raising your price usually gets a faster reply.</p>}
                 </div>
               )}

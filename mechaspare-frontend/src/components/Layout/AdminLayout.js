@@ -4,7 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate, Link } from 'react-router-dom';
 import {
   LayoutDashboard, UserCheck, Radar, PackageCheck, Boxes, Scale, Inbox, TicketPercent,
-  SlidersHorizontal, LogOut, Banknote, Bug, Sun, Moon, Globe, MoreHorizontal, X, MapPinned,
+  SlidersHorizontal, LogOut, Banknote, Siren, Bug, Sun, Moon, Globe, MoreHorizontal, X, MapPinned,
 } from 'lucide-react';
 import useAuth from '../../hooks/useAuth';
 import { useAdminStore } from '../../stores/adminStore';
@@ -97,6 +97,7 @@ const AdminLayout = () => {
             <span className="portal__avatar" title={user?.name}>{user?.name?.charAt(0) || 'A'}</span>
           </div>
         </header>
+        {counts?.alerts > 0 && <Link to="/admin/problems" className="adm-sos"><Siren size={18} aria-hidden="true" /> {counts.alerts === 1 ? 'Someone pressed the emergency button' : `${counts.alerts} people pressed the emergency button`}. Open it</Link>}
         {/* The key replays the short entrance when the section changes. */}
         <div className="portal__content" key={pathname}>
           <div className="adm-page"><Outlet /></div>

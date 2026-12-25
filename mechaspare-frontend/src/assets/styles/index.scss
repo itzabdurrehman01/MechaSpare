@@ -271,6 +271,7 @@ html[lang='ur'] {
   --font-body: 'Plus Jakarta Sans Variable', 'Noto Nastaliq Urdu', system-ui, sans-serif;
   --font-display: 'Bricolage Grotesque Variable', 'Noto Nastaliq Urdu', system-ui, sans-serif;
   body { line-height: 2; }
+  p, li, label, legend { line-height: 2; }
   h1, h2, h3, h4 { line-height: 1.7; letter-spacing: 0; }
   // Nastaliq is tall; keep buttons and inputs from clipping.
   button, input, select, textarea, .btn { line-height: 1.9; }

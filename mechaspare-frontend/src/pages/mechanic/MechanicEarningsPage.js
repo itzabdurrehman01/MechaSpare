@@ -5,6 +5,7 @@ import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGri
 import { DollarSign, ArrowUp, CheckCircle, Download } from 'lucide-react';
 import { mechanicService } from '../../services/mechanicService';
 import LoadingSpinner from '../../components/UI/LoadingSpinner';
+import { useT } from '../../i18n';
 import { saveFile } from '../../services/saveFile';
 import './MechanicEarningsPage.scss';
 
@@ -23,6 +24,7 @@ const MONTHS = Array.from({ length: 12 }, (_, i) => {
 const earned = (job) => (job.pricing?.finalPrice || 0) + (job.payment?.tip || 0);
 
 const Statement = () => {
+    const t = useT();
     const [month, setMonth] = useState(0);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState('');
@@ -41,21 +43,22 @@ const Statement = () => {
     return (
         <section className="earnings-statement">
             <div>
-                <h3>Monthly statement</h3>
-                <p>Every finished job with the price, MechaSpare’s fee and what you earned. Opens in Excel or Google Sheets.</p>
+                <h3>{t('Monthly statement')}</h3>
+                <p>{t('Every finished job with the price, MechaSpare’s fee and what you earned. Opens in Excel or Google Sheets.')}</p>
             </div>
             <div className="earnings-statement__row">
-                <select aria-label="Month" value={month} onChange={(e) => setMonth(Number(e.target.value))}>
+                <select aria-label={t('Month')} value={month} onChange={(e) => setMonth(Number(e.target.value))}>
                     {MONTHS.map((m, i) => <option key={m.from} value={i}>{m.label}</option>)}
                 </select>
-                <button type="button" onClick={download} disabled={busy}><Download size={16} /> {busy ? 'Preparing…' : 'Download CSV'}</button>
+                <button type="button" onClick={download} disabled={busy}><Download size={16} /> {busy ? t('Preparing…') : t('Download CSV')}</button>
             </div>
-            {error && <p className="earnings-statement__err" role="alert">{error}</p>}
+            {error && <p className="earnings-statement__err" role="alert">{t(error)}</p>}
         </section>
     );
 };
 
 const MechanicEarningsPage = () => {
+    const t = useT();
     const [earningsData, setEarningsData] = useState([]);
     const [recentTransactions, setRecentTransactions] = useState([]);
     const [stats, setStats] = useState({
@@ -164,30 +167,31 @@ const MechanicEarningsPage = () => {
             <div className="dashboard-stats">
                 <div className="stat-card">
                     <div className="icon-wrapper"><DollarSign/></div>
-                    <div><h4>This week</h4><p>PKR {stats.weeklyEarnings.toLocaleString()}</p></div>
+                    <div><h4>{t('This week')}</h4><p>PKR {stats.weeklyEarnings.toLocaleString()}</p></div>
                 </div>
                  <div className="stat-card">
                     <div className="icon-wrapper"><ArrowUp/></div>
-                    <div><h4>Total earned</h4><p>PKR {(stats.totalEarned || 0).toLocaleString()}</p></div>
+                    <div><h4>{t('Total earned')}</h4><p>PKR {(stats.totalEarned || 0).toLocaleString()}</p></div>
                 </div>
                  <div className="stat-card">
                     <div className="icon-wrapper"><DollarSign/></div>
-                    <div><h4>Ready to be paid out</h4><p>PKR {stats.pendingPayout.toLocaleString()}</p></div>
+                    <div><h4>{t('Ready to be paid out')}</h4><p>PKR {stats.pendingPayout.toLocaleString()}</p></div>
                 </div>
             </div>
 
             <div className="widget">
-                <h3>This week, day by day</h3>
+                <h3>{t('This week, day by day')}</h3>
                 <div className="chart-wrapper">
                     <ResponsiveContainer width="100%" height={300}>
                         <BarChart data={earningsData} margin={{ top: 5, right: 20, left: -10, bottom: 5 }}>
                             <CartesianGrid stroke={chart.grid} vertical={false} />
-                            <XAxis dataKey="name" tick={{ fill: chart.text, fontSize: 12 }} axisLine={{ stroke: chart.grid }} tickLine={false} />
+                            <XAxis dataKey="name" tickFormatter={t} tick={{ fill: chart.text, fontSize: 12 }} axisLine={{ stroke: chart.grid }} tickLine={false} />
                             <YAxis tick={{ fill: chart.text, fontSize: 12 }} axisLine={false} tickLine={false} />
                             <Tooltip
+                              labelFormatter={t}
                               cursor={{ fill: chart.grid, opacity: 0.4 }}
                               contentStyle={{ background: chart.surface, border: `1px solid ${chart.grid}`, borderRadius: 8, color: chart.ink }}
-                              formatter={(v) => [`PKR ${Number(v).toLocaleString()}`, 'Earned']}
+                              formatter={(v) => [`PKR ${Number(v).toLocaleString()}`, t('Earned')]}
                             />
                             <Bar dataKey="earnings" fill={chart.bar} name="Earned (PKR)" radius={[6, 6, 0, 0]} maxBarSize={44} />
                         </BarChart>
@@ -196,19 +200,19 @@ const MechanicEarningsPage = () => {
             </div>
 
              <div className="widget">
-                <h3>Recent jobs paid</h3>
+                <h3>{t('Recent jobs paid')}</h3>
                 <div className="transaction-list">
                     {recentTransactions.length === 0 ? (
-                        <p className="no-data">No completed transactions yet.</p>
+                        <p className="no-data">{t('No completed transactions yet.')}</p>
                     ) : (
-                        recentTransactions.map(t => (
-                            <div key={t.id} className="transaction-item">
+                        recentTransactions.map(job => (
+                            <div key={job.id} className="transaction-item">
                                 <div className="icon-wrapper icon-wrapper--ok"><CheckCircle /></div>
                                 <div className="transaction-details">
-                                    <strong>Service for {t.customer}</strong>
-                                    <span>{t.date}{t.tip ? `, with a PKR ${t.tip.toLocaleString()} tip` : ''}</span>
+                                    <strong>{t('Service for {name}', { name: job.customer })}</strong>
+                                    <span>{job.date}{job.tip ? `${t(',')} ${t('with a {price} tip', { price: `PKR ${job.tip.toLocaleString()}` })}` : ''}</span>
                                 </div>
-                                <strong className="transaction-amount">+ PKR {t.amount.toLocaleString()}</strong>
+                                <strong className="transaction-amount">+ PKR {job.amount.toLocaleString()}</strong>
                             </div>
                         ))
                     )}

@@ -6,11 +6,13 @@ import { Link } from 'react-router-dom';
 import { Smartphone, CheckCircle2 } from 'lucide-react';
 import useAuth from '../../hooks/useAuth';
 import { phoneService } from '../../services/phoneService';
+import { useT } from '../../i18n';
 import Button from '../UI/Button';
 import './PhoneVerify.scss';
 
-const PhoneVerify = ({ title = 'Confirm your phone number', reason, onVerified, compact = false }) => {
+const PhoneVerify = ({ title, reason, onVerified, compact = false }) => {
   const { user, updateUser } = useAuth();
+  const t = useT();
   const [sent, setSent] = useState(null); // { sentTo, devCode }
   const [code, setCode] = useState('');
   const [error, setError] = useState('');
@@ -20,15 +22,15 @@ const PhoneVerify = ({ title = 'Confirm your phone number', reason, onVerified, 
 
   useEffect(() => {
     if (wait <= 0) return undefined;
-    const t = setTimeout(() => setWait((w) => w - 1), 1000);
-    return () => clearTimeout(t);
+    const timer = setTimeout(() => setWait((w) => w - 1), 1000);
+    return () => clearTimeout(timer);
   }, [wait]);
 
   if (user?.phoneVerified) {
     return compact ? null : (
       <div className="phone-verify is-done" role="status">
         <CheckCircle2 size={20} />
-        <p>Your phone number {user.phone} is confirmed.</p>
+        <p>{t('Your phone number {phone} is confirmed.', { phone: user.phone })}</p>
       </div>
     );
   }
@@ -83,21 +85,21 @@ const PhoneVerify = ({ title = 'Confirm your phone number', reason, onVerified, 
       <div className="phone-verify__head">
         <span className="phone-verify__icon"><Smartphone size={20} /></span>
         <div>
-          <h3 id="phone-verify-title">{title}</h3>
-          <p>{reason || 'We’ll text a 6-digit code to'} <strong>{user?.phone}</strong>{reason ? '' : '.'}</p>
+          <h3 id="phone-verify-title">{title || t('Confirm your phone number')}</h3>
+          <p>{reason || t('We’ll text a 6-digit code to')} <strong>{user?.phone}</strong>{reason ? '' : '.'}</p>
         </div>
       </div>
 
       {!sent ? (
         <div className="phone-verify__row">
           <Button type="button" variant="primary" onClick={send} disabled={busy || wait > 0}>
-            {busy ? 'Sending…' : wait > 0 ? `Try again in ${wait}s` : 'Text me a code'}
+            {busy ? t('Sending…') : wait > 0 ? t('Try again in {n}s', { n: wait }) : t('Text me a code')}
           </Button>
-          <Link to="/settings" className="phone-verify__link">Wrong number? Change it</Link>
+          <Link to="/settings" className="phone-verify__link">{t('Wrong number? Change it')}</Link>
         </div>
       ) : (
         <form className="phone-verify__form" onSubmit={(e) => { e.preventDefault(); verify(); }}>
-          <label htmlFor="phone-code">Code sent to {sent.sentTo}</label>
+          <label htmlFor="phone-code">{t('Code sent to {phone}', { phone: sent.sentTo })}</label>
           <div className="phone-verify__row">
             <input
               id="phone-code"
@@ -113,10 +115,10 @@ const PhoneVerify = ({ title = 'Confirm your phone number', reason, onVerified, 
               aria-invalid={!!error}
               aria-describedby={error ? 'phone-code-error' : undefined}
             />
-            <Button type="submit" variant="primary" disabled={busy || code.length !== 6}>{busy ? 'Checking…' : 'Confirm'}</Button>
+            <Button type="submit" variant="primary" disabled={busy || code.length !== 6}>{busy ? t('Checking…') : t('Confirm')}</Button>
           </div>
           <button type="button" className="phone-verify__resend" onClick={send} disabled={busy || wait > 0}>
-            {wait > 0 ? `Send a new code in ${wait}s` : 'Send a new code'}
+            {wait > 0 ? t('Send a new code in {n}s', { n: wait }) : t('Send a new code')}
           </button>
           {sent.devCode && (
             <p className="phone-verify__dev">Development server: texts aren’t sent, so your code is <strong>{sent.devCode}</strong>.</p>
@@ -124,7 +126,7 @@ const PhoneVerify = ({ title = 'Confirm your phone number', reason, onVerified, 
         </form>
       )}
 
-      {error && <p id="phone-code-error" className="phone-verify__error" role="alert">{error}</p>}
+      {error && <p id="phone-code-error" className="phone-verify__error" role="alert">{t(error)}</p>}
     </section>
   );
 };

@@ -30,22 +30,26 @@ const formatCnic = (v) => {
   return [d.slice(0, 5), d.slice(5, 12), d.slice(12)].filter(Boolean).join('-');
 };
 
-const SignedOut = () => (
+const SignedOut = () => {
+  const t = useT();
+  return (
   <section className="apply__card">
-    <h2>What you’ll need</h2>
+    <h2>{t('What you’ll need')}</h2>
     <ul className="apply__needs">
       {NEEDS.map(([Icon, title, text]) => (
-        <li key={title}><Icon size={22} aria-hidden="true" /><div><strong>{title}</strong><span>{text}</span></div></li>
+        <li key={title}><Icon size={22} aria-hidden="true" /><div><strong>{t(title)}</strong><span>{t(text)}</span></div></li>
       ))}
     </ul>
     <div className="apply__actions">
-      <Link to="/auth?as=mechanic" className="info-cta">Create an account</Link>
-      <Link to="/auth?redirect=/become-a-mechanic">I already have an account</Link>
+      <Link to="/auth?as=mechanic" className="info-cta">{t('Create an account')}</Link>
+      <Link to="/auth?redirect=/become-a-mechanic">{t('I already have an account')}</Link>
     </div>
   </section>
-);
+  );
+};
 
 const DetailsForm = ({ details, onSaved }) => {
+  const t = useT();
   const { showToast } = useToast();
   const [form, setForm] = useState(() => ({ ...BLANK, ...(details || {}), cnicNumber: formatCnic(details?.cnicNumber || '') }));
   const [busy, setBusy] = useState(false);
@@ -67,20 +71,20 @@ const DetailsForm = ({ details, onSaved }) => {
 
   return (
     <form className="apply__card" onSubmit={save}>
-      <h2>1. Your details</h2>
+      <h2>{t('1. Your details')}</h2>
       <div className="apply__fields">
-        <InputField label="CNIC number" name="cnicNumber" inputMode="numeric" autoComplete="off" placeholder="61101-1234567-1" value={form.cnicNumber} onChange={set('cnicNumber')} required />
-        <InputField label="Licence number" name="licenseNumber" autoComplete="off" maxLength={20} value={form.licenseNumber} onChange={set('licenseNumber')} required />
-        <InputField label="Years of experience" name="experience" type="number" min={0} max={50} value={form.experience} onChange={set('experience')} required />
-        <InputField label="Lowest price for a visit (PKR)" name="minPrice" type="number" min={100} max={100000} value={form.minPrice} onChange={set('minPrice')} required />
+        <InputField label={t('CNIC number')} name="cnicNumber" inputMode="numeric" autoComplete="off" placeholder="61101-1234567-1" value={form.cnicNumber} onChange={set('cnicNumber')} required />
+        <InputField label={t('Licence number')} name="licenseNumber" autoComplete="off" maxLength={20} value={form.licenseNumber} onChange={set('licenseNumber')} required />
+        <InputField label={t('Years of experience')} name="experience" type="number" min={0} max={50} value={form.experience} onChange={set('experience')} required />
+        <InputField label={t('Lowest price for a visit (PKR)')} name="minPrice" type="number" min={100} max={100000} value={form.minPrice} onChange={set('minPrice')} required />
       </div>
-      <SpecialtyPicker legend="What do you repair?" value={form.specialties} onChange={(specialties) => setForm((f) => ({ ...f, specialties }))} />
+      <SpecialtyPicker legend={t('What do you repair?')} value={form.specialties} onChange={(specialties) => setForm((f) => ({ ...f, specialties }))} />
       <div className="apply__work">
-        <label htmlFor="workSummary">Describe a repair you’ve done</label>
-        <textarea id="workSummary" name="workSummary" rows={4} minLength={20} maxLength={500} required value={form.workSummary} onChange={set('workSummary')} placeholder="For example: replaced the brake pads and discs on a 2015 Corolla, then road tested it." />
-        <span>{form.workSummary.trim().length < 20 ? 'At least 20 characters' : `${form.workSummary.length} of 500`}</span>
+        <label htmlFor="workSummary">{t('Describe a repair you’ve done')}</label>
+        <textarea id="workSummary" name="workSummary" rows={4} minLength={20} maxLength={500} required value={form.workSummary} onChange={set('workSummary')} placeholder={t('For example: replaced the brake pads and discs on a 2015 Corolla, then road tested it.')} />
+        <span>{form.workSummary.trim().length < 20 ? t('At least 20 characters') : t('{n} of 500', { n: form.workSummary.length })}</span>
       </div>
-      <Button type="submit" variant={details ? 'secondary' : 'primary'} disabled={busy}>{busy ? 'Saving…' : 'Save details'}</Button>
+      <Button type="submit" variant={details ? 'secondary' : 'primary'} disabled={busy}>{busy ? t('Saving…') : t('Save details')}</Button>
     </form>
   );
 };
@@ -139,57 +143,57 @@ const BecomeMechanicPage = () => {
     <div className="apply">
       <header className="page-head">
         <h1>{t('Become a mechanic')}</h1>
-        <p>We check every mechanic’s CNIC, licence and work before they can see requests or send offers.</p>
+        <p>{t('We check every mechanic’s CNIC, licence and work before they can see requests or send offers.')}</p>
       </header>
 
       {!isAuthenticated && <SignedOut />}
-      {isAuthenticated && !isCustomer && <section className="apply__card"><p>You’re signed in as an admin. Mechanics apply from their own account.</p></section>}
+      {isAuthenticated && !isCustomer && <section className="apply__card"><p>{t('You’re signed in as an admin. Mechanics apply from their own account.')}</p></section>}
       {needsPhone && (
         <section className="apply__card">
-          <h2>Confirm your phone first</h2>
-          <p>We’ll text you a code, then you can fill in your application.</p>
-          <Link to="/verify-phone?next=/become-a-mechanic" className="info-cta">Confirm my phone</Link>
+          <h2>{t('Confirm your phone first')}</h2>
+          <p>{t('We’ll text you a code, then you can fill in your application.')}</p>
+          <Link to="/verify-phone?next=/become-a-mechanic" className="info-cta">{t('Confirm my phone')}</Link>
         </section>
       )}
-      {isCustomer && error && <section className="apply__card" role="alert"><p>{error}</p><Button variant="secondary" onClick={load}>Try again</Button></section>}
-      {isCustomer && !needsPhone && !app && !error && <p role="status"><Loader2 className="spin" size={18} /> Loading your application…</p>}
+      {isCustomer && error && <section className="apply__card" role="alert"><p>{t(error)}</p><Button variant="secondary" onClick={load}>{t('Try again')}</Button></section>}
+      {isCustomer && !needsPhone && !app && !error && <p role="status"><Loader2 className="spin" size={18} /> {t('Loading your application…')}</p>}
 
       {!needsPhone && app?.status === 'rejected' && (
         <section className="apply__status is-bad" role="status">
           <CircleX size={28} aria-hidden="true" />
-          <div><h2>Your application needs changes</h2><p>{app.reason || 'Check your details and documents.'} Correct it below and send it again.</p></div>
+          <div><h2>{t('Your application needs changes')}</h2><p>{app.reason || t('Check your details and documents.')} {t('Correct it below and send it again.')}</p></div>
         </section>
       )}
       {waiting && (
         <section className={`apply__status ${docProblem ? 'is-bad' : ''}`} role="status">
           <Clock3 size={28} aria-hidden="true" />
           <div>
-            <h2>{docProblem ? 'We need a new copy of a document' : 'We’re checking your application'}</h2>
-            <p>{docProblem ? 'Upload it again below. You don’t need to send the application again.' : 'We’ll let you know when it’s decided. Until then you can keep using MechaSpare as a customer.'}</p>
+            <h2>{docProblem ? t('We need a new copy of a document') : t('We’re checking your application')}</h2>
+            <p>{docProblem ? t('Upload it again below. You don’t need to send the application again.') : t('We’ll let you know when it’s decided. Until then you can keep using MechaSpare as a customer.')}</p>
           </div>
         </section>
       )}
       {app?.status === 'approved' && (
         <section className="apply__status is-ok" role="status">
           <BadgeCheck size={28} aria-hidden="true" />
-          <div><h2>You’re approved</h2><p>Your account is now a mechanic account.</p><Button variant="primary" onClick={openPortal}>Open the mechanic portal</Button></div>
+          <div><h2>{t('You’re approved')}</h2><p>{t('Your account is now a mechanic account.')}</p><Button variant="primary" onClick={openPortal}>{t('Open the mechanic portal')}</Button></div>
         </section>
       )}
 
       {!needsPhone && editing && <DetailsForm details={app.details?.cnicNumber ? app.details : null} onSaved={setApp} />}
       {!needsPhone && ((editing && saved) || waiting) && (
         <section className="apply__card">
-          {editing && <h2>2. Your documents and work demo</h2>}
+          {editing && <h2>{t('2. Your documents and work demo')}</h2>}
           <IdDocuments onChange={onDocuments} />
         </section>
       )}
-      {!needsPhone && editing && !saved && <p className="apply__next">Save your details to add your documents and work demo.</p>}
+      {!needsPhone && editing && !saved && <p className="apply__next">{t('Save your details to add your documents and work demo.')}</p>}
       {!needsPhone && editing && saved && (
         <section className="apply__card">
-          <h2>3. Send your application</h2>
-          <p>Once you’re approved, this account becomes a mechanic account. To book help or buy parts for yourself after that, use a separate customer account.</p>
-          <Button variant="primary" onClick={submit} disabled={sending || !docsReady}>{sending ? 'Sending…' : 'Send application'}</Button>
-          {!docsReady && <p className="apply__next">Upload your CNIC (front and back), licence and work demo to send it.</p>}
+          <h2>{t('3. Send your application')}</h2>
+          <p>{t('Once you’re approved, this account becomes a mechanic account. To book help or buy parts for yourself after that, use a separate customer account.')}</p>
+          <Button variant="primary" onClick={submit} disabled={sending || !docsReady}>{sending ? t('Sending…') : t('Send application')}</Button>
+          {!docsReady && <p className="apply__next">{t('Upload your CNIC (front and back), licence and work demo to send it.')}</p>}
         </section>
       )}
     </div>

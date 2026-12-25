@@ -3,7 +3,7 @@
 // during the job, the repair guarantee and the pause after late cancellations.
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Check, KeyRound, Loader2, PauseCircle, ReceiptText, ShieldCheck, X } from 'lucide-react';
+import { Check, KeyRound, Loader2, PauseCircle, ReceiptText, ShieldCheck, UserX, X } from 'lucide-react';
 import PhotoPicker from './PhotoPicker';
 import { bookingService, pkr } from '../../services/bookingService';
 import { resolveAssetUrl } from '../../services/sparePartsService';
@@ -203,6 +203,31 @@ export const Guarantee = ({ job, name, onDone }) => {
   );
 };
 
+/** Mechanic: waited at the car and nobody is there. */
+export const NobodyHere = ({ job, name, onDone }) => {
+  const t = useT();
+  const { showToast } = useToast();
+  const [open, setOpen] = useState(false);
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false);
+  const send = async (e) => {
+    e.preventDefault();
+    setBusy(true);
+    try { const { message } = await bookingService.reportFake(job._id, note.trim()); showToast(message, 'success'); await onDone(); } catch (err) { showToast(err.message, 'error'); setBusy(false); }
+  };
+  if (!open) return <button type="button" className="rule__link" onClick={() => setOpen(true)}>{t('Nobody is at the car')}</button>;
+  return (
+    <section className="rule rule--stack">
+      <h2><UserX size={19} aria-hidden="true" /> {t('Nobody is at the car')}</h2>
+      <p>{t('Call or message {name} first, and wait 5 minutes at the pin. Reporting cancels the job without counting against you, and our team checks it.', { name })}</p>
+      <form onSubmit={send} className="rule__form">
+        <label><span>{t('What happened? (optional)')}</span><input value={note} maxLength={300} onChange={(e) => setNote(e.target.value)} /></label>
+        <div className="rule__actions"><button type="submit" className="rule__yes" disabled={busy}>{t('Report and cancel the job')}</button><button type="button" className="rule__no" onClick={() => setOpen(false)}>{t('Close')}</button></div>
+      </form>
+    </section>
+  );
+};
+
 /** Mechanic: free repairs waiting for them. */
 export const FreeRepairs = ({ busyWithJob }) => {
   const navigate = useNavigate();
@@ -248,14 +273,15 @@ export const FreeRepairs = ({ busyWithJob }) => {
 export const PauseNotice = ({ mechanic = false, onPause }) => {
   const t = useT();
   const [until, setUntil] = useState(null);
-  useEffect(() => { bookingService.pause().then((d) => { setUntil(d.until); if (onPause) onPause(d.until); }).catch(() => {}); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const [reason, setReason] = useState('');
+  useEffect(() => { bookingService.pause().then((d) => { setUntil(d.until); setReason(d.reason); if (onPause) onPause(d.until); }).catch(() => {}); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   if (!until) return null;
   return (
     <section className="rule is-paused" role="status">
       <PauseCircle size={20} aria-hidden="true" />
       <div>
         <h2>{mechanic ? t('You can’t take jobs until {time}', { time: dayTime(until) }) : t('You can’t book until {time}', { time: dayTime(until) })}</h2>
-        <p>{t('This follows several late cancellations.')} <Link to={mechanic ? '/mechanic/support' : '/support'}>{t('Contact us if it’s a mistake')}</Link></p>
+        <p>{reason === 'fake' ? t('Mechanics reported that nobody was at the car.') : t('This follows several late cancellations.')} <Link to={mechanic ? '/mechanic/support' : '/support'}>{t('Contact us if it’s a mistake')}</Link></p>
       </div>
     </section>
   );

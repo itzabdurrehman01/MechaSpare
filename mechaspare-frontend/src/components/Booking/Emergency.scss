@@ -1,0 +1,28 @@
+// The emergency button and what it opens.
+.sos-open {
+  display: inline-flex; align-items: center; gap: 0.35rem; min-height: 44px; padding: 0 1rem;
+  border: 1.5px solid #b42318; border-radius: 999px; background: #b42318; color: #fff; font: inherit; font-size: 0.92rem; font-weight: 700; cursor: pointer;
+  &:hover { background: #912018; border-color: #912018; }
+  &:focus-visible { outline: 3px solid var(--signal); outline-offset: 2px; }
+}
+.sos {
+  display: grid; gap: 0.75rem;
+  section { display: grid; gap: 0.6rem; padding-top: 0.9rem; border-top: 1px solid var(--border-light); }
+  p { margin: 0; font-size: 0.9rem; line-height: 1.5; color: var(--text-secondary); }
+  form { display: grid; gap: 0.7rem; }
+  label { display: grid; gap: 0.3rem; font-weight: 600; font-size: 0.92rem; }
+  input { width: 100%; min-height: 46px; padding: 0.5rem 0.8rem; border: 1px solid var(--border-medium); border-radius: var(--radius-md); background: var(--input-bg); color: var(--text-primary); font: inherit; }
+  button, .sos__msg {
+    display: inline-flex; align-items: center; justify-content: center; gap: 0.45rem; min-height: 48px; padding: 0 1rem; border: 1.5px solid var(--border-medium); border-radius: var(--radius-md); background: var(--bg-surface); color: var(--text-primary); font: inherit; font-weight: 700; text-decoration: none; cursor: pointer;
+    &:hover:not(:disabled) { border-color: var(--text-primary); color: var(--text-primary); text-decoration: none; }
+  }
+  .sos__link { min-height: 44px; border: 0; background: none; color: var(--primary); }
+}
+.sos__call {
+  display: flex; align-items: center; gap: 0.9rem; padding: 0.8rem 1.1rem; border-radius: var(--radius-lg); background: #b42318; color: #fff; text-decoration: none;
+  &:hover { background: #912018; color: #fff; text-decoration: none; }
+  svg { flex-shrink: 0; }
+  span { display: grid; } strong { font-size: 1.1rem; } small { font-size: 0.88rem; }
+}
+.sos .sos__sent { display: flex; gap: 0.5rem; padding: 0.8rem; border-radius: var(--radius-md); background: var(--status-success-bg); color: var(--text-primary); svg { flex-shrink: 0; } }
+.sos .sos__error { color: var(--status-danger); }

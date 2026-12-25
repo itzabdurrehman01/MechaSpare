@@ -2,7 +2,7 @@
 // Analytics, disputes, promo codes and platform settings for the admin page.
 import React, { useEffect, useState } from 'react';
 import { ResponsiveContainer, AreaChart, Area, XAxis, YAxis, Tooltip, CartesianGrid, BarChart, Bar } from 'recharts';
-import { ChevronDown, Scale, SlidersHorizontal, TicketPercent } from 'lucide-react';
+import { ChevronDown, Scale, SlidersHorizontal, TicketPercent, Siren } from 'lucide-react';
 import api from '../../services/apiService';
 import { useToast } from '../../contexts/ToastContext';
 import PricePlate from '../Cards/PricePlate';
@@ -138,7 +138,57 @@ const DisputeRow = ({ d, onDone }) => {
   );
 };
 
-// Accounts stopped for a while after several late cancellations.
+const when = (d) => new Date(d).toLocaleString('en-PK', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+const Who = ({ label, p }) => (p ? <span>{label}: <strong>{p.name}</strong>{p.phone && <> <a href={`tel:${p.phone}`}>{p.phone}</a></>}</span> : null);
+
+// Someone pressed the emergency button. Checked twice a minute while this page is open.
+const EmergencyAlerts = ({ onChange }) => {
+  const { showToast } = useToast();
+  const [list, setList] = useState([]);
+  const load = () => api.get('/safety/alerts').then((r) => setList(r.data.alerts)).catch(() => {});
+  useEffect(() => { load(); const timer = setInterval(load, 30_000); return () => clearInterval(timer); }, []);
+  const close = async (a) => {
+    if (!window.confirm(`Have you reached ${a.person?.name || 'them'}? This takes the alert off the list.`)) return;
+    try { await api.put(`/safety/alerts/${a._id}/close`, {}); showToast('Marked as handled', 'success'); } catch (e) { showToast(errMsg(e, 'Could not save this'), 'error'); }
+    load(); onChange();
+  };
+  return list.map((a) => (
+    <section key={a._id} className="adm-alert is-urgent" role="alert">
+      <h2><Siren size={20} aria-hidden="true" /> {a.person?.name || 'Someone'} pressed the emergency button</h2>
+      <Who label={a.role === 'mechanic' ? 'Mechanic' : 'Customer'} p={a.person} />
+      <Who label={a.role === 'mechanic' ? 'Customer' : 'Mechanic'} p={a.other} />
+      <span>{a.issue}, {when(a.at)}</span>
+      <span><a href={`https://www.google.com/maps?q=${a.coordinates?.join(',')}`} target="_blank" rel="noreferrer">{a.live ? 'Their position on the map' : 'The job’s place on the map'}</a>{a.address && `, ${a.address}`}</span>
+      <div className="adm-alert__actions">{a.person?.phone && <a className="adm-btn adm-btn--main" href={`tel:${a.person.phone}`}>Call {a.person.name.split(' ')[0]}</a>}<button type="button" className="adm-btn" onClick={() => close(a)}>Mark as handled</button></div>
+    </section>
+  ));
+};
+
+// Mechanics waited at the car and nobody was there.
+const FakeReports = ({ onChange }) => {
+  const { showToast } = useToast();
+  const [list, setList] = useState([]);
+  const load = () => api.get('/job-rules/fake-reports').then((r) => setList(r.data.reports)).catch(() => {});
+  useEffect(() => { load(); }, []);
+  const settle = async (r, fake) => {
+    if (fake && !window.confirm(`Stop ${r.customer?.name || 'this customer'} from booking for 30 days?`)) return;
+    try { const { data } = await api.put(`/job-rules/fake-reports/${r._id}`, { fake }); showToast(data.message, 'success'); } catch (e) { showToast(errMsg(e, 'Could not save this'), 'error'); }
+    load(); onChange();
+  };
+  return list.map((r) => (
+    <section key={r._id} className="adm-alert">
+      <h2>Possible fake request</h2>
+      <p>{r.mechanic?.name || 'The mechanic'} waited and nobody was at the car. {r.note && `They wrote: “${r.note}”`}</p>
+      <Who label="Customer" p={r.customer} />
+      <Who label="Mechanic" p={r.mechanic} />
+      <span>{r.issue}, {r.address}, {when(r.at)}</span>
+      <span>This customer has {r.customer?.finished || 0} finished {r.customer?.finished === 1 ? 'job' : 'jobs'} and was reported by {r.customer?.reports || 1} {(r.customer?.reports || 1) === 1 ? 'mechanic' : 'mechanics'}.</span>
+      <div className="adm-alert__actions"><button type="button" className="adm-btn adm-btn--main" onClick={() => settle(r, true)}>It was fake</button><button type="button" className="adm-btn" onClick={() => settle(r, false)}>Clear the customer</button></div>
+    </section>
+  ));
+};
+
+// Accounts stopped for a while after several late cancellations or fake requests.
 const PausedAccounts = () => {
   const { showToast } = useToast();
   const [list, setList] = useState([]);
@@ -151,9 +201,9 @@ const PausedAccounts = () => {
   };
   return (
     <section className="admin-tool adm-paused">
-      <h2>Paused for late cancellations</h2>
+      <h2>Paused accounts</h2>
       <ul>{list.map((u) => (
-        <li key={u._id}><span><strong>{u.name}</strong><small>{u.role === 'mechanic' ? 'Mechanic' : 'Driver'}, {u.phone}, until {new Date(u.until).toLocaleString('en-PK', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}</small></span>
+        <li key={u._id}><span><strong>{u.name}</strong><small>{u.role === 'mechanic' ? 'Mechanic' : 'Driver'}, {u.phone}, {u.reason === 'fake' ? 'reported for a fake request' : 'cancelled late several times'}, until {new Date(u.until).toLocaleString('en-PK', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}</small></span>
           <button type="button" className="adm-btn" onClick={() => end(u)}>End pause</button></li>
       ))}</ul>
     </section>
@@ -164,11 +214,14 @@ export const DisputesPanel = () => {
   const [status, setStatus] = useState('open');
   const [list, setList] = useState(null);
   const refreshCounts = useAdminStore((s) => s.refresh);
+  const [settled, setSettled] = useState(0); // a settled report can pause or free an account
   const load = () => api.get('/disputes', { params: { status } }).then((r) => setList(r.data.disputes)).catch(() => setList([]));
   useEffect(() => { setList(null); load(); }, [status]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <>
-      <PausedAccounts />
+      <EmergencyAlerts onChange={refreshCounts} />
+      <FakeReports onChange={() => { refreshCounts(); setSettled((n) => n + 1); }} />
+      <PausedAccounts key={settled} />
       <div className="adm-bar"><Tabs label="Problems" value={status} onChange={setStatus} options={[['open', 'To settle'], ['resolved', 'Resolved'], ['rejected', 'Rejected']]} /></div>
       {list === null ? <Skeleton /> : list.length === 0 ? (
         <Empty icon={Scale} title={status === 'open' ? 'No problems to settle' : 'Nothing here'}>{status === 'open' ? 'When a customer reports a bad job or order, you decide it here.' : 'Choose another tab to see more.'}</Empty>

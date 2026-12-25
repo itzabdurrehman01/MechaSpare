@@ -79,8 +79,8 @@ describe('Running on Vercel', () => {
     const quiet = { error: (m) => { throw new Error(m); } };
     const now = new Date();
     const runs = await Promise.all([runDueJobs(quiet, now), runDueJobs(quiet, now), runDueJobs(quiet, now)]);
-    expect(runs.flat().sort()).toEqual(['area-prices', 'backup-reminder', 'booking-reminders', 'car-reminders', 'guarantees', 'indexes', 'mechanic-roles', 'stock-alerts', 'unpaid-orders', 'waiting-emails']);
+    expect(runs.flat().sort()).toEqual(['area-prices', 'backup-reminder', 'booking-reminders', 'car-reminders', 'guarantees', 'indexes', 'mechanic-roles', 'stock-alerts', 'unpaid-orders', 'waiting-emails', 'wider-search']);
     expect(await runDueJobs(quiet, now)).toEqual([]);
-    expect(await runDueJobs(quiet, new Date(now.getTime() + 6 * 60_000))).toEqual(['waiting-emails', 'booking-reminders']);
+    expect(await runDueJobs(quiet, new Date(now.getTime() + 6 * 60_000))).toEqual(['waiting-emails', 'booking-reminders', 'wider-search']);
   });
 });

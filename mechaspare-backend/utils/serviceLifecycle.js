@@ -80,6 +80,14 @@ const applyStatusChange = async (service, status, { finalPrice, notes, code } = 
 };
 
 // Haversine distance in km. The app stores coordinates as [lat, lng].
+/**
+ * Database condition for "about this close, nearest first". Positions are stored
+ * [lat, lng] but the database reads them as [lng, lat], so its distances are off
+ * (always short enough once a third is added, in Pakistan). It only narrows the
+ * list: always check the result with distanceKm.
+ */
+const roughlyNear = (coordinates, km) => ({ $near: { $geometry: { type: 'Point', coordinates }, $maxDistance: km * 1333 } });
+
 const distanceKm = (a, b) => {
   if (!Array.isArray(a) || !Array.isArray(b)) return Infinity;
   const [lat1, lng1] = a;
@@ -98,5 +106,6 @@ module.exports = {
   getServiceAccess,
   findMechanicIdForUser,
   applyStatusChange,
-  distanceKm
+  distanceKm,
+  roughlyNear
 };

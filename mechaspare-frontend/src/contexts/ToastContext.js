@@ -1,6 +1,7 @@
 // src/contexts/ToastContext.js
 import React, { createContext, useState, useCallback, useContext } from 'react';
 import Toast from '../components/UI/Toast';
+import { translate } from '../i18n';
 
 const ToastContext = createContext(null);
 
@@ -9,7 +10,7 @@ export const ToastProvider = ({ children }) => {
 
     const showToast = useCallback((message, type = 'info') => {
         const id = Date.now();
-        setToasts(prev => [...prev, { id, message, type }]);
+        setToasts(prev => [...prev, { id, message: typeof message === 'string' ? translate(message) : message, type }]);
         setTimeout(() => {
             setToasts(prev => prev.filter(toast => toast.id !== id));
         }, 3000);

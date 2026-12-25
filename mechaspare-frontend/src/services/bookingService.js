@@ -34,6 +34,10 @@ export const bookingService = {
   guarantees: () => call(() => api.get('/job-rules/guarantees'), 'Could not load free repairs').then((d) => d.guarantees),
   startGuarantee: (id) => call(() => api.post(`/job-rules/guarantees/${id}/start`), 'Could not start this').then((d) => d.job),
   refuseGuarantee: (id, reason) => call(() => api.post(`/job-rules/guarantees/${id}/decline`, { reason }), 'Could not send this'),
+  reportFake: (id, note) => call(() => api.post(`/job-rules/jobs/${id}/fake`, { note }), 'Could not send the report'),
+  sendAlert: (body) => call(() => api.post('/safety/alerts', body), 'Could not reach our team. Call 1122 or 15.'),
+  emergencyContact: () => call(() => api.get('/safety/contact'), 'Could not load this').then((d) => d.contact),
+  saveEmergencyContact: (contact) => call(() => api.put('/safety/contact', contact), 'Could not save this').then((d) => d.contact),
   pause: () => call(() => api.get('/job-rules/pause'), 'Could not check your account'),
 
   // Mechanic
@@ -44,6 +48,7 @@ export const bookingService = {
   updateLocation: (lat, lng) => call(() => api.put('/mechanics/location', { lat, lng }), 'Could not update location'),
   setStatus: (jobId, status, extra = {}) => call(() => api.put(`/mechanics/jobs/${jobId}/status`, { status, ...extra }), 'Could not update the job'),
   setAvailability: (isAvailable) => call(() => api.put('/mechanics/availability', { isAvailable }), 'Could not change availability'),
+  saveHours: (hours) => call(() => api.put('/mechanics/availability', hours), 'Could not save your hours'),
   getProfile: () => call(() => api.get('/mechanics/profile'), 'Could not load profile').then((d) => d.mechanic),
 };
 

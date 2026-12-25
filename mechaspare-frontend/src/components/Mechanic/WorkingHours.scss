@@ -1,0 +1,9 @@
+.hours {
+  display: grid; gap: 0.9rem; justify-items: start;
+  p { margin: 0; color: var(--text-secondary); font-size: 0.92rem; line-height: 1.5; }
+  input[type='time'] { min-height: 46px; padding: 0.4rem 0.8rem; border: 1px solid var(--border-medium); border-radius: var(--radius-md); background: var(--input-bg); color: var(--text-primary); font: inherit; }
+  fieldset { display: flex; flex-wrap: wrap; gap: 0.45rem; margin: 0; padding: 0; border: 0; legend { padding: 0 0 0.35rem; font-weight: 600; }
+    button { min-height: 44px; padding: 0 0.85rem; border: 1.5px solid var(--border-medium); border-radius: 999px; background: var(--bg-surface); color: var(--text-primary); font: inherit; font-weight: 600; cursor: pointer; &.is-on { border-color: var(--safety); background: var(--safety); color: var(--safety-ink); } } }
+}
+.hours__switch { display: flex; align-items: center; gap: 0.6rem; min-height: 44px; font-weight: 600; cursor: pointer; input { flex-shrink: 0; width: 22px; height: 22px; accent-color: var(--signal); } }
+.hours__times { display: flex; flex-wrap: wrap; gap: 1rem; label { display: grid; gap: 0.3rem; font-weight: 600; } }

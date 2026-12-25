@@ -72,6 +72,12 @@ const lateCount = async (userId, by, mechanicId, now = Date.now()) => {
   });
 };
 
+/** Stop an account taking part in jobs until then. Never shortens a pause it already has. */
+const pause = (userId, until, reason) => User.updateOne(
+  { _id: userId, $or: [{ 'bookingPause.until': null }, { 'bookingPause.until': { $lt: until } }] },
+  { $set: { 'bookingPause.until': until, 'bookingPause.reason': reason } }
+);
+
 /** What cancelling would mean for this person, for the question before they do it. */
 const cancelPreview = async (job, by, userId, mechanicId) => {
   const { cancelLimit } = await Settings.current();
@@ -87,18 +93,60 @@ const afterLateCancel = async (userId, by, mechanicId) => {
   const what = by === 'mechanic' ? 'take jobs' : 'book a mechanic';
   if (count < limit) return `That’s ${count} late ${count === 1 ? 'cancellation' : 'cancellations'} in 30 days. After ${limit}, you can’t ${what} for a day.`;
   const until = new Date(Date.now() + (count === limit ? DAY : 7 * DAY));
-  await User.updateOne({ _id: userId }, { $set: { 'bookingPause.until': until } });
+  await pause(userId, until, 'late');
   return `You’ve cancelled late ${count} times in 30 days, so you can’t ${what} until ${pkTime(until)}.`;
 };
 
-/** When this account can be used for jobs again, or null if it isn't paused. */
-const pausedUntil = async (userId) => {
+/** { until, reason } while this account can't be used for jobs, else null. */
+const pauseOf = async (userId) => {
   const [user, { cancelLimit }] = await Promise.all([User.findById(userId).select('bookingPause').lean(), Settings.current()]);
-  const until = user?.bookingPause?.until;
-  return cancelLimit > 0 && until > new Date() ? until : null;
+  const { until, reason = 'late' } = user?.bookingPause || {};
+  return until > new Date() && (cancelLimit > 0 || reason === 'fake') ? { until, reason } : null;
+};
+const pausedUntil = async (userId) => (await pauseOf(userId))?.until || null;
+
+const pauseMessage = (until, by, reason) => (reason === 'fake'
+  ? `A mechanic reported that nobody was at the car, so you can’t book a mechanic until ${pkTime(until)}. Contact us from the Help page if this is a mistake.`
+  : `You cancelled late several times, so you can’t ${by === 'mechanic' ? 'take jobs' : 'book a mechanic'} until ${pkTime(until)}. Contact us from the Help page if this is a mistake.`);
+
+// ---- Fake requests ----
+const FAKE_FOR = 90 * DAY;
+const FAKE_WAIT = 5 * MINUTE; // at the car before it can be reported
+const FAKE_LIMIT = 2;         // different mechanics, before booking stops on its own
+
+/** Mechanics who reported this customer lately and weren't found wrong. */
+const fakeReporters = async (userId, now = Date.now()) => {
+  const user = await User.findById(userId).select('bookingPause').lean();
+  const since = new Date(Math.max(now - FAKE_FOR, +(user?.bookingPause?.forgivenAt || 0)));
+  return ServiceRequest.distinct('mechanic', { customer: userId, 'fakeReport.status': { $in: ['open', 'confirmed'] }, 'fakeReport.at': { $gt: since } });
 };
 
-const pauseMessage = (until, by) => `You cancelled late several times, so you can’t ${by === 'mechanic' ? 'take jobs' : 'book a mechanic'} until ${pkTime(until)}. Contact us from the Help page if this is a mistake.`;
+/** After a report: booking stops for a week once two different mechanics have made one. */
+const afterFakeReport = async (userId) => {
+  if ((await fakeReporters(userId)).length < FAKE_LIMIT) return false;
+  await pause(userId, new Date(Date.now() + 7 * DAY), 'fake');
+  return true;
+};
+
+/**
+ * What mechanics should know about customers before they drive out:
+ * { [id]: { finished, warning } }, where warning is 'fake', 'late' or null.
+ */
+const customerRecords = async (customers, now = Date.now()) => {
+  const ids = [...new Map(customers.filter(Boolean).map((c) => [String(c._id || c), c._id || c])).values()];
+  const [users, jobs] = await Promise.all([
+    User.find({ _id: { $in: ids } }).select('bookingPause').lean(),
+    ServiceRequest.find({ customer: { $in: ids }, $or: [{ status: 'completed' }, { 'cancellation.by': 'customer', 'cancellation.late': true }, { 'fakeReport.at': { $gt: new Date(now - FAKE_FOR) } }] })
+      .select('customer status cancellation fakeReport').lean()
+  ]);
+  return Object.fromEntries(ids.map((id) => {
+    const forgiven = +(users.find((u) => String(u._id) === String(id))?.bookingPause?.forgivenAt || 0);
+    const mine = jobs.filter((j) => String(j.customer) === String(id));
+    const fake = mine.some((j) => ['open', 'confirmed'].includes(j.fakeReport?.status) && j.fakeReport.at > forgiven && now - j.fakeReport.at < FAKE_FOR);
+    const late = mine.filter((j) => j.cancellation?.by === 'customer' && j.cancellation.late && j.cancellation.at > forgiven && now - j.cancellation.at < COUNT_FOR).length;
+    return [String(id), { finished: mine.filter((j) => j.status === 'completed').length, warning: fake ? 'fake' : late > 1 ? 'late' : null }];
+  }));
+};
 
 /** Part of a User query that leaves out paused accounts. */
 const notPaused = async () => ((await Settings.current()).cancelLimit > 0 ? { 'bookingPause.until': { $not: { $gt: new Date() } } } : {});
@@ -146,6 +194,6 @@ const approvedExtras = (job) => (job.extras || []).filter((e) => e.status === 'a
 const extrasTotal = (job) => approvedExtras(job).reduce((sum, e) => sum + e.amount, 0);
 
 module.exports = {
-  startCodeOf, checkStartCode, isLateCancel, cancelPreview, afterLateCancel, pausedUntil, pauseMessage, notPaused,
+  startCodeOf, checkStartCode, isLateCancel, cancelPreview, afterLateCancel, pause, pauseOf, pausedUntil, pauseMessage, notPaused, FAKE_WAIT, FAKE_LIMIT, fakeReporters, afterFakeReport, customerRecords,
   guaranteeUntil, toAdmin, escalateGuarantees, approvedExtras, extrasTotal
 };

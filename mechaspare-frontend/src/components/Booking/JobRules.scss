@@ -20,6 +20,7 @@
   &:focus-visible { outline: 3px solid var(--signal); outline-offset: 2px; }
 }
 .rule__yes { border-color: var(--safety); background: var(--safety); color: var(--safety-ink); &:hover:not(:disabled) { border-color: var(--safety-hover); background: var(--safety-hover); } }
+.rule__link { justify-self: center; min-height: 44px; padding: 0 0.8rem; border: 0; background: none; color: var(--text-secondary); font: inherit; font-weight: 600; text-decoration: underline; cursor: pointer; }
 .rule__form {
   display: grid; gap: 0.75rem;
   > label, .extra-photo { display: grid; gap: 0.35rem; > span { font-weight: 600; font-size: 0.92rem; } }

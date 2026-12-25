@@ -154,11 +154,11 @@
 .trip-safety {
   display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0.75rem 0 0.25rem;
   > button, > a {
-    display: inline-flex; align-items: center; gap: 0.35rem; min-height: 38px; padding: 0 0.8rem;
+    display: inline-flex; align-items: center; gap: 0.35rem; min-height: 44px; padding: 0 0.9rem;
     border: 1.5px solid var(--border-medium); border-radius: 999px; background: none;
     color: var(--text-primary); font: inherit; font-size: 0.88rem; font-weight: 700; text-decoration: none; cursor: pointer;
     &:hover { border-color: var(--text-primary); text-decoration: none; color: var(--text-primary); }
   }
-  > a { color: var(--status-danger, #c0392b); border-color: color-mix(in srgb, var(--status-danger, #c0392b) 40%, var(--border-color)); }
+  > .sos-open { border-color: #b42318; background: #b42318; color: #fff; &:hover { border-color: #912018; background: #912018; color: #fff; } }
 }
 

@@ -13,7 +13,8 @@ export const useAdminStore = create((set) => ({
     const jobs = {
       mechanics: adminService.getMechanics({ status: 'pending', limit: 1 }).then(total),
       orders: Promise.all(['pending', 'processing'].map((status) => adminService.getOrders({ status, limit: 1 }).then(total))).then(([a, b]) => a + b),
-      problems: api.get('/disputes', { params: { status: 'open' } }).then((r) => r.data.disputes.length),
+      problems: Promise.all([api.get('/disputes', { params: { status: 'open' } }), api.get('/safety/alerts'), api.get('/job-rules/fake-reports')]).then(([d, a, f]) => d.data.disputes.length + a.data.alerts.length + f.data.reports.length),
+      alerts: api.get('/safety/alerts').then((r) => r.data.alerts.length),
       support: supportService.all('open').then((t) => t.length),
       payouts: api.get('/payouts').then((r) => r.data.waiting),
       errors: api.get('/errors').then((r) => r.data.open + (r.data.emails.waiting ? 1 : 0)),

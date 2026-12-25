@@ -9,7 +9,7 @@ const { validate, asyncHandler } = require('../middleware/errorHandler');
 const Mechanic = require('../models/Mechanic');
 const User = require('../models/User');
 const ServiceRequest = require('../models/ServiceRequest');
-const { applyStatusChange, distanceKm } = require('../utils/serviceLifecycle');
+const { applyStatusChange, distanceKm, roughlyNear } = require('../utils/serviceLifecycle');
 const storage = require('../services/storage');
 const areaPrices = require('../services/areaPrices');
 const rules = require('../utils/jobRules');
@@ -109,6 +109,7 @@ router.put('/profile', mechanicProfileValidation, validate, verifyToken, authori
 // @access  Private (Mechanic only)
 router.put('/availability', [
   body('isAvailable')
+    .optional()
     .isBoolean()
     .withMessage('isAvailable must be a boolean'),
   body('workingHours.start')
@@ -119,16 +120,20 @@ router.put('/availability', [
     .optional()
     .matches(/^([0-1]?[0-9]|2[0-3]):[0-5][0-9]$/)
     .withMessage('End time must be in HH:MM format'),
+  body('useHours').optional().isBoolean({ strict: true }),
   body('workingDays')
     .optional()
-    .isArray()
-    .withMessage('Working days must be an array')
+    .isArray({ min: 1, max: 7 })
+    .withMessage('Choose at least one working day'),
+  body('workingDays.*').isIn(['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'])
 ], validate, verifyToken, authorize('mechanic'), asyncHandler(async (req, res) => {
-  const { isAvailable, workingHours, workingDays } = req.body;
+  const { isAvailable, useHours, workingHours, workingDays } = req.body;
 
   const updateData = {};
   if (typeof isAvailable === 'boolean') updateData['availability.isAvailable'] = isAvailable;
-  if (workingHours) updateData['availability.workingHours'] = workingHours;
+  if (typeof useHours === 'boolean') updateData['availability.useHours'] = useHours;
+  if (workingHours?.start) updateData['availability.workingHours.start'] = workingHours.start;
+  if (workingHours?.end) updateData['availability.workingHours.end'] = workingHours.end;
   if (workingDays) updateData['availability.workingDays'] = workingDays;
 
   const mechanic = await Mechanic.findOneAndUpdate(
@@ -197,24 +202,20 @@ router.get('/available-jobs', verifyToken, authorize('mechanic'), asyncHandler(a
       { createdAt: { $gte: new Date(Date.now() - REQUEST_TTL_MS) } },
       { isScheduled: true, scheduleDate: { $gte: new Date() } }
     ],
-    location: {
-      $near: {
-        $geometry: {
-          type: 'Point',
-          coordinates: mechanic.user.location.coordinates
-        },
-        $maxDistance: Number(maxDistance) * 1000 // meters
-      }
-    }
+    location: roughlyNear(mechanic.user.location.coordinates, Math.max(Number(maxDistance), 100))
   }).populate('customer', 'name customerRating');
 
   // Calculate distance for each job
-  const jobsWithDistance = jobs
-    .filter((job) => canTake(mechanic, job))
+  const here = mechanic.user.location.coordinates;
+  // Further than they chose only if nobody closer answered.
+  const shown = jobs.filter((job) => canTake(mechanic, job) && distanceKm(here, job.location.coordinates) <= Math.max(Number(maxDistance), job.searchKm || 0));
+  const records = await rules.customerRecords(shown.map((job) => job.customer));
+  const jobsWithDistance = shown
     .map((job) => {
       const myBid = job.bids.find((b) => String(b.mechanic) === String(mechanic._id));
       return {
-        ...jobSummary(job, mechanic.user.location.coordinates),
+        ...jobSummary(job, here, records[String(job.customer?._id)]),
+        farAway: distanceKm(here, job.location.coordinates) > Number(maxDistance),
         vehicleType: job.vehicle.make,
         customerName: job.customer?.name,
         customerRating: job.customer?.customerRating?.count ? { average: Math.round(job.customer.customerRating.average * 10) / 10, count: job.customer.customerRating.count } : null,
@@ -805,10 +806,8 @@ router.get('/demand', verifyToken, authorize('mechanic'), asyncHandler(async (re
   const center = mechanic?.user?.location?.coordinates;
   if (!Array.isArray(center)) return res.status(404).json({ message: 'Set your location first' });
   const since = new Date(Date.now() - days * 86400_000);
-  const jobs = await ServiceRequest.find({
-    createdAt: { $gte: since },
-    location: { $geoWithin: { $centerSphere: [center, 40 / 6378.1] } } // 40 km
-  }).select('location.coordinates createdAt').lean();
+  const jobs = (await ServiceRequest.find({ createdAt: { $gte: since }, location: roughlyNear(center, 40) }).select('location.coordinates createdAt').lean())
+    .filter((j) => distanceKm(j.location.coordinates, center) <= 40);
 
   // ~1 km cells; only counts, never individual addresses.
   const cells = new Map();

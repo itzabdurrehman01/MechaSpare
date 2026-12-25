@@ -262,6 +262,7 @@ if (!serverless.enabled()) {
   require('./utils/staleOrders').scheduleStaleOrderCleanup(logger);
   require('./utils/scheduledJobs').scheduleReminders(logger);
   require('./utils/scheduledJobs').scheduleGuarantees(logger);
+  require('./utils/scheduledJobs').scheduleWiderSearch(io, logger);
   require('./utils/carReminders').scheduleCarReminders(logger);
   require('./utils/stockAlerts').scheduleStockAlerts(logger);
   require('./services/mailer').scheduleRetries(logger);
@@ -304,6 +305,7 @@ app.use('/api/share', shareRoutes);
 app.use('/api/mechanic-docs', mechanicDocRoutes);
 app.use('/api/promos', promoRoutes);
 app.use('/api/job-rules', require('./routes/jobRules'));
+app.use('/api/safety', require('./routes/safety'));
 app.use('/api/area-prices', require('./routes/areaPrices'));
 // Prices the website shows before checkout (delivery fee etc.).
 app.get('/api/settings/public', async (req, res, next) => {

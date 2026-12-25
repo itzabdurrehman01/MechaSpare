@@ -4,7 +4,7 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import { Navigate, useParams, Link } from 'react-router-dom';
-import { MessageCircle, Star, MapPin, Car, Loader2, CheckCircle2, Wrench, Heart, CalendarClock, Share2, Siren, Flag } from 'lucide-react';
+import { MessageCircle, Star, MapPin, Car, Loader2, CheckCircle2, Wrench, Heart, CalendarClock, Share2, Flag } from 'lucide-react';
 import api from '../services/apiService';
 import { customerService } from '../services/customerService';
 import ReportProblem from '../components/UI/ReportProblem';
@@ -12,6 +12,7 @@ import ReceiptButton from '../components/UI/ReceiptButton';
 import MechanicProfileModal from '../components/Mechanic/MechanicProfileModal';
 import JobPhotos from '../components/Booking/JobPhotos';
 import JobCall from '../components/Booking/JobCall';
+import Emergency from '../components/Booking/Emergency';
 import { ExtraCosts, Guarantee, StartCode, cancelQuestion } from '../components/Booking/JobRules';
 import { useT } from '../i18n';
 import { resolveAssetUrl } from '../services/sparePartsService';
@@ -123,6 +124,7 @@ const TrackingPage = () => {
       case 'arrived': return 'Meet them at your car.';
       case 'in_progress': return 'They’ll mark the job done when it’s fixed.';
       case 'completed': return free ? t('This repair was free.') : isPaid ? (isRated ? 'Thanks for rating your mechanic.' : 'How did it go?') : `Pay ${pkr(price)} to finish.`;
+      case 'cancelled': return ['open', 'confirmed'].includes(job.fakeReport?.status) ? t('{name} waited at the pin but couldn’t find you. If you were there, contact us from the Help page.', { name: firstName }) : '';
       default: return '';
     }
   })();
@@ -270,8 +272,7 @@ const TrackingPage = () => {
           {!['completed', 'cancelled'].includes(status) && user?.role === 'customer' && (
             <div className="trip-safety">
               <button type="button" onClick={shareTrip}><Share2 size={16} /> {t('Share trip')}</button>
-              <a href="tel:1122"><Siren size={16} /> Rescue 1122</a>
-              <a href="tel:15">Police 15</a>
+              {status !== 'pending' && <Emergency job={job} customer />}
             </div>
           )}
 

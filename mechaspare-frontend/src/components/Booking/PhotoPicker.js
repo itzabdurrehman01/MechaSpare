@@ -56,7 +56,7 @@ const PhotoPicker = ({ value = [], onChange, kind = 'request-photo', alt = 'Prob
       {value.map((url) => (
         <div className="photos__item" key={url}>
           <img src={resolveAssetUrl(url)} alt={t(alt)} />
-          {canRemove && <button type="button" onClick={() => onChange(value.filter((u) => u !== url))} aria-label="Remove photo"><X size={14} /></button>}
+          {canRemove && <button type="button" onClick={() => onChange(value.filter((u) => u !== url))} aria-label={t('Remove photo')}><X size={14} /></button>}
         </div>
       ))}
       {value.length < MAX && (

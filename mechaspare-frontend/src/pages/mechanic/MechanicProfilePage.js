@@ -5,12 +5,15 @@ import { CheckCircle, AlertCircle } from 'lucide-react';
 import { mechanicService } from '../../services/mechanicService';
 import { useToast } from '../../contexts/ToastContext';
 import LoadingSpinner from '../../components/UI/LoadingSpinner';
+import WorkingHours from '../../components/Mechanic/WorkingHours';
+import { useT } from '../../i18n';
 import SpecialtyPicker from '../../components/Mechanic/SpecialtyPicker';
 import PortfolioManager from '../../components/Mechanic/PortfolioManager';
 import './MechanicFormPages.scss';
 
 const MechanicProfilePage = () => {
     const { showToast } = useToast();
+    const t = useT();
     const [loading, setLoading] = useState(true);
     const [updating, setUpdating] = useState(false);
     const [profile, setProfile] = useState({
@@ -21,7 +24,8 @@ const MechanicProfilePage = () => {
         experience: 0,
         hourlyRate: 0,
         minPrice: 0,
-        verificationStatus: 'pending'
+        verificationStatus: 'pending',
+        availability: null
     });
 
     useEffect(() => {
@@ -37,7 +41,8 @@ const MechanicProfilePage = () => {
                     experience: data.experience || 0,
                     hourlyRate: data.hourlyRate || 0,
                     minPrice: data.minPrice || 0,
-                    verificationStatus: data.verificationStatus || 'pending'
+                    verificationStatus: data.verificationStatus || 'pending',
+                    availability: data.availability
                 });
             } catch (error) {
                 console.error("Error fetching profile:", error);
@@ -78,68 +83,73 @@ const MechanicProfilePage = () => {
         <div className="mechanic-form-page">
             <div className="form-grid">
                 <div className="widget">
-                    <h3>Public Profile Information</h3>
+                    <h3>{t('Public Profile Information')}</h3>
                     <form onSubmit={handleSubmit}>
                         <InputField 
-                            label="Your Name" 
+                            label={t('Your Name')} 
                             value={profile.name}
                             disabled
                         />
                         <InputField 
-                            label="License Number" 
+                            label={t('License Number')} 
                             value={profile.licenseNumber}
-                            helperText="Checked by our team. Contact support to change it."
+                            helperText={t('Checked by our team. Contact support to change it.')}
                             disabled
                         />
-                        <SpecialtyPicker legend="What do you do?" value={profile.specialties} onChange={(specialties) => setProfile({...profile, specialties})} />
+                        <SpecialtyPicker legend={t('What do you do?')} value={profile.specialties} onChange={(specialties) => setProfile({...profile, specialties})} />
                         <InputField 
-                            label="Experience (Years)" 
+                            label={t('Experience (Years)')} 
                             type="number"
                             value={profile.experience}
                             onChange={(e) => setProfile({...profile, experience: e.target.value})}
                         />
                          <InputField 
-                            label="Hourly Rate (PKR)" 
+                            label={t('Hourly Rate (PKR)')} 
                             type="number"
                             value={profile.hourlyRate}
                             onChange={(e) => setProfile({...profile, hourlyRate: e.target.value})}
                         />
                         <InputField 
-                            label="Minimum Visit Price (PKR)" 
+                            label={t('Minimum Visit Price (PKR)')} 
                             type="number"
                             value={profile.minPrice}
                             onChange={(e) => setProfile({...profile, minPrice: e.target.value})}
                         />
                         <div style={{ marginTop: '20px' }}>
                             <Button type="submit" variant="primary" isLoading={updating}>
-                                Update Profile
+                                {t('Update Profile')}
                             </Button>
                         </div>
                     </form>
                 </div>
                 
                 <div className="widget">
-                    <h3>Photos of your work</h3>
+                    <h3>{t('Working hours')}</h3>
+                    <WorkingHours initial={profile.availability} />
+                </div>
+
+                <div className="widget">
+                    <h3>{t('Photos of your work')}</h3>
                     <PortfolioManager initial={profile.portfolio} />
                 </div>
 
                 <div className="widget">
-                    <h3>Account Status</h3>
+                    <h3>{t('Account Status')}</h3>
                     <div className="status-indicator">
                         {profile.verificationStatus === 'approved' ? (
                             <div style={{ display: 'flex', alignItems: 'center', color: 'green', gap: '10px' }}>
                                 <CheckCircle size={24} />
                                 <div>
-                                    <strong>Verified Mechanic</strong>
-                                    <p>Your profile is verified. You can accept jobs.</p>
+                                    <strong>{t('Verified Mechanic')}</strong>
+                                    <p>{t('Your profile is verified. You can accept jobs.')}</p>
                                 </div>
                             </div>
                         ) : (
                             <div style={{ display: 'flex', alignItems: 'center', color: 'orange', gap: '10px' }}>
                                 <AlertCircle size={24} />
                                 <div>
-                                    <strong>Verification Pending</strong>
-                                    <p>Your documents are under review.</p>
+                                    <strong>{t('Verification Pending')}</strong>
+                                    <p>{t('Your documents are under review.')}</p>
                                 </div>
                             </div>
                         )}

@@ -139,26 +139,22 @@ router.get('/nearby-mechanics', [
 
   const Mechanic = require('../models/Mechanic');
   const User = require('../models/User');
+  const { distanceKm, roughlyNear } = require('../utils/serviceLifecycle');
 
   // Locations live on the User document (2dsphere index), not on Mechanic.
   const nearbyUsers = await User.find({
     role: 'mechanic',
-    location: {
-      $near: {
-        $geometry: { type: 'Point', coordinates },
-        $maxDistance: maxDistance * 1000 // km -> m
-      }
-    }
-  }).select('_id');
+    location: roughlyNear(coordinates, maxDistance)
+  }).select('location');
 
   const mechanics = await Mechanic.find({
-    user: { $in: nearbyUsers.map(u => u._id) },
+    user: { $in: nearbyUsers.filter((u) => distanceKm(u.location.coordinates, coordinates) <= maxDistance).map((u) => u._id) },
     'availability.isAvailable': true,
     verificationStatus: 'approved',
     isActive: true
   }).populate('user', 'name avatar location');
 
-  const nearbyMechanics = mechanics.map(mechanic => {
+  const nearbyMechanics = mechanics.filter((m) => require('../utils/jobDispatch').worksAt(m)).map(mechanic => {
     const distance = mechanic.user.location ?
       calculateDistance(coordinates, mechanic.user.location.coordinates) :
       Infinity;

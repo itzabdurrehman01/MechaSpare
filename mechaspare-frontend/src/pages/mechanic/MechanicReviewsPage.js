@@ -3,6 +3,7 @@ import React, { useState, useEffect } from 'react';
 import StarRating from '../../components/UI/StarRating';
 import { mechanicService } from '../../services/mechanicService';
 import LoadingSpinner from '../../components/UI/LoadingSpinner';
+import { useT } from '../../i18n';
 import { useToast } from '../../contexts/ToastContext';
 import './MechanicFormPages.scss';
 
@@ -11,6 +12,7 @@ const MechanicReviewsPage = () => {
     const [stats, setStats] = useState({ totalReviews: 0, averageRating: 0 });
     const [loading, setLoading] = useState(true);
     const { showToast } = useToast();
+    const t = useT();
 
     useEffect(() => {
         const fetchReviews = async () => {
@@ -35,19 +37,19 @@ const MechanicReviewsPage = () => {
         <div className="mechanic-form-page">
             <div className="dashboard-stats">
                 <div className="stat-card">
-                    <h4>Your rating</h4>
+                    <h4>{t('Your rating')}</h4>
                     <p>{stats.averageRating} ★</p>
                 </div>
                 <div className="stat-card">
-                    <h4>Reviews</h4>
+                    <h4>{t('Reviews')}</h4>
                     <p>{stats.totalReviews}</p>
                 </div>
             </div>
             <div className="widget">
-                <h3>What customers said</h3>
+                <h3>{t('What customers said')}</h3>
                 <div className="review-list">
                     {reviews.length === 0 ? (
-                        <p className="no-data">No reviews yet. Customers can rate you after each job.</p>
+                        <p className="no-data">{t('No reviews yet. Customers can rate you after each job.')}</p>
                     ) : (
                         reviews.map((review) => (
                             <div className="review-item" key={review._id}>

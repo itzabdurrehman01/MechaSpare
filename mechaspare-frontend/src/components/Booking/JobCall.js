@@ -9,6 +9,7 @@ import { createPortal } from 'react-dom';
 import { Phone, PhoneOff, Mic, MicOff, MessageCircle, X } from 'lucide-react';
 import api from '../../services/apiService';
 import { emit, getSocket, joinServiceRoom } from '../../services/realtime';
+import { translate, useT } from '../../i18n';
 import './JobCall.scss';
 
 const RING_TIMEOUT_MS = 45_000;
@@ -99,7 +100,7 @@ const JobCall = ({ serviceId, otherName = 'them', className = '', iconOnly = fal
       const offer = await peer.createOffer();
       await peer.setLocalDescription(offer);
       emit('call:offer', { serviceId, sdp: peer.localDescription.toJSON() });
-      ringTimer.current = setTimeout(() => hangUp('timeout', `${otherName} didn’t answer`, true), RING_TIMEOUT_MS);
+      ringTimer.current = setTimeout(() => hangUp('timeout', translate('{name} didn’t answer', { name: otherName }), true), RING_TIMEOUT_MS);
     } catch (e) {
       cleanup(e?.name === 'NotAllowedError' ? 'Allow the microphone to make calls.' : 'Couldn’t start the call.');
     }
@@ -161,7 +162,7 @@ const JobCall = ({ serviceId, otherName = 'them', className = '', iconOnly = fal
     };
     const onEnded = (d) => {
       if (!mine(d)) return;
-      const msg = { declined: `${otherName} declined`, busy: `${otherName} is on another call`, timeout: 'Missed call', failed: 'The call dropped' }[d.reason] || 'Call ended';
+      const msg = { declined: translate('{name} declined', { name: otherName }), busy: translate('{name} is on another call', { name: otherName }), timeout: 'Missed call', failed: 'The call dropped' }[d.reason] || 'Call ended';
       cleanup(msg, d.reason === 'failed' || d.reason === 'busy');
     };
     socket.on('call:incoming', onIncoming);
@@ -180,41 +181,42 @@ const JobCall = ({ serviceId, otherName = 'them', className = '', iconOnly = fal
   // Hang up if the page closes mid-call.
   useEffect(() => () => { if (stateRef.current !== 'idle') { emit('call:end', { serviceId, reason: 'hangup' }); } cleanup(); }, [serviceId, cleanup]);
 
+  const t = useT();
   const supported = typeof window !== 'undefined' && !!(window.RTCPeerConnection && navigator.mediaDevices?.getUserMedia);
   if (!supported) return null;
 
   const overlay = state !== 'idle' && (
-    <div className="job-call" role="dialog" aria-live="assertive" aria-label={`Call with ${otherName}`}>
+    <div className="job-call" role="dialog" aria-live="assertive" aria-label={t('Call with {name}', { name: otherName })}>
       <div className="job-call__card">
         <span className={`job-call__avatar ${state === 'calling' || state === 'ringing' ? 'is-ringing' : ''}`}><Phone size={28} /></span>
         <strong>{otherName}</strong>
         <span className="job-call__status">
-          {state === 'calling' && 'Calling…'}
-          {state === 'ringing' && 'Incoming call'}
-          {state === 'connecting' && 'Connecting…'}
+          {state === 'calling' && t('Calling…')}
+          {state === 'ringing' && t('Incoming call')}
+          {state === 'connecting' && t('Connecting…')}
           {state === 'in-call' && fmt(seconds)}
-          {state === 'ended' && note}
+          {state === 'ended' && t(note)}
         </span>
         {state === 'ended' && failed && (
           <div className="job-call__fallback">
-            {onChat && <button type="button" className="is-main" onClick={() => { cleanup(); onChat(); }}><MessageCircle size={18} /> Send a message</button>}
-            <button type="button" onClick={call}><Phone size={18} /> Call again</button>
-            <button type="button" onClick={() => cleanup()}><X size={18} /> Close</button>
+            {onChat && <button type="button" className="is-main" onClick={() => { cleanup(); onChat(); }}><MessageCircle size={18} /> {t('Send a message')}</button>}
+            <button type="button" onClick={call}><Phone size={18} /> {t('Call again')}</button>
+            <button type="button" onClick={() => cleanup()}><X size={18} /> {t('Close')}</button>
           </div>
         )}
         {state !== 'ended' && (
           <div className="job-call__actions">
             {state === 'ringing' ? (
               <>
-                <button type="button" className="job-call__btn is-red" onClick={() => hangUp('declined', 'Declined')} aria-label="Decline"><PhoneOff size={24} /></button>
-                <button type="button" className="job-call__btn is-green" onClick={answer} aria-label="Answer"><Phone size={24} /></button>
+                <button type="button" className="job-call__btn is-red" onClick={() => hangUp('declined', 'Declined')} aria-label={t('Decline')}><PhoneOff size={24} /></button>
+                <button type="button" className="job-call__btn is-green" onClick={answer} aria-label={t('Answer')}><Phone size={24} /></button>
               </>
             ) : (
               <>
-                <button type="button" className={`job-call__btn ${muted ? 'is-on' : ''}`} onClick={toggleMute} disabled={state !== 'in-call'} aria-label={muted ? 'Unmute' : 'Mute'} aria-pressed={muted}>
+                <button type="button" className={`job-call__btn ${muted ? 'is-on' : ''}`} onClick={toggleMute} disabled={state !== 'in-call'} aria-label={muted ? t('Unmute') : t('Mute')} aria-pressed={muted}>
                   {muted ? <MicOff size={22} /> : <Mic size={22} />}
                 </button>
-                <button type="button" className="job-call__btn is-red" onClick={() => hangUp()} aria-label="Hang up"><PhoneOff size={24} /></button>
+                <button type="button" className="job-call__btn is-red" onClick={() => hangUp()} aria-label={t('Hang up')}><PhoneOff size={24} /></button>
               </>
             )}
           </div>
@@ -226,8 +228,8 @@ const JobCall = ({ serviceId, otherName = 'them', className = '', iconOnly = fal
 
   return (
     <>
-      <button type="button" className={className || 'job-call__start'} onClick={call} disabled={state !== 'idle'} aria-label={`Call ${otherName} in the app`}>
-        <Phone size={18} />{iconOnly ? null : <span>Call</span>}
+      <button type="button" className={className || 'job-call__start'} onClick={call} disabled={state !== 'idle'} aria-label={t('Call {name} in the app', { name: otherName })}>
+        <Phone size={18} />{iconOnly ? null : <span>{t('Call')}</span>}
       </button>
       {overlay && createPortal(overlay, document.body)}
     </>

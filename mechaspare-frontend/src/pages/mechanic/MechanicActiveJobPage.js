@@ -21,37 +21,41 @@ import './MechanicActiveJobPage.scss';
 import api from '../../services/apiService';
 import PhotoPicker from '../../components/Booking/PhotoPicker';
 import JobCall from '../../components/Booking/JobCall';
-import { AskExtra, cancelQuestion } from '../../components/Booking/JobRules';
+import { AskExtra, NobodyHere, cancelQuestion } from '../../components/Booking/JobRules';
+import Emergency from '../../components/Booking/Emergency';
 import { useT } from '../../i18n';
+import { issueText } from '../../i18n/issue';
 
 // Mechanics rate customers too, so other mechanics know who they're working for.
 const RateCustomer = ({ jobId, firstName, already }) => {
+  const t = useT();
   const [stars, setStars] = React.useState(0);
   const [comment, setComment] = React.useState('');
   const [done, setDone] = React.useState(!!already);
   const [err, setErr] = React.useState('');
-  if (done) return <p className="mjob__rated">Thanks for rating {firstName}.</p>;
+  if (done) return <p className="mjob__rated">{t('Thanks for rating {name}.', { name: firstName })}</p>;
   const send = async () => {
     try { await api.post(`/mechanics/jobs/${jobId}/rate-customer`, { rating: stars, comment: comment.trim() || undefined }); setDone(true); }
     catch (e) { setErr(e.message || 'Could not save your rating'); }
   };
   return (
     <div className="mjob__rate">
-      <strong>How was {firstName} as a customer?</strong>
-      <div className="mjob__stars" role="radiogroup" aria-label="Rating">
+      <strong>{t('How was {name} as a customer?', { name: firstName })}</strong>
+      <div className="mjob__stars" role="radiogroup" aria-label={t('Rating')}>
         {[1, 2, 3, 4, 5].map((n) => (
-          <button key={n} type="button" role="radio" aria-checked={stars === n} aria-label={`${n} star${n > 1 ? 's' : ''}`} className={n <= stars ? 'is-on' : ''} onClick={() => setStars(n)}>★</button>
+          <button key={n} type="button" role="radio" aria-checked={stars === n} aria-label={t(n > 1 ? '{n} stars' : '{n} star', { n })} className={n <= stars ? 'is-on' : ''} onClick={() => setStars(n)}>★</button>
         ))}
       </div>
-      <input maxLength={300} placeholder="Anything other mechanics should know? (optional)" value={comment} onChange={(e) => setComment(e.target.value)} />
-      <button type="button" className="book__raise-btn" disabled={!stars} onClick={send}>Send rating</button>
-      {err && <p className="mjob__err" role="alert">{err}</p>}
+      <input maxLength={300} placeholder={t('Anything other mechanics should know? (optional)')} value={comment} onChange={(e) => setComment(e.target.value)} />
+      <button type="button" className="book__raise-btn" disabled={!stars} onClick={send}>{t('Send rating')}</button>
+      {err && <p className="mjob__err" role="alert">{t(err)}</p>}
     </div>
   );
 };
 
 // Photos of the car before and after, for the customer and in case of a dispute.
 const WorkPhotos = ({ jobId, status, photos, onSaved }) => {
+  const t = useT();
   const { showToast } = useToast();
   const save = async (field, list) => {
     try { await bookingService.savePhotos(jobId, { [field]: list }); await onSaved(); } catch (e) { showToast(e.message, 'error'); }
@@ -62,18 +66,18 @@ const WorkPhotos = ({ jobId, status, photos, onSaved }) => {
     <div className="mjob__photos">
       {(!done || before.length > 0) && (
         <div>
-          <strong>Before the work</strong>
-          {done ? <div className="photo-strip">{before.map((u) => <img key={u} src={resolveAssetUrl(u)} alt="Before the work" />)}</div>
-            : <PhotoPicker kind="job-photo" alt="Before the work" addLabel="Add photo" value={before} onChange={(l) => save('before', l)} />}
+          <strong>{t('Before the work')}</strong>
+          {done ? <div className="photo-strip">{before.map((u) => <img key={u} src={resolveAssetUrl(u)} alt={t('Before the work')} />)}</div>
+            : <PhotoPicker kind="job-photo" alt={t('Before the work')} addLabel="Add photo" value={before} onChange={(l) => save('before', l)} />}
         </div>
       )}
       {status !== 'arrived' && (
         <div>
-          <strong>After the work</strong>
-          <PhotoPicker kind="job-photo" alt="After the work" addLabel="Add photo" value={photos?.after || []} onChange={(l) => save('after', l)} canRemove={!done} />
+          <strong>{t('After the work')}</strong>
+          <PhotoPicker kind="job-photo" alt={t('After the work')} addLabel="Add photo" value={photos?.after || []} onChange={(l) => save('after', l)} canRemove={!done} />
         </div>
       )}
-      <p>The customer sees these. They also protect you if there’s a complaint.</p>
+      <p>{t('The customer sees these. They also protect you if there’s a complaint.')}</p>
     </div>
   );
 };
@@ -137,16 +141,17 @@ const MechanicActiveJobPage = () => {
     if (!job) return [];
     return [
       { id: 'customer', type: 'customer', position: job.location.coordinates },
-      ...(position ? [{ id: 'me', type: 'mechanic', position, label: 'You' }] : []),
-      ...(job.tow?.destination ? [{ id: 'tow', type: 'job', position: job.tow.destination.coordinates, label: 'Drop-off' }] : []),
+      ...(position ? [{ id: 'me', type: 'mechanic', position, label: t('You') }] : []),
+      ...(job.tow?.destination ? [{ id: 'tow', type: 'job', position: job.tow.destination.coordinates, label: t('Drop-off') }] : []),
     ];
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [job, position]);
   const fit = useMemo(() => markers.map((m) => m.position), [markers]);
 
   const advance = async () => {
     const next = NEXT[status];
     if (!next) return;
-    if (next.status === 'completed' && !window.confirm(agreed > 0 ? `Mark the job done? ${firstName} will be asked to pay ${pkr(agreed)}.` : 'Mark the free repair done?')) return;
+    if (next.status === 'completed' && !window.confirm(agreed > 0 ? t('Mark the job done? {name} will be asked to pay {price}.', { name: firstName, price: pkr(agreed) }) : t('Mark the free repair done?'))) return;
     setBusy(true);
     try {
       await bookingService.setStatus(jobId, next.status, next.status === 'in_progress' ? { code } : {});
@@ -170,8 +175,8 @@ const MechanicActiveJobPage = () => {
     }
   };
 
-  if (error && !job) return <div className="mjob mjob--center"><p>{error}</p><Link to="/mechanic/jobs">Back to requests</Link></div>;
-  if (!job) return <div className="mjob mjob--center"><Loader2 className="spin" size={28} /> Loading job…</div>;
+  if (error && !job) return <div className="mjob mjob--center"><p>{t(error)}</p><Link to="/mechanic/jobs">{t('Back to requests')}</Link></div>;
+  if (!job) return <div className="mjob mjob--center"><Loader2 className="spin" size={28} /> {t('Loading job…')}</div>;
 
   const next = NEXT[status];
   const directions = (to) => `https://www.google.com/maps/dir/?api=1&destination=${to[0]},${to[1]}&travelmode=driving`;
@@ -183,24 +188,24 @@ const MechanicActiveJobPage = () => {
       <div className="mjob__map">
         <LiveMap center={target} centerKey={0} markers={markers} route={route?.path} fit={fit} />
         {route && ['accepted', 'assigned', 'on_the_way'].includes(status) && (
-          <div className="mjob__eta"><strong>{route.durationMin} min</strong> <span>{route.distanceKm} km</span></div>
+          <div className="mjob__eta"><strong>{t('{n} min', { n: route.durationMin })}</strong> <span>{t('{km} km', { km: route.distanceKm })}</span></div>
         )}
       </div>
 
       <section className="mjob__panel">
-        <h1>{TITLES[status] || 'Job'}</h1>
-        {denied && live && <p className="mjob__warn">Location is blocked, so the customer can’t see you moving. Allow location access in your browser.</p>}
+        <h1>{t(TITLES[status] || 'Job')}</h1>
+        {denied && live && <p className="mjob__warn">{t('Location is blocked, so the customer can’t see you moving. Allow location access in your browser.')}</p>}
 
         <div className="trip-mech">
           <span className="offer__avatar">{firstName.slice(0, 1)}</span>
           <div className="trip-mech__who">
             <strong>{customerName}</strong>
-            <span className="offer__meta"><span>{job.isEmergency ? 'Roadside help' : 'Service visit'}</span></span>
+            <span className="offer__meta"><span>{job.isEmergency ? t('Roadside help') : t('Service visit')}</span></span>
           </div>
           <div className="trip-mech__actions">
             {!['completed', 'cancelled'].includes(status) && <JobCall serviceId={jobId} otherName={firstName} className="trip-icon-btn" iconOnly onChat={() => { setChatOpen(true); setUnread(0); }} />}
             {live && (
-              <button type="button" className="trip-icon-btn" onClick={() => { setChatOpen(true); setUnread(0); }} aria-label={`Chat with ${firstName}`}>
+              <button type="button" className="trip-icon-btn" onClick={() => { setChatOpen(true); setUnread(0); }} aria-label={t('Chat with {name}', { name: firstName })}>
                 <MessageCircle size={18} />
                 {unread > 0 && <span className="trip-icon-btn__badge">{unread}</span>}
               </button>
@@ -209,18 +214,18 @@ const MechanicActiveJobPage = () => {
         </div>
 
         <dl className="trip-facts">
-          <div><dt>{job.notes?.startsWith('Parts:') || job.extras?.some((e) => e.status === 'approved') ? 'Total with extra costs' : 'Agreed price'}</dt><dd className="trip-facts__price">{job.guaranteeOf && !agreed ? 'Free repair' : pkr(agreed)}</dd></div>
-          <div><dt><Wrench size={14} /> Problem</dt><dd>{job.issue}</dd></div>
-          <div><dt><Car size={14} /> Car</dt><dd>{job.vehicle.make} {job.vehicle.model} {job.vehicle.year}</dd></div>
-          <div><dt><MapPin size={14} /> Location</dt><dd>{job.location.address || 'Pinned location'}</dd></div>
-          {towTo && <div><dt><Flag size={14} /> Take the car to</dt><dd>{towTo.address || 'Pinned location'}</dd></div>}
+          <div><dt>{job.notes?.startsWith('Parts:') || job.extras?.some((e) => e.status === 'approved') ? t('Total with extra costs') : t('Agreed price')}</dt><dd className="trip-facts__price">{job.guaranteeOf && !agreed ? t('Free repair') : pkr(agreed)}</dd></div>
+          <div><dt><Wrench size={14} /> {t('Problem')}</dt><dd>{issueText(t, job.issue)}</dd></div>
+          <div><dt><Car size={14} /> {t('Car')}</dt><dd>{job.vehicle.make} {job.vehicle.model} {job.vehicle.year}</dd></div>
+          <div><dt><MapPin size={14} /> {t('Location')}</dt><dd>{job.location.address || t('Pinned location')}</dd></div>
+          {towTo && <div><dt><Flag size={14} /> {t('Take the car to')}</dt><dd>{towTo.address || t('Pinned location')}</dd></div>}
         </dl>
 
         {['accepted', 'assigned', 'on_the_way'].includes(status) && (
-          <a className="mjob__nav" href={directions(target)} target="_blank" rel="noreferrer"><Navigation size={18} /> Open directions in Google Maps</a>
+          <a className="mjob__nav" href={directions(target)} target="_blank" rel="noreferrer"><Navigation size={18} /> {t('Open directions in Google Maps')}</a>
         )}
         {towTo && ['arrived', 'in_progress'].includes(status) && (
-          <a className="mjob__nav" href={directions(towTo.coordinates)} target="_blank" rel="noreferrer"><Navigation size={18} /> Directions to the drop-off</a>
+          <a className="mjob__nav" href={directions(towTo.coordinates)} target="_blank" rel="noreferrer"><Navigation size={18} /> {t('Directions to the drop-off')}</a>
         )}
 
         {['arrived', 'in_progress', 'completed'].includes(status) && <WorkPhotos jobId={jobId} status={status} photos={job.photos} onSaved={refresh} />}
@@ -229,32 +234,34 @@ const MechanicActiveJobPage = () => {
 
         {status === 'arrived' && (
           <label className="code-entry">
-            <span>Start code</span>
+            <span>{t('Start code')}</span>
             <input inputMode="numeric" autoComplete="off" maxLength={4} value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 4))} />
-            <small>Ask {firstName} for the 4 numbers on their screen.</small>
+            <small>{t('Ask {name} for the 4 numbers on their screen.', { name: firstName })}</small>
           </label>
         )}
 
         {next && (
           <button type="button" className="book__cta mjob__next" onClick={advance} disabled={busy || (status === 'arrived' && code.length !== 4)}>
-            {busy ? <Loader2 className="spin" size={20} /> : next.label}
+            {busy ? <Loader2 className="spin" size={20} /> : t(next.label)}
           </button>
         )}
 
         {status === 'completed' && (
-          job.guaranteeOf && !agreed ? <div className="trip-done"><CheckCircle2 size={22} /> <span>Free repair done. Thanks for putting it right.</span></div> : isPaid ? (
-            <div className="trip-done"><CheckCircle2 size={22} /> <span>Paid {pkr(job.payment.amount || agreed)} by {job.payment.method}{job.payment.tip ? `, plus a ${pkr(job.payment.tip)} tip for you` : ''}. Nice work!</span></div>
+          job.guaranteeOf && !agreed ? <div className="trip-done"><CheckCircle2 size={22} /> <span>{t('Free repair done. Thanks for putting it right.')}</span></div> : isPaid ? (
+            <div className="trip-done"><CheckCircle2 size={22} /> <span>{t(job.payment.tip ? 'Paid {price} by {method}, plus a {tip} tip for you. Nice work!' : 'Paid {price} by {method}. Nice work!', { price: pkr(job.payment.amount || agreed), method: t(job.payment.method), tip: pkr(job.payment.tip) })}</span></div>
           ) : (
-            <div className="mjob__collect">Collect <strong>{pkr(agreed)}</strong> from {firstName}, or wait for them to pay in the app.</div>
+            <div className="mjob__collect">{t('Collect {price} from {name}, or wait for them to pay in the app.', { price: pkr(agreed), name: firstName })}</div>
           )
         )}
 
         {status === 'completed' && <RateCustomer jobId={jobId} firstName={firstName} already={job.rating?.mechanicRating} />}
 
-        {['completed', 'cancelled'].includes(status) && <Link to="/mechanic/jobs" className="book__raise-btn mjob__back">Back to requests</Link>}
+        {['completed', 'cancelled'].includes(status) && <Link to="/mechanic/jobs" className="book__raise-btn mjob__back">{t('Back to requests')}</Link>}
 
+        {status === 'arrived' && !job.guaranteeOf && <NobodyHere job={job} name={firstName} onDone={refresh} />}
+        {live && <div className="mjob__sos"><Emergency job={job} /></div>}
         {['assigned', 'accepted', 'on_the_way', 'arrived'].includes(status) && (
-          <button type="button" className="trip-cancel" onClick={cancel}>Cancel job</button>
+          <button type="button" className="trip-cancel" onClick={cancel}>{t('Cancel job')}</button>
         )}
       </section>
 

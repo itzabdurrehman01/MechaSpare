@@ -6,6 +6,7 @@ import { LayoutDashboard, Radar, BarChart2, Wallet, User, Star, LifeBuoy, LogOut
 import useAuth from '../../hooks/useAuth';
 import { useMechanicStore } from '../../stores/mechanicStore';
 import { useThemeStore } from '../../stores/themeStore';
+import { LANGUAGES, useLanguageStore, useT } from '../../i18n';
 import { useToast } from '../../contexts/ToastContext';
 import logo from '../../assets/images/logo.PNG';
 import './MechanicLayout.scss';
@@ -45,6 +46,9 @@ const MechanicLayout = () => {
   const { showToast } = useToast();
   const { online, loaded, load, setOnline } = useMechanicStore();
   const { theme, toggleTheme } = useThemeStore();
+  const t = useT();
+  const { lang, setLang } = useLanguageStore();
+  const other = LANGUAGES.find((l) => l.id !== lang);
 
   useEffect(() => { load(); }, [load]);
 
@@ -67,28 +71,29 @@ const MechanicLayout = () => {
         <Link to="/mechanic/dashboard" className="portal__brand">
           <img src={logo} alt="" width="32" height="32" />
           <span>MechaSpare</span>
-          <em>Mechanic</em>
+          <em>{t('Mechanic')}</em>
         </Link>
         <nav className="portal__nav" aria-label="Mechanic portal">
           {GROUPS.map((g) => (
             <div key={g.title} className="portal__group">
-              <p>{g.title}</p>
+              <p>{t(g.title)}</p>
               {g.links.map(({ to, icon: Icon, label }) => (
-                <NavLink key={to} to={to} end><Icon size={19} /> <span>{label}</span></NavLink>
+                <NavLink key={to} to={to} end><Icon size={19} /> <span>{t(label)}</span></NavLink>
               ))}
             </div>
           ))}
         </nav>
         <div className="portal__foot">
-          <button type="button" onClick={toggleTheme}>{theme === 'light' ? <Moon size={18} /> : <Sun size={18} />} <span>{theme === 'light' ? 'Dark theme' : 'Light theme'}</span></button>
-          <button type="button" onClick={() => { logout(); navigate('/'); }}><LogOut size={18} /> <span>Log out</span></button>
+          <button type="button" onClick={toggleTheme}>{theme === 'light' ? <Moon size={18} /> : <Sun size={18} />} <span>{theme === 'light' ? t('Dark theme') : t('Light theme')}</span></button>
+          <button type="button" onClick={() => { logout(); navigate('/'); }}><LogOut size={18} /> <span>{t('Log out')}</span></button>
         </div>
       </aside>
 
       <div className="portal__main">
         <header className="portal__top">
-          <h1>{title}</h1>
+          <h1>{t(title)}</h1>
           <div className="portal__top-right">
+            <button type="button" className="portal__lang" lang={other.id} onClick={() => setLang(other.id)} aria-label={other.id === 'ur' ? 'اردو میں دیکھیں (Urdu)' : 'View in English'}>{other.id === 'ur' ? 'اردو' : 'EN'}</button>
             <button
               type="button"
               className={`portal__online ${online ? 'is-on' : ''}`}
@@ -96,7 +101,7 @@ const MechanicLayout = () => {
               disabled={!loaded}
               aria-pressed={online}
             >
-              <span className="portal__dot" /> {online ? 'Online' : 'Offline'}
+              <span className="portal__dot" /> {online ? t('Online') : t('Offline')}
             </button>
             <span className="portal__avatar" title={user?.name}>{user?.name?.charAt(0) || 'M'}</span>
           </div>
@@ -108,7 +113,7 @@ const MechanicLayout = () => {
 
       <nav className="portal__tabbar" aria-label="Mechanic portal">
         {allLinks.filter((l) => MOBILE.includes(l.to)).map(({ to, icon: Icon, label }) => (
-          <NavLink key={to} to={to} end><Icon size={20} /><span>{label.split(' ')[0]}</span></NavLink>
+          <NavLink key={to} to={to} end><Icon size={20} /><span>{t(label.split(' ')[0])}</span></NavLink>
         ))}
       </nav>
     </div>

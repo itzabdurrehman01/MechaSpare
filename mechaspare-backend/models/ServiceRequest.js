@@ -103,6 +103,11 @@ const serviceRequestSchema = new mongoose.Schema({
   }],
   // Late = the other side was already counting on it.
   cancellation: { by: { type: String, enum: ['customer', 'mechanic', 'admin'] }, at: Date, late: Boolean },
+  // The mechanic waited at the car and nobody was there. An admin decides if it was fake.
+  fakeReport: { status: { type: String, enum: ['open', 'confirmed', 'dismissed'] }, at: Date, note: { type: String, maxlength: 300 } },
+  // How far mechanics are asked, once it's further than usual (utils/jobDispatch.js).
+  searchKm: Number,
+  searchWidenedAt: Date,
   // Free repair if the same problem comes back before `until`.
   guarantee: {
     until: Date,

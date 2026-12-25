@@ -16,12 +16,18 @@ const {
   getServiceAccess,
   findMechanicIdForUser,
   applyStatusChange,
-  distanceKm
+  distanceKm,
+  roughlyNear
 } = require('../utils/serviceLifecycle');
 const {
   broadcastJob,
   notifyBidders,
   formatOffer,
+  markBest,
+  worksAt,
+  widenSearch,
+  shouldWiden,
+  radiusOf,
   hasActiveJob,
   ACTIVE_STATUSES
 } = require('../utils/jobDispatch');
@@ -85,8 +91,8 @@ const serviceRequestValidation = [
 router.post('/request', serviceRequestValidation, validate, verifyToken, authorize('customer'), requirePhoneVerified, asyncHandler(async (req, res) => {
   const { vehicle, issue, details, location, pricing, scheduleDate, images, isEmergency, fitOrder, fixedJob } = req.body;
   const serviceType = fixedJob ? FIXED_JOBS[fixedJob].serviceType : req.body.serviceType;
-  const paused = await rules.pausedUntil(req.user._id);
-  if (paused) return res.status(403).json({ message: rules.pauseMessage(paused, 'customer'), pausedUntil: paused });
+  const paused = await rules.pauseOf(req.user._id);
+  if (paused) return res.status(403).json({ message: rules.pauseMessage(paused.until, 'customer', paused.reason), pausedUntil: paused.until });
   let linkedOrder = null;
   if (fitOrder) {
     linkedOrder = await require('../models/Order').findOne({ _id: fitOrder, user: req.user._id, orderStatus: { $ne: 'cancelled' } });
@@ -182,6 +188,11 @@ router.post('/request', serviceRequestValidation, validate, verifyToken, authori
   let notifiedMechanics = 0;
   if (!serviceRequest.mechanic) {
     notifiedMechanics = await broadcastJob(req.app.get('io'), serviceRequest);
+    if (!notifiedMechanics) {
+      const wider = await widenSearch(req.app.get('io'), serviceRequest);
+      notifiedMechanics = wider.notified;
+      serviceRequest.searchKm = wider.searchKm;
+    }
   }
 
   // If mechanic is assigned, populate mechanic data and notify
@@ -223,18 +234,10 @@ router.post('/nearby-mechanics', [
   const nearbyUsers = await User.find({
     role: 'mechanic',
     ...(await rules.notPaused()),
-    location: {
-      $near: {
-        $geometry: {
-          type: 'Point',
-          coordinates: location.coordinates
-        },
-        $maxDistance: maxDistance * 1000 // Convert km to meters
-      }
-    }
+    location: roughlyNear(location.coordinates, maxDistance)
   }).select('_id location');
 
-  const userIds = nearbyUsers.map(user => user._id);
+  const userIds = nearbyUsers.filter((u) => distanceKm(u.location.coordinates, location.coordinates) <= maxDistance).map((u) => u._id);
 
   // 2. Find mechanic profiles for these users
   const mechanics = await Mechanic.find({
@@ -245,7 +248,7 @@ router.post('/nearby-mechanics', [
   }).populate('user', `name${PHONE} avatar location`);
 
   // Filter mechanics based on customer offer and add pricing logic
-  const availableMechanics = mechanics.map(mechanic => {
+  const availableMechanics = mechanics.filter((m) => worksAt(m)).map(mechanic => {
     const distance = mechanic.user.location ? 
       distanceKm(location.coordinates, mechanic.user.location.coordinates) : 
       Infinity;
@@ -407,6 +410,7 @@ router.get('/:serviceId/status', verifyToken, asyncHandler(async (req, res) => {
   // The mechanic has to get the code from the customer, at the car.
   if (booked && serviceRequest.status !== 'in_progress' && side !== 'mechanic' && (access.isCustomer || access.isAdmin)) seen.startCode = await rules.startCodeOf(serviceRequest._id);
   if (booked && (access.isCustomer || access.isAssignedMechanic)) seen.cancelling = await rules.cancelPreview(serviceRequest, side, req.user._id, mechanicId);
+  if (access.isCustomer && seen.fakeReport) delete seen.fakeReport.note; // written for our team
   res.json({ serviceRequest: seen });
 }));
 
@@ -441,12 +445,13 @@ router.get('/:serviceId/offers', verifyToken, authorize('customer'), asyncHandle
   const me = await User.findById(req.user._id).select('favoriteMechanics').lean();
   const favs = new Set((me?.favoriteMechanics || []).map(String));
   // Favourite mechanics first, then cheapest, then closest.
-  const offers = job.bids
+  if (shouldWiden(job)) job.searchKm = (await widenSearch(req.app.get('io'), job)).searchKm;
+  const offers = markBest(job.bids
     .filter((b) => b.status === 'pending' && b.mechanic)
     .map((b) => ({ ...formatOffer(b, job), isFavorite: favs.has(String(b.mechanic._id || b.mechanic)) }))
-    .sort((a, b) => (b.isFavorite - a.isFavorite) || a.price - b.price || (a.eta ?? 99) - (b.eta ?? 99));
+    .sort((a, b) => (b.isFavorite - a.isFavorite) || a.price - b.price || (a.eta ?? 99) - (b.eta ?? 99)));
 
-  res.json({ status: job.status, customerOffer: job.pricing.customerOffer, offers });
+  res.json({ status: job.status, customerOffer: job.pricing.customerOffer, offers, searchKm: radiusOf(job), widened: !!job.searchKm });
 }));
 
 // @route   PUT /api/services/:serviceId/offer

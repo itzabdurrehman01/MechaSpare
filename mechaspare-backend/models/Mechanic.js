@@ -43,6 +43,7 @@ const mechanicSchema = new mongoose.Schema({
       type: Boolean,
       default: true
     },
+    useHours: { type: Boolean, default: false }, // only get alerts in the hours and days below (Pakistan time)
     workingHours: {
       start: { type: String, default: '08:00' },
       end: { type: String, default: '20:00' }

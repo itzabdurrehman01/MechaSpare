@@ -10,7 +10,7 @@ const PrivacyPolicyPage = () => {
         <div className="legal-page">
             <div className="page-header">
                 <h1>Privacy Policy</h1>
-                <p>Last updated 18 December 2026</p>
+                <p>Last updated 25 December 2026</p>
             </div>
 
             <LegalNav />
@@ -24,6 +24,7 @@ const PrivacyPolicyPage = () => {
                     <ul>
                         <li><strong>Personal Data:</strong> Personally identifiable information, such as your name, shipping address, email address, and telephone number, and demographic information, such as your age, gender, hometown, and interests, that you voluntarily give to us when you register with the Site or when you choose to participate in various activities related to the Site, such as online chat and message boards.</li>
                         <li><strong>Location Data:</strong> We collect precise location data from your mobile device when you use our on-demand mechanic service. This is essential to connect you with nearby mechanics and track service progress. You can disable this at any time through your device's settings, but doing so will limit the functionality of our core services.</li>
+                        <li><strong>Emergencies:</strong> If you add someone to message in an emergency, we keep their name and number so the button can use them. We never contact them ourselves, and you can change them at any time. If you alert our team, we store the alert with your location at that moment and the job it is about.</li>
                         <li><strong>Payment details:</strong> We don't collect or store card numbers. Mechanic jobs are paid in cash or by online transfer, where we only keep the transfer reference you give us. Parts orders are cash on delivery.</li>
                     </ul>
                 </section>
@@ -46,7 +47,8 @@ const PrivacyPolicyPage = () => {
                     <h2>3. Disclosure of Your Information</h2>
                     <p>We may share information we have collected about you in certain situations. Your information may be disclosed as follows:</p>
                     <ul>
-                        <li><strong>To Service Providers (Mechanics):</strong> When you request a service, we will share your name, location, and vehicle issue with the mechanics on our platform to enable them to provide the service. We do not share your full contact details until a service is confirmed.</li>
+                        <li><strong>To Service Providers (Mechanics):</strong> When you request a service, we will share your name, location, and vehicle issue with the mechanics on our platform to enable them to provide the service. We do not share your full contact details until a service is confirmed. They also see how many jobs you have finished with us, and a warning if you recently cancelled late several times or a mechanic reported that nobody was at the car.</li>
+                        <li><strong>In an emergency:</strong> When you alert our team, our staff see your name, number and location, and the name and number of the other person on the job, so they can call you.</li>
                         <li><strong>By Law or to Protect Rights:</strong> If we believe the release of information about you is necessary to respond to legal process, to investigate or remedy potential violations of our policies, or to protect the rights, property, and safety of others, we may share your information as permitted or required by any applicable law, rule, or regulation.</li>
                     </ul>
                 </section>

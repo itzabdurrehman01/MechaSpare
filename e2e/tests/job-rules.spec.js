@@ -116,10 +116,10 @@ test('three late cancellations pause booking, and an admin can end it', async ({
   const admin = await context.newPage();
   await signInAs(admin, 'admin');
   await admin.goto('/admin/problems');
-  await expect(admin.getByRole('heading', { name: 'Paused for late cancellations' })).toBeVisible();
+  await expect(admin.getByRole('heading', { name: 'Paused accounts' })).toBeVisible();
   await shot(admin, 'rules-admin');
   await admin.getByRole('button', { name: 'End pause' }).click();
-  await expect(admin.getByRole('heading', { name: 'Paused for late cancellations' })).toHaveCount(0);
+  await expect(admin.getByRole('heading', { name: 'Paused accounts' })).toHaveCount(0);
   await context.close();
   await page.reload();
   await expect(page.getByRole('heading', { name: 'Get a mechanic' })).toBeVisible();

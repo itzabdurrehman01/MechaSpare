@@ -12,6 +12,7 @@ const storage = require('../services/storage');
 const rules = require('../utils/jobRules');
 const { hasActiveJob } = require('../utils/jobDispatch');
 const { distanceKm } = require('../utils/serviceLifecycle');
+const { notifyAdmins } = require('../utils/notifyAdmins');
 
 const router = express.Router();
 const pkr = (n) => `PKR ${Number(n || 0).toLocaleString('en-US')}`;
@@ -169,17 +170,73 @@ router.post('/guarantees/:id/decline', verifyToken, authorize('mechanic'), [id, 
   return res.json({ message: 'Our team will decide what happens next' });
 }));
 
+// ---- Fake requests: the mechanic is at the car and nobody is there ----
+const AT_CAR_KM = 1;
+
+// @route   POST /api/job-rules/jobs/:id/fake  { note? }   mechanic
+router.post('/jobs/:id/fake', verifyToken, authorize('mechanic'), [id, body('note').optional().isString().trim().isLength({ max: 300 })], validate, asyncHandler(async (req, res) => {
+  const mechanic = await myMechanic(req);
+  const job = mechanic && await ServiceRequest.findOne({ _id: req.params.id, mechanic: mechanic._id });
+  if (!job) return res.status(404).json({ message: 'Job not found' });
+  if (job.status !== 'arrived' || job.guaranteeOf) return res.status(400).json({ message: 'You can report this once you’ve arrived at the car' });
+  const waited = Date.now() - (job.actualArrival || job.updatedAt);
+  if (waited < rules.FAKE_WAIT) return res.status(400).json({ message: 'Call or message the customer first, and wait 5 minutes at the car' });
+  const at = (await User.findById(req.user._id).select('location').lean())?.location?.coordinates;
+  if (!Array.isArray(at) || distanceKm(at, job.location.coordinates) > AT_CAR_KM) return res.status(400).json({ message: 'You need to be at the customer’s location to report this. Turn on location and try again.' });
+  const saved = await ServiceRequest.findOneAndUpdate({ _id: job._id, status: 'arrived' }, { $set: {
+    status: 'cancelled', cancellation: { by: 'mechanic', at: new Date(), late: false }, cancellationReason: 'Nobody was at the car',
+    fakeReport: { status: 'open', at: new Date(), note: req.body.note || undefined }
+  } }, { returnDocument: 'after' });
+  if (!saved) return res.status(409).json({ message: 'This job has already changed' });
+  const paused = await rules.afterFakeReport(job.customer);
+  tellBoth(req, saved);
+  push.toUser(job.customer, { title: 'Your mechanic couldn’t find you', body: 'They waited at the pin, then cancelled the job. If you were there, contact us from the Help page.', url: `/track/${job._id}`, tag: `job-${job._id}` });
+  notifyAdmins({
+    title: 'Possible fake request', body: `${req.user.name} waited and nobody was at the car: ${job.issue}.`, url: '/admin/problems', tag: `fake-${job._id}`, button: 'Decide',
+    footnote: paused ? 'Two mechanics have now reported this customer, so they can’t book for 7 days unless you end it.' : undefined
+  }).catch(() => {});
+  return res.json({ message: 'Thanks for telling us. This doesn’t count as a late cancellation.' });
+}));
+
+// @route   GET /api/job-rules/fake-reports   admin: waiting for a decision
+router.get('/fake-reports', verifyToken, authorize('admin'), asyncHandler(async (req, res) => {
+  const jobs = await ServiceRequest.find({ 'fakeReport.status': 'open' }).select('issue location customer mechanic fakeReport').sort({ 'fakeReport.at': 1 }).limit(100)
+    .populate('customer', 'name phone').populate({ path: 'mechanic', select: 'user', populate: { path: 'user', select: 'name phone' } }).lean();
+  const records = await rules.customerRecords(jobs.map((j) => j.customer));
+  res.json({ reports: await Promise.all(jobs.map(async (j) => ({
+    _id: j._id, issue: j.issue, address: j.location?.address, at: j.fakeReport.at, note: j.fakeReport.note,
+    customer: j.customer && { _id: j.customer._id, name: j.customer.name, phone: j.customer.phone, finished: records[String(j.customer._id)]?.finished, reports: (await rules.fakeReporters(j.customer._id)).length },
+    mechanic: j.mechanic?.user && { name: j.mechanic.user.name, phone: j.mechanic.user.phone }
+  }))) });
+}));
+
+// @route   PUT /api/job-rules/fake-reports/:id  { fake }   admin
+router.put('/fake-reports/:id', verifyToken, authorize('admin'), [id, body('fake').isBoolean({ strict: true })], validate, asyncHandler(async (req, res) => {
+  const { fake } = req.body;
+  const job = await ServiceRequest.findOneAndUpdate({ _id: req.params.id, 'fakeReport.status': 'open' }, { $set: { 'fakeReport.status': fake ? 'confirmed' : 'dismissed' } }, { returnDocument: 'after' });
+  if (!job) return res.status(404).json({ message: 'This report was already settled' });
+  if (fake) await rules.pause(job.customer, new Date(Date.now() + 30 * 86400_000), 'fake');
+  else if ((await rules.fakeReporters(job.customer)).length < rules.FAKE_LIMIT
+    && !(await ServiceRequest.exists({ customer: job.customer, 'fakeReport.status': 'confirmed', 'fakeReport.at': { $gt: new Date(Date.now() - 30 * 86400_000) } }))) {
+    await User.updateOne({ _id: job.customer, 'bookingPause.reason': 'fake' }, { $set: { 'bookingPause.until': null } });
+  }
+  push.toUser(job.customer, fake
+    ? { title: 'You can’t book for 30 days', body: 'Our team checked a report that nobody was at the car. Contact us from the Help page if this is wrong.', url: '/support', tag: 'pause' }
+    : { title: 'The report about you was cleared', body: 'You can book a mechanic as usual.', url: '/request-service', tag: 'pause' });
+  return res.json({ message: fake ? 'The customer can’t book for 30 days' : 'Report cleared' });
+}));
+
 // ---- Paused accounts ----
 // @route   GET /api/job-rules/pause   customer or mechanic: am I paused?
 router.get('/pause', verifyToken, asyncHandler(async (req, res) => {
-  const until = await rules.pausedUntil(req.user._id);
-  res.json({ until, message: until ? rules.pauseMessage(until, req.user.role) : '' });
+  const { until = null, reason } = (await rules.pauseOf(req.user._id)) || {};
+  res.json({ until, reason, message: until ? rules.pauseMessage(until, req.user.role, reason) : '' });
 }));
 
 // @route   GET /api/job-rules/pauses   admin
 router.get('/pauses', verifyToken, authorize('admin'), asyncHandler(async (req, res) => {
   const users = await User.find({ 'bookingPause.until': { $gt: new Date() } }).select('name phone role bookingPause').sort({ 'bookingPause.until': 1 }).limit(200).lean();
-  res.json({ paused: users.map((u) => ({ _id: u._id, name: u.name, phone: u.phone, role: u.role, until: u.bookingPause.until })) });
+  res.json({ paused: users.map((u) => ({ _id: u._id, name: u.name, phone: u.phone, role: u.role, until: u.bookingPause.until, reason: u.bookingPause.reason || 'late' })) });
 }));
 
 // @route   DELETE /api/job-rules/pauses/:id   admin: end the pause and start counting again
