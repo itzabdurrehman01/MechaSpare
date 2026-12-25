@@ -41,11 +41,14 @@ let cachedAt = 0;
 // On Vercel several copies of the server run at once and can't clear each other's
 // cache, so there it's read every time: a changed price must show everywhere.
 const CACHE_FOR = process.env.VERCEL ? 0 : 30_000;
+// Several servers can ask for the first time at once; only one of them creates it.
+const create = () => Settings.create({ key: 'platform' }).catch((err) => { if (err.code !== 11000) throw err; }).then(() => Settings.findOne({ key: 'platform' }).lean());
+
 /** Current settings (cached for 30 s, except on Vercel). */
 Settings.current = async () => {
   if (cache && Date.now() - cachedAt < CACHE_FOR) return cache;
   // Settings added since the document was saved get their default.
-  cache = { ...defaults(), ...((await Settings.findOne({ key: 'platform' }).lean()) || (await Settings.create({ key: 'platform' })).toObject()) };
+  cache = { ...defaults(), ...((await Settings.findOne({ key: 'platform' }).lean()) || (await create())) };
   cachedAt = Date.now();
   return cache;
 };

@@ -7,6 +7,12 @@ const number = async (locator) => Number((await locator.innerText()).replace(/\D
 test('the customer offers inside the range, and the mechanic sees it too', async ({ browser, page }) => {
   await clearActiveRequest();
   await signInAs(page, 'customer');
+  // The address stays unknown for now: a refused tap must not be kept and sent later.
+  let release;
+  const held = new Promise((r) => { release = r; });
+  await page.route(/\/reverse/, async (route) => { await held; await route.continue(); });
+  let sent = 0;
+  page.on('request', (r) => { if (r.method() === 'POST' && r.url().endsWith('/services/request')) sent += 1; });
   await page.goto('/request-service');
   await page.getByRole('button', { name: 'Brakes' }).click();
   const [min, max] = [await number(page.locator('.range__ends b').first()), await number(page.locator('.range__ends b').last())];
@@ -27,6 +33,11 @@ test('the customer offers inside the range, and the mechanic sees it too', async
   await expect(offer).toHaveValue(String(fair));
   await page.getByLabel('Choose your offer').press('ArrowRight');
   await expect(offer).toHaveValue(String(fair + 50));
+  await expect(page.getByText('Finding address…')).toBeVisible();
+  release();
+  await expect(page.getByText('Finding address…')).toHaveCount(0);
+  await page.waitForTimeout(500);
+  expect(sent).toBe(0);
   await shot(page, 'range-desktop');
   await page.setViewportSize({ width: 375, height: 800 });
   await page.locator('.range').scrollIntoViewIfNeeded();

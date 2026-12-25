@@ -256,21 +256,27 @@ const RequestServicePage = () => {
   // ---- send request ----
   // Servers without text messages don't ask for a confirmed number.
   const needsPhone = user && !user.phoneVerified && user.phoneRequired !== false;
-  const submit = async () => {
+  /** True when everything is filled in; otherwise says what to fix. */
+  const ready = () => {
     if (needsPhone) {
       showToast('Confirm your phone number first. It’s just above the button.', 'error');
       document.getElementById('book-phone')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      return;
+      return false;
     }
-    if (!problem) { showToast('Pick what the problem is first.', 'error'); return; }
-    if (isTow && !towTo) { showToast('Choose where the car should be taken.', 'error'); return; }
-    if (!vehicle.model.trim()) { showToast('Add your car model so the mechanic brings the right tools.', 'error'); return; }
+    if (!problem) { showToast('Pick what the problem is first.', 'error'); return false; }
+    if (isTow && !towTo) { showToast('Choose where the car should be taken.', 'error'); return false; }
+    if (!vehicle.model.trim()) { showToast('Add your car model so the mechanic brings the right tools.', 'error'); return false; }
     const year = Number(vehicle.year);
-    if (!year || year < 1970 || year > new Date().getFullYear() + 1) { showToast('Add the year your car was made, e.g. 2016.', 'error'); return; }
+    if (!year || year < 1970 || year > new Date().getFullYear() + 1) { showToast('Add the year your car was made, e.g. 2016.', 'error'); return false; }
     if (offer < lowest || offer > highest) {
       showToast(t('Offers for this job here are between {min} and {max}.', { min: pkr(lowest), max: pkr(highest) }), 'error');
-      return;
+      return false;
     }
+    return true;
+  };
+  const submit = async () => {
+    if (!ready()) return;
+    const year = Number(vehicle.year);
     setSubmitting(true);
     try {
       localStorage.setItem(VEHICLE_KEY, JSON.stringify({ ...vehicle, year }));
@@ -600,7 +606,7 @@ const RequestServicePage = () => {
                 </div>
               )}
 
-              <button type="button" className="book__cta" disabled={submitting || queued} onClick={() => (placeLoading ? setQueued(true) : submit())}>
+              <button type="button" className="book__cta" disabled={submitting || queued} onClick={() => { if (!placeLoading) submit(); else if (ready()) setQueued(true); }}>
                 {submitting || queued ? <Loader2 className="spin" size={20} /> : when
                   ? `Book for ${new Date(when).toLocaleString('en-PK', { weekday: 'short', hour: 'numeric', minute: '2-digit' })}, ${pkr(offer)}`
                   : t('Find a mechanic for {price}', { price: pkr(offer) })}
